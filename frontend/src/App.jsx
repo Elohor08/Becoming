@@ -1,53 +1,73 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
-import LandingPage from "./features/landing/LandingPage";
-import SignupPage from "./features/auth/SignupPage";
+import AppShell from "./components/layout/AppShell";
+import { ToastProvider } from "./components/ui";
 import LoginPage from "./features/auth/LoginPage";
-
-function DashboardPlaceholder() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fbf9f7] px-6">
-      <div className="text-center">
-        <h1 className="text-2xl font-semibold text-[#211c18]">
-          Welcome to Becoming
-        </h1>
-        <p className="mt-2 text-sm text-[#857b72]">
-          Your dashboard will be built next.
-        </p>
-      </div>
-    </main>
-  );
-}
+import SignupPage from "./features/auth/SignupPage";
+import LandingPage from "./features/landing/LandingPage";
+import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
+import { getToken } from "./services/session";
 
 function ProtectedRoute({ children }) {
-  const token = localStorage.getItem("becoming_token");
+  const location = useLocation();
 
-  if (!token) {
-    return <Navigate to="/login" replace />;
+  if (!getToken()) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
   return children;
 }
 
+// Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
+const APP_PAGES = [
+  ["/home", "Today"],
+  ["/journeys", "Journeys"],
+  ["/journeys/new", "Create a journey"],
+  ["/vision", "Vision boards"],
+  ["/community", "Community"],
+  ["/companion", "Becoming AI"],
+  ["/messages", "Messages"],
+  ["/notifications", "Notifications"],
+  ["/profile", "Your profile"],
+  ["/search", "Search"],
+];
+
+const PUBLIC_PAGES = [
+  ["/forgot-password", "Reset your password"],
+  ["/organisations", "Becoming for organisations"],
+  ["/privacy", "Privacy"],
+  ["/terms", "Terms"],
+  ["/guidelines", "Community guidelines"],
+];
+
 export default function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/login" element={<LoginPage />} />
+      <ToastProvider>
+        <Routes>
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          {PUBLIC_PAGES.map(([path, title]) => (
+            <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
+          ))}
 
-        <Route
-          path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <DashboardPlaceholder />
-            </ProtectedRoute>
-          }
-        />
+          <Route
+            element={
+              <ProtectedRoute>
+                <AppShell />
+              </ProtectedRoute>
+            }
+          >
+            {APP_PAGES.map(([path, title]) => (
+              <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
+            ))}
+          </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+          <Route path="/dashboard" element={<Navigate to="/home" replace />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ToastProvider>
     </BrowserRouter>
   );
 }

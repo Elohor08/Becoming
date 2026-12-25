@@ -2,22 +2,42 @@
 
 import { apiRequest } from "../../services/api";
 
-export async function registerUser({ email, password }) {
+export async function registerUser({ name, username, email, password }) {
   return apiRequest("/auth/register", {
     method: "POST",
     body: JSON.stringify({
+      name: name.trim(),
+      username: username.trim(),
       email: email.trim().toLowerCase(),
       password,
     }),
   });
 }
 
-export async function loginUser({ email, password }) {
+/** `identifier` is an email address or a username. */
+export async function loginUser({ identifier, password }) {
+  const value = identifier.trim().toLowerCase();
   return apiRequest("/auth/login", {
     method: "POST",
-    body: JSON.stringify({
-      email: email.trim().toLowerCase(),
-      password,
-    }),
+    // The backend reads "identifier". "email" is also sent so a backend that
+    // hasn't been redeployed with username support yet still accepts emails.
+    // It can be removed once the new backend is live.
+    body: JSON.stringify({ identifier: value, email: value, password }),
   });
+}
+
+/** Asks the backend whether a username is free. Returns null if it can't tell. */
+export async function checkUsername(username, name, { signal } = {}) {
+  const params = new URLSearchParams({ username: username.trim() });
+  if (name?.trim()) params.set("name", name.trim());
+  try {
+    return await apiRequest(`/auth/username-available?${params}`, { signal });
+  } catch (error) {
+    if (error.name === "AbortError") throw error;
+    return null;
+  }
+}
+
+export async function getCurrentUser() {
+  return apiRequest("/auth/me");
 }

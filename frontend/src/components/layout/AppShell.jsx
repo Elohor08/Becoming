@@ -1,0 +1,32 @@
+import { Outlet } from "react-router-dom";
+import useCurrentUser from "../../features/auth/useCurrentUser";
+import BottomNav from "./BottomNav";
+import PhoneTopBar from "./PhoneTopBar";
+import TopNav from "./TopNav";
+
+/**
+ * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
+ * navigation on phone. Unread counts stay at 0 (badges hidden) until the
+ * messages and notifications APIs exist.
+ */
+export default function AppShell() {
+  const user = useCurrentUser();
+  const counts = { messages: 0, notifications: 0 };
+
+  return (
+    <div className="min-h-screen bg-cream">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy focus:px-4 focus:py-2 focus:text-cream"
+      >
+        Skip to content
+      </a>
+      <TopNav user={user} counts={counts} />
+      <PhoneTopBar counts={counts} />
+      <main id="main" className="pb-24 md:pb-0">
+        <Outlet context={{ user }} />
+      </main>
+      <BottomNav />
+    </div>
+  );
+}

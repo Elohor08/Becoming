@@ -1,142 +1,115 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { registerUser } from "./authService";
+import { ShieldAlert } from "lucide-react";
+import { Button, Checkbox, Input } from "../../components/ui";
+import AuthLayout, { FormAlert, PasswordToggle } from "./AuthLayout";
+import { checkUsername, registerUser } from "./authService";
+import useUsernameCheck, { USERNAME_MAX } from "./useUsernameCheck";
 
-function UserPlusIcon() {
+// Form order, used to move focus to the first field that needs attention.
+const FIELD_IDS = {
+  name: "signup-name",
+  username: "signup-username",
+  email: "signup-email",
+  password: "signup-password",
+  confirmPassword: "signup-confirm-password",
+  agreed: "signup-terms",
+};
+
+const linkClass ="font-semibold text-coral no-underline hover:underline";
+
+/** "That username is taken. Try a or b." with each suggestion as a button that fills it in. */
+function TakenMessage({ suggestions, onPick }) {
   return (
-    <svg
-      width="23"
-      height="23"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.7"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="10" cy="7" r="4" />
-      <path d="M19 8v6M16 11h6" />
-    </svg>
-  );
-}
-
-function MailIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="3" y="5" width="18" height="14" rx="2" />
-      <path d="m3 7 9 6 9-6" />
-    </svg>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect x="4" y="10" width="16" height="11" rx="2" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-    </svg>
-  );
-}
-
-function PasswordField({
-  id,
-  label,
-  value,
-  onChange,
-  visible,
-  onToggle,
-  autoComplete,
-}) {
-  return (
-    <div>
-      <label
-        htmlFor={id}
-        className="mb-2 block text-[11px] font-medium text-[#211d1a]"
-      >
-        {label}
-      </label>
-
-      <div className="flex h-[38px] items-center rounded-md border border-[#e5ded6] bg-white px-2.5 transition focus-within:border-[#39322c]">
-        <span className="mr-2 text-[#8c837b]">
-          <LockIcon />
-        </span>
-
-        <input
-          id={id}
-          type={visible ? "text" : "password"}
-          value={value}
-          onChange={onChange}
-          autoComplete={autoComplete}
-          required
-          minLength={8}
-          className="min-w-0 flex-1 bg-transparent text-xs text-[#211d1a] outline-none placeholder:text-[#a59b91]"
-          placeholder="At least 8 characters"
-        />
-
-        <button
-          type="button"
-          onClick={onToggle}
-          className="ml-2 text-[10px] text-[#77706a] hover:text-black"
-          aria-label={visible ? "Hide password" : "Show password"}
-        >
-          {visible ? "Hide" : "Show"}
-        </button>
-      </div>
-    </div>
+    <>
+      That username is taken.{" "}
+      {suggestions.length > 0 && (
+        <>
+          Try{" "}
+          {suggestions.map((suggestion, index) => (
+            <span key={suggestion}>
+              {index > 0 && " or "}
+              <button type="button" onClick={() => onPick(suggestion)} className="font-semibold underline underline-offset-2">
+                {suggestion}
+              </button>
+            </span>
+          ))}
+          .
+        </>
+      )}
+    </>
   );
 }
 
 export default function SignupPage() {
   const navigate = useNavigate();
 
+  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const [touched, setTouched] = useState({});
+  const [submitted, setSubmitted] = useState(false);
+  const [serverErrors, setServerErrors] = useState({});
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
+  const usernameCheck = useUsernameCheck(username, name);
+  const [takenOnSubmit, setTakenOnSubmit] = useState(null);
+
+  const show = (field) => submitted || touched[field];
+  const touch = (field) => () => setTouched((current) => ({ ...current, [field]: true }));
+
+  // Field errors appear only after the person has left the field or tried to submit.
+  const errors = {
+    name: name.trim().length < 2 ? "Please enter your full name." : null,
+    username:
+      !username.trim()
+        ? "Choose a username for your profile address."
+        : usernameCheck.state === "invalid"
+          ? usernameCheck.message
+          : null,
+    email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address like name@example.com." : null,
+    password: password.length < 8 ? "Your password needs at least 8 characters." : null,
+    confirmPassword: confirmPassword !== password ? "Your passwords don't match." : null,
+    agreed: !agreed ? "Please agree to the Terms and Community guidelines to continue." : null,
+  };
+
+  const usernameTaken =
+    usernameCheck.state === "taken"
+      ? usernameCheck.suggestions
+      : takenOnSubmit && takenOnSubmit.username === username.trim()
+        ? takenOnSubmit.suggestions
+        : null;
+
+  function pickUsername(suggestion) {
+    setUsername(suggestion);
+    setTakenOnSubmit(null);
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+    setSubmitted(true);
     setError("");
+    setServerErrors({});
 
-    if (password.length < 8) {
-      setError("Your password must be at least 8 characters long.");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Your passwords do not match.");
+    const invalidFields = Object.keys(FIELD_IDS).filter(
+      (field) => errors[field] || (field === "username" && usernameTaken)
+    );
+    if (invalidFields.length > 0) {
+      document.getElementById(FIELD_IDS[invalidFields[0]])?.focus();
       return;
     }
 
     setLoading(true);
 
     try {
-      await registerUser({ email, password });
+      await registerUser({ name, username, email, password });
 
       // Registration succeeded. Continue to the login page.
       navigate("/login", {
@@ -144,121 +117,140 @@ export default function SignupPage() {
         state: { message: "Your account has been created. Please log in." },
       });
     } catch (err) {
-      setError(err.message || "We couldn't create your account.");
+      const message = err.message || "We couldn't create your account.";
+      if (err.status === 409 && /username/i.test(message)) {
+        const check = await checkUsername(username, name);
+        setTakenOnSubmit({ username: username.trim(), suggestions: check?.suggestions ?? [] });
+      } else if (err.status === 409 && /email/i.test(message)) {
+        setServerErrors({ email: "An account with this email already exists." });
+      } else {
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
   }
 
+  const usernameError = usernameTaken ? (
+    <TakenMessage suggestions={usernameTaken} onPick={pickUsername} />
+  ) : show("username") || (usernameCheck.state === "invalid" && username.trim().length >= 3) ? (
+    errors.username
+  ) : null;
+
+  const usernameHint =
+    usernameCheck.state === "available"
+      ? `@${username.trim()} is available.`
+      : usernameCheck.state === "checking"
+        ? "Checking…"
+        : "Letters, numbers, dots and underscores.";
+
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#fbf9f7] px-5 py-10 font-sans text-[#1d1916]">
-      <div className="w-full max-w-[336px]">
-        <header className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-[#211c18] text-white">
-            <UserPlusIcon />
-          </div>
+    <AuthLayout title="Create your account" subtitle="Start becoming who you set out to be.">
+      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5 md:gap-4">
+        {error && <FormAlert icon={ShieldAlert}>{error}</FormAlert>}
 
-          <h1 className="text-[22px] font-semibold tracking-[-0.7px]">
-            Create your account
-          </h1>
+        <Input
+          id="signup-name"
+          label="Full name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          onBlur={touch("name")}
+          autoComplete="name"
+          maxLength={80}
+          required
+          error={show("name") ? errors.name : null}
+        />
 
-          <p className="mt-1 text-xs text-[#857b72]">
-            Sign up to get started
-          </p>
-        </header>
+        <Input
+          id="signup-username"
+          label="Username"
+          value={username}
+          onChange={(event) => setUsername(event.target.value)}
+          onBlur={touch("username")}
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={USERNAME_MAX}
+          required
+          hint={usernameHint}
+          error={usernameError}
+        />
 
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-xl border border-[#e6dfd8] bg-white p-6 shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+        <Input
+          id="signup-email"
+          label="Email address"
+          type="email"
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value);
+            setServerErrors((current) => ({ ...current, email: null }));
+          }}
+          onBlur={touch("email")}
+          autoComplete="email"
+          required
+          error={serverErrors.email ?? (show("email") ? errors.email : null)}
+        />
+
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-3">
+          <Input
+            id="signup-password"
+            label="Password"
+            type={showPassword ? "text" : "password"}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            onBlur={touch("password")}
+            autoComplete="new-password"
+            required
+            hint="At least 8 characters"
+            error={show("password") ? errors.password : null}
+            trailing={<PasswordToggle visible={showPassword} onToggle={() => setShowPassword((v) => !v)} />}
+          />
+          <Input
+            id="signup-confirm-password"
+            label="Confirm password"
+            type={showConfirmPassword ? "text" : "password"}
+            value={confirmPassword}
+            onChange={(event) => setConfirmPassword(event.target.value)}
+            onBlur={touch("confirmPassword")}
+            autoComplete="new-password"
+            required
+            error={submitted || (touched.confirmPassword && confirmPassword) ? errors.confirmPassword : null}
+            trailing={
+              <PasswordToggle visible={showConfirmPassword} onToggle={() => setShowConfirmPassword((v) => !v)} />
+            }
+          />
+        </div>
+
+        <Checkbox
+          id="signup-terms"
+          checked={agreed}
+          onChange={(event) => setAgreed(event.target.checked)}
+          required
+          error={submitted ? errors.agreed : null}
         >
-          <div className="mb-6">
-            <div className="flex items-center gap-3">
-              <div className="h-px flex-1 bg-[#e7e0d9]" />
-              <span className="text-[10px] text-[#887e75]">
-                Your details
-              </span>
-              <div className="h-px flex-1 bg-[#e7e0d9]" />
-            </div>
-          </div>
+          I agree to the{" "}
+          <Link to="/terms" target="_blank" rel="noopener" className={linkClass + " font-normal"}>
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link to="/guidelines" target="_blank" rel="noopener" className={linkClass + " font-normal"}>
+            <span className="hidden md:inline">Community guidelines</span>
+            <span className="md:hidden">Guidelines</span>
+          </Link>
+        </Checkbox>
 
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="signup-email"
-                className="mb-2 block text-[11px] font-medium"
-              >
-                Email
-              </label>
+        <Button type="submit" variant="primary" size="form" fullWidth disabled={loading}>
+          {loading ? "Creating your account…" : "Create account"}
+        </Button>
 
-              <div className="flex h-[38px] items-center rounded-md border border-[#e5ded6] bg-white px-2.5 transition focus-within:border-[#39322c]">
-                <span className="mr-2 text-[#8c837b]">
-                  <MailIcon />
-                </span>
-
-                <input
-                  id="signup-email"
-                  type="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="you@example.com"
-                  autoComplete="email"
-                  required
-                  className="w-full bg-transparent text-xs outline-none placeholder:text-[#a59b91]"
-                />
-              </div>
-            </div>
-
-            <PasswordField
-              id="signup-password"
-              label="Password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              visible={showPassword}
-              onToggle={() => setShowPassword((value) => !value)}
-              autoComplete="new-password"
-            />
-
-            <PasswordField
-              id="confirm-password"
-              label="Confirm Password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              visible={showConfirmPassword}
-              onToggle={() =>
-                setShowConfirmPassword((value) => !value)
-              }
-              autoComplete="new-password"
-            />
-          </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 rounded-md bg-red-50 px-3 py-2 text-xs text-red-700"
-            >
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="mt-3 h-[37px] w-full rounded-md bg-[#211c18] text-[11px] font-medium text-white transition hover:bg-[#39312b] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {loading ? "Creating account..." : "Create account"}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-[11px] text-[#857b72]">
-          Already have an account?{" "}
-          <Link
-            to="/login"
-            className="font-medium text-[#211c18] hover:underline"
-          >
+        <p className="m-0 text-center text-sm text-ink-2">
+          <span className="md:hidden">Have an account? </span>
+          <span className="hidden md:inline">Already have an account? </span>
+          <Link to="/login" className={linkClass}>
             Log in
           </Link>
         </p>
-      </div>
-    </main>
+      </form>
+    </AuthLayout>
   );
 }

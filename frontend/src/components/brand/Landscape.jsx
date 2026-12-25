@@ -1,0 +1,137 @@
+import { useId } from "react";
+
+/** Palettes from DESIGN-SYSTEM.md: sky top, sky bottom, sun, three hill layers. */
+export const SCENES = {
+  sunrise: {
+    sky: ["#FBD3B9", "#FFF1E4"],
+    sun: { fill: "#F2A93B", cy: 230, r: 90 },
+    hills: ["#F4A57F", "#E0705A", "#14213D"],
+    path: "#FFF7EE",
+  },
+  day: {
+    sky: ["#CFE6DD", "#F4F8EF"],
+    sun: { fill: "#FFF7EE", cy: 230, r: 60 },
+    hills: ["#B5DCC4", "#8FB996", "#2E5E4E"],
+    path: "#FFF7EE",
+  },
+  dusk: {
+    sky: ["#F6C6B5", "#FBE3D3"],
+    sun: { fill: "#FFF7EE", cy: 230, r: 60 },
+    hills: ["#D99A9A", "#A8637A", "#3B2A4D"],
+    path: "#FFF7EE",
+  },
+  night: {
+    sky: ["#14213D", "#2C3D6B"],
+    sun: { fill: "#FCD9C4", cy: 150, r: 60 },
+    hills: ["#3A4C7D", "#26355E", "#0D1630"],
+    path: "#FCD9C4",
+    stars: true,
+  },
+};
+
+const STARS = [
+  [80, 60, 1.6], [220, 120, 1.2], [340, 40, 2], [520, 90, 1.3], [690, 50, 1.8],
+  [830, 130, 1.2], [980, 70, 1.6], [1120, 110, 1.3], [430, 170, 1.1], [1050, 30, 1.2],
+];
+
+/** Stops along the winding path, in scene coordinates (1200 × 600). */
+export const PATH_POINTS = [
+  { x: 300, y: 545 },
+  { x: 470, y: 508 },
+  { x: 640, y: 466 },
+  { x: 760, y: 410 },
+  { x: 850, y: 340 },
+];
+
+/** Default: three stops done, the fourth is "you are here", one still ahead. */
+export const DEFAULT_STOPS = [
+  { ...PATH_POINTS[0], state: "done" },
+  { ...PATH_POINTS[1], state: "done" },
+  { ...PATH_POINTS[2], state: "done" },
+  { ...PATH_POINTS[3], state: "current" },
+  { ...PATH_POINTS[4], state: "next" },
+];
+
+const PATH_D = "M110 600 C 250 548 350 528 470 508 S 690 452 760 410 S 860 336 905 300";
+const SUMMIT = { x: 905, y: 300 };
+
+function Stop({ x, y, state, pathColor }) {
+  if (state === "done") {
+    return <circle cx={x} cy={y} r="9" fill="#E8553A" stroke="#FFFFFF" strokeWidth="3" />;
+  }
+  if (state === "current") {
+    return (
+      <g>
+        <circle cx={x} cy={y} r="13" fill="#FFFFFF" stroke="#E8553A" strokeWidth="3" />
+        <circle cx={x} cy={y} r="22" fill="none" stroke="#FFFFFF" strokeWidth="2" opacity=".7" />
+      </g>
+    );
+  }
+  return <circle cx={x} cy={y} r="9" fill="none" stroke={pathColor} strokeWidth="3" />;
+}
+
+/**
+ * Illustrated landscape: sky, sun, three hills and optionally the winding
+ * journey path with stops and a summit flag.
+ *
+ * Height comes from `className` (e.g. "h-[220px] md:h-[330px]"), so it can be
+ * responsive. The scene is anchored to the bottom and crops at the sides,
+ * like the designs (preserveAspectRatio "xMidYMax slice").
+ */
+export default function Landscape({
+  variant = "sunrise",
+  path = false,
+  stops = DEFAULT_STOPS,
+  className = "h-[330px]",
+  title,
+}) {
+  const scene = SCENES[variant] ?? SCENES.sunrise;
+  const gradientId = `sky-${useId().replace(/:/g, "")}`;
+  const [back, middle, front] = scene.hills;
+
+  return (
+    <svg
+      viewBox="0 0 1200 600"
+      preserveAspectRatio="xMidYMax slice"
+      className={`block w-full ${className}`}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={scene.sky[0]} />
+          <stop offset="1" stopColor={scene.sky[1]} />
+        </linearGradient>
+      </defs>
+      <rect width="1200" height="600" fill={`url(#${gradientId})`} />
+      {scene.stars &&
+        STARS.map(([cx, cy, r]) => (
+          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill="#FFF7EE" opacity=".8" />
+        ))}
+      <circle cx="880" cy={scene.sun.cy} r={scene.sun.r} fill={scene.sun.fill} />
+      <path d="M0 330 C 200 262 380 250 560 300 S 900 360 1200 280 V600 H0Z" fill={back} />
+      <path d="M0 420 C 220 360 420 380 620 430 S 980 470 1200 400 V600 H0Z" fill={middle} />
+      {path && (
+        <g>
+          <path
+            d={PATH_D}
+            fill="none"
+            stroke={scene.path}
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray="2 16"
+          />
+          <g transform={`translate(${SUMMIT.x} ${SUMMIT.y})`}>
+            <line x1="0" y1="0" x2="0" y2="-46" stroke={scene.path} strokeWidth="3" />
+            <path d="M0 -46 L30 -36 L0 -26 Z" fill="#E8553A" />
+          </g>
+          {stops.map((stop) => (
+            <Stop key={`${stop.x}-${stop.y}`} {...stop} pathColor={scene.path} />
+          ))}
+        </g>
+      )}
+      <path d="M0 520 C 260 478 520 494 760 530 S 1060 566 1200 528 V600 H0Z" fill={front} />
+    </svg>
+  );
+}

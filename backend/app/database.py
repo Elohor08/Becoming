@@ -36,6 +36,13 @@ async def lifespan(app: FastAPI):
             "email",
             unique=True,
         )
+        # Case-insensitive unique usernames. Accounts created before
+        # usernames existed have no username_lower, so they are skipped.
+        await app.state.db.users.create_index(
+            "username_lower",
+            unique=True,
+            partialFilterExpression={"username_lower": {"$type": "string"}},
+        )
 
         print("Connected to MongoDB successfully!")
         yield

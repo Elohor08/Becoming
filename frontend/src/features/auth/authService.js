@@ -2,28 +2,26 @@
 
 import { apiRequest } from "../../services/api";
 
+const post = (endpoint, body) =>
+  apiRequest(endpoint, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+
+/** Creates the account. Returns a session: { access_token, user }. */
 export async function registerUser({ name, username, email, password }) {
-  return apiRequest("/auth/register", {
-    method: "POST",
-    body: JSON.stringify({
-      name: name.trim(),
-      username: username.trim(),
-      email: email.trim().toLowerCase(),
-      password,
-    }),
+  return post("/auth/register", {
+    name: name.trim(),
+    username: username.trim(),
+    email: email.trim().toLowerCase(),
+    password,
   });
 }
 
 /** `identifier` is an email address or a username. */
 export async function loginUser({ identifier, password }) {
   const value = identifier.trim().toLowerCase();
-  return apiRequest("/auth/login", {
-    method: "POST",
-    // The backend reads "identifier". "email" is also sent so a backend that
-    // hasn't been redeployed with username support yet still accepts emails.
-    // It can be removed once the new backend is live.
-    body: JSON.stringify({ identifier: value, email: value, password }),
-  });
+  // The backend reads "identifier". "email" is also sent so a backend that
+  // hasn't been redeployed with username support yet still accepts emails.
+  // It can be removed once the new backend is live.
+  return post("/auth/login", { identifier: value, email: value, password });
 }
 
 /** Asks the backend whether a username is free. Returns null if it can't tell. */
@@ -38,6 +36,9 @@ export async function checkUsername(username, name, { signal } = {}) {
   }
 }
 
-export async function getCurrentUser() {
-  return apiRequest("/auth/me");
-}
+export const getCurrentUser = () => apiRequest("/auth/me");
+export const resendVerification = () => post("/auth/verification/resend");
+export const confirmVerification = (token) => post("/auth/verification/confirm", { token });
+export const changeEmail = (email) => post("/auth/change-email", { email: email.trim().toLowerCase() });
+export const requestPasswordReset = (email) => post("/auth/password/forgot", { email: email.trim().toLowerCase() });
+export const resetPassword = (token, password) => post("/auth/password/reset", { token, password });

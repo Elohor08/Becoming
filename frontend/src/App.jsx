@@ -1,22 +1,18 @@
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import AppShell from "./components/layout/AppShell";
 import { ToastProvider } from "./components/ui";
+import { AccountProvider } from "./features/auth/AccountContext";
+import AccountGate from "./features/auth/AccountGate";
+import ForgotPasswordPage from "./features/auth/ForgotPasswordPage";
 import LoginPage from "./features/auth/LoginPage";
+import ResetPasswordPage from "./features/auth/ResetPasswordPage";
 import SignupPage from "./features/auth/SignupPage";
+import VerifyEmailPage from "./features/auth/VerifyEmailPage";
 import LandingPage from "./features/landing/LandingPage";
+import OnboardingPage from "./features/onboarding/OnboardingPage";
+import OrganisationsPage from "./features/organisations/OrganisationsPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
-import { getToken } from "./services/session";
-
-function ProtectedRoute({ children }) {
-  const location = useLocation();
-
-  if (!getToken()) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
-  }
-
-  return children;
-}
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
@@ -33,8 +29,6 @@ const APP_PAGES = [
 ];
 
 const PUBLIC_PAGES = [
-  ["/forgot-password", "Reset your password"],
-  ["/organisations", "Becoming for organisations"],
   ["/privacy", "Privacy"],
   ["/terms", "Terms"],
   ["/guidelines", "Community guidelines"],
@@ -43,31 +37,46 @@ const PUBLIC_PAGES = [
 export default function App() {
   return (
     <BrowserRouter>
-      <ToastProvider>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/signup" element={<SignupPage />} />
-          <Route path="/login" element={<LoginPage />} />
-          {PUBLIC_PAGES.map(([path, title]) => (
-            <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
-          ))}
-
-          <Route
-            element={
-              <ProtectedRoute>
-                <AppShell />
-              </ProtectedRoute>
-            }
-          >
-            {APP_PAGES.map(([path, title]) => (
-              <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
+      <AccountProvider>
+        <ToastProvider>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/organisations" element={<OrganisationsPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            {PUBLIC_PAGES.map(([path, title]) => (
+              <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
             ))}
-          </Route>
 
-          <Route path="/dashboard" element={<Navigate to="/home" replace />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </ToastProvider>
+            <Route
+              path="/onboarding"
+              element={
+                <AccountGate require="verified">
+                  <OnboardingPage />
+                </AccountGate>
+              }
+            />
+
+            <Route
+              element={
+                <AccountGate require="onboarded">
+                  <AppShell />
+                </AccountGate>
+              }
+            >
+              {APP_PAGES.map(([path, title]) => (
+                <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
+              ))}
+            </Route>
+
+            <Route path="/dashboard" element={<Navigate to="/home" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </ToastProvider>
+      </AccountProvider>
     </BrowserRouter>
   );
 }

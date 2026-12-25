@@ -1,10 +1,13 @@
 
 from fastapi import FastAPI, Request
 from pymongo.errors import PyMongoError
-from app.auth import router as auth_router
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.auth import router as auth_router
+from app.config import settings
 from app.database import lifespan
+from app.routers.journeys import router as journeys_router
+from app.routers.onboarding import router as onboarding_router
 
 app = FastAPI(
     title="Becoming API",
@@ -13,13 +16,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(auth_router)
+app.include_router(onboarding_router)
+app.include_router(journeys_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

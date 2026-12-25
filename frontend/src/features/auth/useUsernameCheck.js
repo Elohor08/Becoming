@@ -20,12 +20,18 @@ export function usernameProblem(value) {
  * "idle", "checking", "available", "taken", "invalid" or "unknown"
  * ("unknown" means the backend couldn't be asked; sign-up will check again).
  */
-export default function useUsernameCheck(username, name) {
+export default function useUsernameCheck(username, name, { ignore } = {}) {
   const [result, setResult] = useState({ state: "idle", message: "", suggestions: [] });
 
   useEffect(() => {
     const value = username.trim();
     if (!value) {
+      setResult({ state: "idle", message: "", suggestions: [] });
+      return undefined;
+    }
+
+    // Your own current username (e.g. while editing your profile) is fine.
+    if (ignore && value.toLowerCase() === ignore.toLowerCase()) {
       setResult({ state: "idle", message: "", suggestions: [] });
       return undefined;
     }
@@ -62,7 +68,7 @@ export default function useUsernameCheck(username, name) {
       controller.abort();
     };
     // Re-check when the name changes too, since suggestions use it.
-  }, [username, name]);
+  }, [username, name, ignore]);
 
   return result;
 }

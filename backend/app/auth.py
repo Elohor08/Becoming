@@ -1,18 +1,18 @@
-
-import os
+import hashlib
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
 import jwt
-from bson import ObjectId
-from dotenv import load_dotenv
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from jwt.exceptions import InvalidTokenError
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from pydantic import AliasChoices, BaseModel, ConfigDict, EmailStr, Field, field_validator
 from pymongo.errors import DuplicateKeyError
 from pwdlib import PasswordHash
 
+from app.config import settings
+from app.deps import SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
+from app.services.email import send_reset_email, send_verification_email
+from app.services.rate_limit import rate_limit
 from app.usernames import (
     USERNAME_MAX,
     is_taken,
@@ -21,27 +21,21 @@ from app.usernames import (
     username_problem,
 )
 
-load_dotenv()
-
 router = APIRouter(prefix="/auth", tags=["Authentication"])
-bearer_scheme = HTTPBearer(auto_error=False)
 password_hasher = PasswordHash.recommended()
 
-JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY")
-JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
-ACCESS_TOKEN_EXPIRE_MINUTES = int(
-    os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30")
-)
+PASSWORD = Field(min_length=8, max_length=128)
+LINK_PROBLEM = "This link has expired or was already used. Request a new one."
 
-if not JWT_SECRET_KEY:
-    raise RuntimeError("JWT_SECRET_KEY is missing from .env")
+
+# ---------- Models ----------
 
 
 class RegisterInput(BaseModel):
     name: str = Field(min_length=2, max_length=80)
     username: str = Field(min_length=1, max_length=USERNAME_MAX + 10)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = PASSWORD
 
     @field_validator("username")
     @classmethod
@@ -63,11 +57,25 @@ class LoginInput(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
+class EmailInput(BaseModel):
+    email: EmailStr
+
+
+class TokenInput(BaseModel):
+    token: str = Field(min_length=10, max_length=200)
+
+
+class ResetInput(TokenInput):
+    password: str = PASSWORD
+
+
 class UserResponse(BaseModel):
     id: str
     name: str
     username: str | None = None
     email: EmailStr
+    email_verified: bool = False
+    onboarded: bool = False
     model_config = ConfigDict(extra="ignore")
 
 
@@ -78,39 +86,114 @@ class UsernameCheck(BaseModel):
     suggestions: list[str] = []
 
 
+# ---------- Helpers ----------
+
+
+def now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def public_user(user: dict) -> dict:
     return {
         "id": str(user["_id"]),
         "name": user["name"],
         "username": user.get("username"),
         "email": user["email"],
+        "email_verified": bool(user.get("email_verified")),
+        "onboarded": user.get("onboarded_at") is not None,
     }
 
 
-def create_access_token(user_id: str) -> str:
-    now = datetime.now(timezone.utc)
+def create_access_token(user: dict) -> str:
+    issued = now()
     payload = {
-        "sub": user_id,
-        "iat": now,
-        "exp": now + timedelta(
-            minutes=ACCESS_TOKEN_EXPIRE_MINUTES
-        ),
+        "sub": str(user["_id"]),
+        "v": user.get("token_version", 0),
+        "iat": issued,
+        "exp": issued + timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES),
     }
-    return jwt.encode(
-        payload,
-        JWT_SECRET_KEY,
-        algorithm=JWT_ALGORITHM,
+    return jwt.encode(payload, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
+
+
+def session(user: dict) -> dict:
+    return {
+        "access_token": create_access_token(user),
+        "token_type": "bearer",
+        "user": public_user(user),
+    }
+
+
+def _hash(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _aware(value: datetime) -> datetime:
+    # MongoDB returns naive UTC datetimes.
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+async def issue_link_token(db, user_id, purpose: str, lifetime: timedelta) -> str:
+    """Create a single-use token for an emailed link. Only a hash is stored;
+    any earlier unused link for the same purpose stops working."""
+    await db.auth_tokens.update_many(
+        {"user_id": user_id, "purpose": purpose, "used_at": None},
+        {"$set": {"used_at": now()}},
     )
+    raw = secrets.token_urlsafe(32)
+    await db.auth_tokens.insert_one(
+        {
+            "user_id": user_id,
+            "purpose": purpose,
+            "token_hash": _hash(raw),
+            "created_at": now(),
+            "expires_at": now() + lifetime,
+            "used_at": None,
+        }
+    )
+    return raw
+
+
+async def sent_recently(db, user_id, purpose: str) -> int:
+    """Seconds left before another email of this kind may be sent (0 = now)."""
+    since = now() - timedelta(seconds=settings.EMAIL_RESEND_SECONDS)
+    latest = await db.auth_tokens.find_one(
+        {"user_id": user_id, "purpose": purpose, "created_at": {"$gt": since}}
+    )
+    if not latest:
+        return 0
+    elapsed = (now() - _aware(latest["created_at"])).total_seconds()
+    return max(1, int(settings.EMAIL_RESEND_SECONDS - elapsed))
+
+
+async def consume_link_token(db, raw: str, purpose: str) -> dict | None:
+    record = await db.auth_tokens.find_one(
+        {"token_hash": _hash(raw), "purpose": purpose, "used_at": None}
+    )
+    if not record or _aware(record["expires_at"]) <= now():
+        return None
+    await db.auth_tokens.update_one({"_id": record["_id"]}, {"$set": {"used_at": now()}})
+    return record
+
+
+async def send_verification(db, user: dict, background: BackgroundTasks) -> None:
+    token = await issue_link_token(
+        db, user["_id"], "verify", timedelta(hours=settings.VERIFY_TOKEN_HOURS)
+    )
+    background.add_task(send_verification_email, user["email"], user["name"], token)
+
+
+# ---------- Register and log in ----------
 
 
 @router.post(
     "/register",
-    response_model=UserResponse,
     status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(rate_limit("register", 5, 60))],
 )
-async def register(data: RegisterInput, request: Request):
+async def register(data: RegisterInput, request: Request, background: BackgroundTasks):
+    """Creates the account (unverified), emails a verification link and
+    returns a session, so the app can show the "Verify your email" screen."""
     db = request.app.state.db
-
     email = str(data.email).strip().lower()
 
     if await is_taken(db, data.username):
@@ -124,8 +207,11 @@ async def register(data: RegisterInput, request: Request):
         "username": data.username,
         "username_lower": normalise(data.username),
         "email": email,
+        "email_verified": False,
         "password_hash": password_hasher.hash(data.password),
-        "created_at": datetime.now(timezone.utc),
+        "token_version": 0,
+        "onboarded_at": None,
+        "created_at": now(),
     }
 
     try:
@@ -138,16 +224,14 @@ async def register(data: RegisterInput, request: Request):
             detail = "That username is taken. Try another one."
         else:
             detail = "An account with this email already exists."
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=detail,
-        )
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
     user["_id"] = result.inserted_id
-    return public_user(user)
+    await send_verification(db, user, background)
+    return session(user)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(rate_limit("login", 10, 60))])
 async def login(data: LoginInput, request: Request):
     db = request.app.state.db
     identifier = data.identifier.strip().lower()
@@ -157,26 +241,16 @@ async def login(data: LoginInput, request: Request):
     else:
         user = await db.users.find_one({"username_lower": identifier})
 
-    if (
-        not user
-        or not password_hasher.verify(
-            data.password,
-            user["password_hash"],
-        )
-    ):
+    if not user or not password_hasher.verify(data.password, user["password_hash"]):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="That email or username and password don't match. Check for typos, or reset your password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    token = create_access_token(str(user["_id"]))
-
-    return {
-        "access_token": token,
-        "token_type": "bearer",
-        "user": public_user(user),
-    }
+    # Unverified accounts still get a session, but every endpoint except the
+    # verification ones refuses it until the email is confirmed.
+    return session(user)
 
 
 @router.get("/username-available", response_model=UsernameCheck)
@@ -198,63 +272,128 @@ async def username_available(
         message = "That username is taken."
         if options:
             message += " Try " + " or ".join(options) + "."
-        return UsernameCheck(
-            username=value,
-            available=False,
-            message=message,
-            suggestions=options,
-        )
+        return UsernameCheck(username=value, available=False, message=message, suggestions=options)
 
     return UsernameCheck(username=value, available=True)
 
 
-async def get_current_user(
-    request: Request,
-    credentials: Annotated[
-        HTTPAuthorizationCredentials | None,
-        Depends(bearer_scheme),
-    ],
-):
-    if credentials is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authentication required.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    try:
-        payload = jwt.decode(
-            credentials.credentials,
-            JWT_SECRET_KEY,
-            algorithms=[JWT_ALGORITHM],
-        )
-        user_id = payload.get("sub")
-
-        if not isinstance(user_id, str) or not ObjectId.is_valid(user_id):
-            raise InvalidTokenError("Invalid user identifier")
-
-    except InvalidTokenError:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid or expired access token.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    user = await request.app.state.db.users.find_one(
-        {"_id": ObjectId(user_id)}
-    )
-
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User account not found.",
-        )
-
-    return user
-
-
 @router.get("/me", response_model=UserResponse)
-async def get_me(
-    current_user: Annotated[dict, Depends(get_current_user)],
-):
+async def get_me(current_user: SignedInUser):
     return public_user(current_user)
+
+
+# ---------- Email verification ----------
+
+
+@router.post("/verification/resend", dependencies=[Depends(rate_limit("verify-resend", 5, 300))])
+async def resend_verification(current_user: SignedInUser, request: Request, background: BackgroundTasks):
+    if current_user.get("email_verified"):
+        return {"sent": False, "already_verified": True}
+
+    db = request.app.state.db
+    wait = await sent_recently(db, current_user["_id"], "verify")
+    if wait:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"We just sent one. You can ask again in {wait} seconds.",
+            headers={"Retry-After": str(wait)},
+        )
+
+    await send_verification(db, current_user, background)
+    return {"sent": True, "retry_after": settings.EMAIL_RESEND_SECONDS}
+
+
+@router.post("/verification/confirm", dependencies=[Depends(rate_limit("verify-confirm", 20, 300))])
+async def confirm_verification(data: TokenInput, request: Request):
+    """Opened from the emailed link. Works without being signed in, because
+    people often open the email on a different device."""
+    db = request.app.state.db
+    record = await consume_link_token(db, data.token, "verify")
+    if not record:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=LINK_PROBLEM)
+
+    await db.users.update_one(
+        {"_id": record["user_id"]},
+        {"$set": {"email_verified": True, "email_verified_at": now()}},
+    )
+    return {"email_verified": True}
+
+
+@router.post("/change-email", dependencies=[Depends(rate_limit("change-email", 5, 300))])
+async def change_email(data: EmailInput, current_user: SignedInUser, request: Request, background: BackgroundTasks):
+    """Fixes a mistyped address before it's verified ("Wrong email? Change it")."""
+    if current_user.get("email_verified"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Your email is already verified. You can change it in Settings.",
+        )
+
+    db = request.app.state.db
+    email = str(data.email).strip().lower()
+    if email != current_user["email"]:
+        try:
+            await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"email": email}})
+        except DuplicateKeyError:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists.",
+            )
+        current_user["email"] = email
+
+    await send_verification(db, current_user, background)
+    return public_user(current_user)
+
+
+# ---------- Password reset ----------
+
+
+@router.post(
+    "/password/forgot",
+    status_code=status.HTTP_202_ACCEPTED,
+    dependencies=[Depends(rate_limit("forgot", 5, 300))],
+)
+async def forgot_password(data: EmailInput, request: Request, background: BackgroundTasks):
+    """Always gives the same answer, so it never reveals whether an email
+    has an account."""
+    db = request.app.state.db
+    email = str(data.email).strip().lower()
+    user = await db.users.find_one({"email": email})
+
+    if user and not await sent_recently(db, user["_id"], "reset"):
+        token = await issue_link_token(
+            db, user["_id"], "reset", timedelta(minutes=settings.RESET_TOKEN_MINUTES)
+        )
+        background.add_task(send_reset_email, user["email"], user["name"], token)
+
+    return {
+        "message": "If that email has an account, a reset link is on its way.",
+        "expires_in_minutes": settings.RESET_TOKEN_MINUTES,
+        "retry_after": settings.EMAIL_RESEND_SECONDS,
+    }
+
+
+@router.post("/password/reset", dependencies=[Depends(rate_limit("reset", 10, 300))])
+async def reset_password(data: ResetInput, request: Request):
+    db = request.app.state.db
+    record = await consume_link_token(db, data.token, "reset")
+    if not record:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=LINK_PROBLEM)
+
+    # A new password signs out every existing session (token_version), and
+    # opening the emailed link proves the address, so it counts as verified.
+    await db.users.update_one(
+        {"_id": record["user_id"]},
+        {
+            "$set": {
+                "password_hash": password_hasher.hash(data.password),
+                "password_changed_at": now(),
+                "email_verified": True,
+            },
+            "$inc": {"token_version": 1},
+        },
+    )
+    await db.auth_tokens.update_many(
+        {"user_id": record["user_id"], "purpose": "reset", "used_at": None},
+        {"$set": {"used_at": now()}},
+    )
+    return {"message": "Your password has been updated. Log in with your new password."}

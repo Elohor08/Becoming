@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button, Checkbox, Input } from "../../components/ui";
 import AuthLayout, { FormAlert, PasswordToggle } from "./AuthLayout";
+import { setToken } from "../../services/session";
+import { useAccount } from "./AccountContext";
 import { checkUsername, registerUser } from "./authService";
 import useUsernameCheck, { USERNAME_MAX } from "./useUsernameCheck";
 
@@ -43,6 +45,7 @@ function TakenMessage({ suggestions, onPick }) {
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const { setUser } = useAccount();
 
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
@@ -109,13 +112,13 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      await registerUser({ name, username, email, password });
+      const data = await registerUser({ name, username, email, password });
 
-      // Registration succeeded. Continue to the login page.
-      navigate("/login", {
-        replace: true,
-        state: { message: "Your account has been created. Please log in." },
-      });
+      // Signed in straight away, but the account stays locked until the
+      // emailed link is clicked ("Verify your email").
+      setToken(data.access_token, { remember: true });
+      setUser(data.user);
+      navigate("/verify-email", { replace: true });
     } catch (err) {
       const message = err.message || "We couldn't create your account.";
       if (err.status === 409 && /username/i.test(message)) {

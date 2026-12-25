@@ -1,25 +1,36 @@
-
-import os
 from contextlib import asynccontextmanager
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
-from pymongo import AsyncMongoClient
+from pymongo import ASCENDING, DESCENDING, AsyncMongoClient
 from pymongo.server_api import ServerApi
 
-load_dotenv()
+from app.config import settings
 
-MONGODB_URL = os.getenv("MONGODB_URL")
-DATABASE_NAME = os.getenv("DATABASE_NAME", "becoming")
-
-if not MONGODB_URL:
+if not settings.MONGODB_URL:
     raise RuntimeError("MONGODB_URL is missing from your .env file")
+
+
+async def create_indexes(db) -> None:
+    await db.users.create_index("email", unique=True)
+    # Case-insensitive unique usernames. Accounts created before
+    # usernames existed have no username_lower, so they are skipped.
+    await db.users.create_index(
+        "username_lower",
+        unique=True,
+        partialFilterExpression={"username_lower": {"$type": "string"}},
+    )
+    # Emailed links: looked up by hash; MongoDB deletes them once expired.
+    await db.auth_tokens.create_index("token_hash", unique=True)
+    await db.auth_tokens.create_index([("user_id", ASCENDING), ("purpose", ASCENDING), ("created_at", DESCENDING)])
+    await db.auth_tokens.create_index("expires_at", expireAfterSeconds=0)
+    await db.profiles.create_index("user_id", unique=True)
+    await db.journeys.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     client = AsyncMongoClient(
-        MONGODB_URL,
+        settings.MONGODB_URL,
         server_api=ServerApi(
             version="1",
             strict=True,
@@ -30,19 +41,8 @@ async def lifespan(app: FastAPI):
     try:
         await client.admin.command("ping")
         app.state.mongodb_client = client
-        app.state.db = client[DATABASE_NAME]
-
-        await app.state.db.users.create_index(
-            "email",
-            unique=True,
-        )
-        # Case-insensitive unique usernames. Accounts created before
-        # usernames existed have no username_lower, so they are skipped.
-        await app.state.db.users.create_index(
-            "username_lower",
-            unique=True,
-            partialFilterExpression={"username_lower": {"$type": "string"}},
-        )
+        app.state.db = client[settings.DATABASE_NAME]
+        await create_indexes(app.state.db)
 
         print("Connected to MongoDB successfully!")
         yield

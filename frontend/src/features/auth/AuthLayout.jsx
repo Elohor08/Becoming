@@ -77,3 +77,37 @@ export function PasswordToggle({ visible, onToggle }) {
     </button>
   );
 }
+
+const TILE_TONES = {
+  sand: "bg-sand text-navy",
+  coral: "bg-coral-tint text-coral",
+  blue: "bg-progress-tint text-progress",
+};
+
+/**
+ * Single-card screens (ForgotPassword.html): sand background with a white card
+ * on desktop; plain white page on phone (ForgotPasswordM.html).
+ */
+export function AuthCard({ icon: Icon, tone = "sand", title, children }) {
+  return (
+    <div className="flex min-h-screen flex-col gap-7 bg-white px-5 pb-7 pt-4 text-sm leading-[1.45] text-navy md:gap-6 md:bg-sand md:p-8">
+      <SunLogo to="/" markSize={30} className="self-start md:gap-2.5 md:[&>svg]:h-[34px] md:[&>svg]:w-[34px]" />
+      <main className="flex md:flex-1 md:items-start md:justify-center md:pt-[8vh]">
+        <section className="flex w-full flex-col gap-3.5 md:max-w-[440px] md:rounded-dialog md:border md:border-edge md:bg-white md:p-8 md:shadow-card">
+          {Icon && (
+            <span className={`flex h-11 w-11 items-center justify-center rounded-row ${TILE_TONES[tone]}`} aria-hidden="true">
+              <Icon size={18} strokeWidth={1.7} />
+            </span>
+          )}
+          <h1 className="m-0 text-[26px] font-bold tracking-[-0.025em] md:text-[22px]">{title}</h1>
+          {children}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+/** Muted paragraph used on the card screens (15px on phone, 14px in the card). */
+export function CardText({ children, className = "" }) {
+  return <p className={`m-0 text-body text-ink-2 md:text-sm ${className}`}>{children}</p>;
+}

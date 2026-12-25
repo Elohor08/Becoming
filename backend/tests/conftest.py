@@ -1,0 +1,82 @@
+import os
+
+os.environ.setdefault("JWT_SECRET_KEY", "test-secret-only-for-automated-tests-0123456789")
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app import auth
+from app.routers.journeys import router as journeys_router
+from app.routers.onboarding import router as onboarding_router
+from app.services import rate_limit
+from tests.fakedb import FakeDB
+
+
+class Outbox:
+    """Catches emails instead of sending them, and keeps the link tokens."""
+
+    def __init__(self):
+        self.sent = []
+
+    def last_token(self, kind):
+        return next(item["token"] for item in reversed(self.sent) if item["kind"] == kind)
+
+    def count(self, kind):
+        return sum(1 for item in self.sent if item["kind"] == kind)
+
+
+@pytest.fixture
+def outbox(monkeypatch):
+    box = Outbox()
+
+    async def verification(to, name, token):
+        box.sent.append({"kind": "verify", "to": to, "token": token})
+
+    async def reset(to, name, token):
+        box.sent.append({"kind": "reset", "to": to, "token": token})
+
+    monkeypatch.setattr(auth, "send_verification_email", verification)
+    monkeypatch.setattr(auth, "send_reset_email", reset)
+    return box
+
+
+@pytest.fixture
+def db():
+    return FakeDB()
+
+
+@pytest.fixture
+def client(db, outbox, monkeypatch):
+    from app.config import settings
+
+    # Rate limits are tested on their own (test_login_is_rate_limited).
+    monkeypatch.setattr(settings, "RATE_LIMIT_ENABLED", False)
+    rate_limit.reset_all()
+    app = FastAPI()
+    app.include_router(auth.router)
+    app.include_router(onboarding_router)
+    app.include_router(journeys_router)
+    app.state.db = db
+    return TestClient(app)
+
+
+def register(client, username="adaeze", email="adaeze@example.com", name="Adaeze Okafor", password="password123"):
+    response = client.post(
+        "/auth/register",
+        json={"name": name, "username": username, "email": email, "password": password},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def verified_user(client, outbox):
+    """A registered account whose email is confirmed. Returns its auth headers."""
+    data = register(client)
+    client.post("/auth/verification/confirm", json={"token": outbox.last_token("verify")})
+    return bearer(data["access_token"])

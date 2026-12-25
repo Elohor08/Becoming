@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button, Checkbox, Input } from "../../components/ui";
 import { setToken } from "../../services/session";
+import { homeFor, useAccount } from "./AccountContext";
 import AuthLayout, { FormAlert, FormNotice, PasswordToggle } from "./AuthLayout";
 import { loginUser } from "./authService";
 
@@ -11,6 +12,7 @@ const MISMATCH = "That email or username and password don't match. Check for typ
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { setUser } = useAccount();
 
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -39,7 +41,11 @@ export default function LoginPage() {
       // Store the token for subsequent API requests.
       setToken(token, { remember });
 
-      navigate(location.state?.from || "/home", { replace: true });
+      setUser(data.user);
+
+      // Unverified accounts go to "Verify your email", new ones to onboarding.
+      const next = homeFor(data.user);
+      navigate(next === "/home" && location.state?.from ? location.state.from : next, { replace: true });
     } catch (err) {
       setError(err.status === 401 ? MISMATCH : err.message || "Unable to log in. Please try again.");
     } finally {

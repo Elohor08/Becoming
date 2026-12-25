@@ -1,5 +1,5 @@
 import { Outlet } from "react-router-dom";
-import useCurrentUser from "../../features/auth/useCurrentUser";
+import { useAccount } from "../../features/auth/AccountContext";
 import BottomNav from "./BottomNav";
 import PhoneTopBar from "./PhoneTopBar";
 import TopNav from "./TopNav";
@@ -10,7 +10,7 @@ import TopNav from "./TopNav";
  * messages and notifications APIs exist.
  */
 export default function AppShell() {
-  const user = useCurrentUser();
+  const { user } = useAccount();
   const counts = { messages: 0, notifications: 0 };
 
   return (

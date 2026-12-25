@@ -1,0 +1,136 @@
+"""A small in-memory stand-in for the parts of MongoDB the app uses, so tests
+run without a database. Supports the filters and updates the code relies on."""
+
+import copy
+from datetime import datetime, timezone
+
+from bson import ObjectId
+from pymongo.errors import DuplicateKeyError
+
+UNIQUE = {
+    "users": ["email", "username_lower"],
+    "profiles": ["user_id"],
+    "auth_tokens": ["token_hash"],
+}
+
+
+def _norm(value):
+    if isinstance(value, datetime) and value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
+
+
+def matches(doc: dict, flt: dict) -> bool:
+    for key, cond in flt.items():
+        value = _norm(doc.get(key))
+        if isinstance(cond, dict) and any(k.startswith("$") for k in cond):
+            for op, arg in cond.items():
+                arg = _norm(arg)
+                if op == "$in" and value not in arg:
+                    return False
+                if op == "$gt" and not (value is not None and value > arg):
+                    return False
+                if op == "$type" and not isinstance(value, str):
+                    return False
+        elif value != _norm(cond):
+            return False
+    return True
+
+
+class Cursor:
+    def __init__(self, docs):
+        self.docs = docs
+
+    def sort(self, key, direction=1):
+        self.docs.sort(key=lambda d: _norm(d.get(key)), reverse=direction == -1)
+        return self
+
+    def __aiter__(self):
+        self._it = iter(self.docs)
+        return self
+
+    async def __anext__(self):
+        try:
+            return copy.deepcopy(next(self._it))
+        except StopIteration:
+            raise StopAsyncIteration
+
+
+class Result:
+    def __init__(self, inserted_id=None, modified=0):
+        self.inserted_id = inserted_id
+        self.modified_count = modified
+
+
+class Collection:
+    def __init__(self, name):
+        self.name = name
+        self.docs: list[dict] = []
+
+    def _check_unique(self, doc, ignore=None):
+        for key in UNIQUE.get(self.name, []):
+            if doc.get(key) is None:
+                continue
+            for other in self.docs:
+                if other is not ignore and other.get(key) == doc.get(key):
+                    raise DuplicateKeyError("duplicate", 11000, {"keyPattern": {key: 1}})
+
+    async def find_one(self, flt, projection=None):
+        for doc in self.docs:
+            if matches(doc, flt):
+                return copy.deepcopy(doc)
+        return None
+
+    def find(self, flt, projection=None):
+        return Cursor([d for d in self.docs if matches(d, flt)])
+
+    async def count_documents(self, flt):
+        return sum(1 for d in self.docs if matches(d, flt))
+
+    async def insert_one(self, doc):
+        doc = copy.deepcopy(doc)
+        doc.setdefault("_id", ObjectId())
+        self._check_unique(doc)
+        self.docs.append(doc)
+        return Result(inserted_id=doc["_id"])
+
+    def _apply(self, doc, update, inserting=False):
+        new = copy.deepcopy(doc)
+        for key, value in update.get("$set", {}).items():
+            new[key] = copy.deepcopy(value)
+        for key, value in update.get("$inc", {}).items():
+            new[key] = new.get(key, 0) + value
+        if inserting:
+            for key, value in update.get("$setOnInsert", {}).items():
+                new[key] = copy.deepcopy(value)
+        return new
+
+    async def update_one(self, flt, update, upsert=False):
+        for index, doc in enumerate(self.docs):
+            if matches(doc, flt):
+                new = self._apply(doc, update)
+                self._check_unique(new, ignore=doc)
+                self.docs[index] = new
+                return Result(modified=1)
+        if upsert:
+            base = {k: v for k, v in flt.items() if not isinstance(v, dict)}
+            await self.insert_one(self._apply(base, update, inserting=True))
+        return Result()
+
+    async def update_many(self, flt, update):
+        count = 0
+        for index, doc in enumerate(self.docs):
+            if matches(doc, flt):
+                self.docs[index] = self._apply(doc, update)
+                count += 1
+        return Result(modified=count)
+
+
+class FakeDB:
+    def __init__(self):
+        self._collections = {}
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return self._collections.setdefault(name, Collection(name))

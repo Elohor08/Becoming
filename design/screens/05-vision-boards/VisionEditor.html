@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Becoming · Vision board editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#E8553A;text-decoration:none}a:hover{text-decoration:underline}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tn:hover{color:#14213D;text-decoration:none}
+.hv:hover{background:#FBF1E6}
+h1,h2,h3{font-family:'Bricolage Grotesque',Figtree,sans-serif;letter-spacing:-0.02em}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{border-bottom:1px solid #F2E8DD;padding:12px 16px;vertical-align:middle}
+.t thead th{padding:8px 16px;background:#FFF7EE;border-top:1px solid #F2E8DD}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;flex-direction:column;background:#FBEFE3;font-family:Figtree,system-ui,sans-serif;color:#14213D;font-size:14px;line-height:1.45;position:relative">
+<header style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;min-height:56px;padding:8px 16px;background:#FFFFFF;border-bottom:1px solid #EADFD3">
+  <a href="#" style="display:inline-flex;align-items:center;gap:4px;font-size:13px;color:#4A4656;min-height:40px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M15 6l-6 6 6 6"/></svg>Vision boards</a>
+  <span style="width:1px;height:20px;background:#EADFD3"></span>
+  <h1 style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:800;letter-spacing:-0.025em;margin:0;font-size:15px;font-weight:600">2027: The year I build</h1>
+  <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#4A4656;background:#FBEFE3;border-radius:8px;padding:2px 8px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:12px;height:12px;"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private</span>
+  <span style="font-size:12px;color:#5B5866">Saved just now</span>
+  <div style="margin-left:auto;display:flex;gap:8px">
+    <a href="AIVisionAssist.html" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border-radius:18px;border:1px solid #D9CCF2;background:#F0EAFB;color:#4C1D95;font-size:13px;font-weight:600;text-decoration:none"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:15px;height:15px;"><circle cx="9" cy="12" r="5.5"/><circle cx="15" cy="12" r="5.5"/></svg>Ask Becoming AI</a>
+    <button class="hv" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #E3D5C7;border-radius:18px;background:#FFFFFF;font:inherit;font-size:13px;font-weight:500;color:#14213D;cursor:pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Preview</button>
+    <button class="hv" style="display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:1px solid #E3D5C7;border-radius:18px;background:#FFFFFF;font:inherit;font-size:13px;font-weight:500;color:#14213D;cursor:pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></svg>Export</button>
+    <button style="height:36px;padding:0 16px;border:0;border-radius:18px;background:#14213D;color:#FFFFFF;font:inherit;font-size:13px;font-weight:600;cursor:pointer">Done</button>
+  </div>
+</header>
+<div style="flex:1;display:flex;flex-wrap:wrap;min-height:0">
+  <aside aria-label="Add to board" style="flex:1 1 220px;max-width:260px;background:#FFFFFF;border-right:1px solid #EADFD3;padding:14px 10px;display:flex;flex-direction:column;gap:18px">
+    <div style="display:flex;flex-direction:column;gap:2px">
+      <span style="font-size:12px;font-weight:600;color:#5B5866;padding:0 10px 6px">Add</span>
+      <button class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#E8553A"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Aspiration</button>
+      <a href="VisionAI.html" class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left;text-decoration:none"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#5B5866"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>Upload your images</a>
+      <a href="VisionAI.html" class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left;text-decoration:none"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#5B5866"><path d="M4 18l6-6 4 4 6-8"/></svg>Generate with AI<span style="margin-left:auto;font-size:10px;font-weight:600;color:#4C1D95;background:#F0EAFB;border-radius:8px;padding:1px 6px">New</span></a>
+      <button class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#5B5866"><path d="M5 6h14M12 6v13"/></svg>Text</button>
+      <button class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#5B5866"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/></svg>Affirmation</button>
+      <button class="hv" style="display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:0 10px;border:0;border-radius:12px;background:none;font:inherit;font-size:13px;color:#14213D;cursor:pointer;text-align:left"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;color:#5B5866"><path d="M7 7h4v4c0 3-2 5-4 5M14 7h4v4c0 3-2 5-4 5"/></svg>Quote</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:0 10px">
+      <span style="font-size:12px;font-weight:600;color:#5B5866">Layout</span>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+        <button aria-pressed="true" style="height:52px;border:2px solid #14213D;border-radius:12px;background:#FFF7EE;font:inherit;font-size:11px;color:#14213D;cursor:pointer">Free</button>
+        <button aria-pressed="false" style="height:52px;border:1px solid #EADFD3;border-radius:12px;background:#FFFFFF;font:inherit;font-size:11px;color:#4A4656;cursor:pointer">Grid</button>
+        <button aria-pressed="false" style="height:52px;border:1px solid #EADFD3;border-radius:12px;background:#FFFFFF;font:inherit;font-size:11px;color:#4A4656;cursor:pointer">Collage</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:0 10px">
+      <span style="font-size:12px;font-weight:600;color:#5B5866">Background</span>
+      <div style="display:flex;gap:8px">
+        <button aria-label="Paper" aria-pressed="true" style="width:32px;height:32px;border-radius:50%;background:#F4EFE6;border:2px solid #14213D;cursor:pointer"></button>
+        <button aria-label="White" aria-pressed="false" style="width:32px;height:32px;border-radius:50%;background:#FFFFFF;border:1px solid #E3D5C7;cursor:pointer"></button>
+        <button aria-label="Mist" aria-pressed="false" style="width:32px;height:32px;border-radius:50%;background:#E6ECEA;border:1px solid #E3D5C7;cursor:pointer"></button>
+        <button aria-label="Ink" aria-pressed="false" style="width:32px;height:32px;border-radius:50%;background:#1F1E1C;border:1px solid #E3D5C7;cursor:pointer"></button>
+      </div>
+    </div>
+    <p style="margin:0;padding:0 10px;font-size:12px;color:#5B5866">Tip: select an aspiration on the board to link it to a journey.</p>
+  </aside>
+
+  <main style="flex:999 1 560px;min-width:0;overflow:auto;padding:32px;display:flex;justify-content:center;align-items:flex-start">
+    <div style="position:relative;flex:none;width:720px;height:440px;background:#F4EFE6;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 24px rgba(0,0,0,.06)"><span style="position:absolute;left:28px;top:20px;font-size:84px;font-weight:700;letter-spacing:-0.04em;color:#1F1E1C;line-height:1">2027</span><span style="position:absolute;left:32px;top:108px;font-size:15px;color:#4A4656">The year I build.</span><button onClick="{{pick_ship}}" aria-label="Select aspiration" style="position:absolute;left:28px;top:150px;width:300px;height:190px;border:0;padding:0;background:#1F2A44;border-radius:12px;cursor:pointer;text-align:left;font:inherit;"><span style="{{ring_ship}}"></span><span style="position:absolute;left:16px;right:16px;bottom:38px;font-size:22px;font-weight:600;line-height:1.2;color:#FFFFFF">Ship 3 products people use</span><span style="position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;background:rgba(255,255,255,.92);color:#E8553A;border-radius:8px;padding:2px 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:11px;height:11px;"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Linked</span></button><button onClick="{{pick_cash}}" aria-label="Select aspiration" style="position:absolute;left:344px;top:24px;width:170px;height:130px;border:0;padding:0;background:#F6E6C8;border-radius:12px;cursor:pointer;text-align:left;font:inherit;"><span style="{{ring_cash}}"></span><span style="position:absolute;left:12px;top:12px;font-size:11px;font-weight:600;color:#6E4210;text-transform:uppercase;letter-spacing:.06em">Savings</span><span style="position:absolute;left:12px;top:34px;font-size:26px;font-weight:700;color:#6E4210">₦3m saved</span><span style="position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;background:rgba(255,255,255,.92);color:#E8553A;border-radius:8px;padding:2px 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:11px;height:11px;"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Linked</span></button><button onClick="{{pick_run}}" aria-label="Select aspiration" style="position:absolute;left:530px;top:24px;width:162px;height:200px;border:0;padding:0;background:#B8441A;border-radius:12px;cursor:pointer;text-align:left;font:inherit;"><span style="{{ring_run}}"></span><span style="position:absolute;left:12px;top:12px;right:12px;font-size:20px;font-weight:600;line-height:1.2;color:#FFFFFF">Run a 10K</span><span style="position:absolute;left:12px;top:42px;font-size:12px;color:#FBE3D8">Lagos City Marathon, Feb</span><span style="position:absolute;left:8px;bottom:8px;display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;background:rgba(255,255,255,.92);color:#E8553A;border-radius:8px;padding:2px 6px"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:11px;height:11px;"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Linked</span></button><button onClick="{{pick_meetup}}" aria-label="Select aspiration" style="position:absolute;left:344px;top:170px;width:170px;height:170px;border:0;padding:0;background:#DCE5F7;border-radius:12px;cursor:pointer;text-align:left;font:inherit;"><span style="{{ring_meetup}}"></span><span style="position:absolute;left:12px;top:12px;right:12px;font-size:17px;font-weight:600;line-height:1.25;color:#24396F">Speak at a dev meetup</span><span style="position:absolute;left:12px;bottom:10px;font-size:10px;font-weight:600;color:#4A4656;background:#FFFFFF;border-radius:8px;padding:2px 6px">{{meetupBadge}}</span></button><span style="position:absolute;left:530px;top:240px;width:162px;height:100px;background:#FFFFFF;border:1px solid #EADFD3;border-radius:12px;padding:12px;font-size:15px;font-style:italic;line-height:1.35;color:#14213D">“I finish what I start.”</span><span style="position:absolute;left:28px;top:360px;width:664px;height:56px;border-top:1px solid #D8D3C8;padding-top:14px;font-size:13px;color:#5B5866;display:flex;justify-content:space-between"><span>Small steps, every single day.</span><span>Adaeze · Lagos</span></span></div>
+  </main>
+
+  <aside aria-label="Selected aspiration" style="flex:1 1 280px;max-width:320px;background:#FFFFFF;border-left:1px solid #EADFD3;padding:16px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:12px;font-weight:600;color:#5B5866">Aspiration</span><button aria-label="Delete element" class="hv" style="width:36px;height:36px;border:0;border-radius:12px;background:none;color:#5B5866;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div>
+    <h2 style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:800;letter-spacing:-0.025em;margin:0;font-size:18px;font-weight:600;line-height:1.3">{{selTitle}}</h2>
+    <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Category<span style="display:flex;align-items:center;gap:8px;height:40px;border:1px solid #E3D5C7;border-radius:12px;padding:0 10px;font-size:13px;color:#14213D;font-weight:400"><span style="width:6px;height:6px;border-radius:50%;background:{{selColor}}"></span>{{selCategory}}<span style="margin-left:auto;color:#5B5866"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;"><path d="M6 9l6 6 6-6"/></svg></span></span></label>
+    <div style="display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:16px;background:#FFF7EE">
+      <span style="font-size:12px;font-weight:600;color:#4A4656">Linked journey</span>
+      <sc-if value="{{selLinked}}" hint-placeholder-val="{{false}}">
+        <a href="JourneyDetails.html" style="display:flex;flex-direction:column;gap:2px;padding:10px 12px;background:#FFFFFF;border:1px solid #EADFD3;border-radius:12px;color:#14213D;text-decoration:none"><span style="font-size:13px;font-weight:600">{{selJourney}}</span><span style="font-size:12px;color:#5B5866">{{selJourneyMeta}}</span></a>
+      </sc-if>
+      <sc-if value="{{selUnlinked}}" hint-placeholder-val="{{true}}">
+        <p style="margin:0;font-size:13px;color:#4A4656">Not linked yet. Turn this aspiration into a journey with goals and milestones you can act on.</p>
+        <button onClick="{{openModal}}" style="display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;border:0;border-radius:20px;background:#14213D;color:#FFFFFF;font:inherit;font-size:13px;font-weight:600;cursor:pointer"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5"/></svg>Turn into a journey</button>
+        <button class="hv" style="height:40px;border:1px solid #E3D5C7;border-radius:20px;background:#FFFFFF;font:inherit;font-size:13px;font-weight:500;color:#14213D;cursor:pointer">Link an existing journey</button>
+      </sc-if>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span style="font-size:12px;font-weight:600;color:#5B5866">Size and position</span>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Width<input type="text" defaultValue="{{selW}}" style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Height<input type="text" defaultValue="{{selH}}" style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"></label>
+      </div>
+      <div style="display:flex;gap:8px"><button class="hv" style="flex:1;height:36px;border:1px solid #EADFD3;border-radius:12px;background:#FFFFFF;font:inherit;font-size:12px;color:#14213D;cursor:pointer">Bring forward</button><button class="hv" style="flex:1;height:36px;border:1px solid #EADFD3;border-radius:12px;background:#FFFFFF;font:inherit;font-size:12px;color:#14213D;cursor:pointer">Send back</button></div>
+    </div>
+  </aside>
+</div>
+
+<sc-if value="{{modal}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:rgba(25,25,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:72px 16px">
+  <div role="dialog" aria-modal="true" aria-labelledby="dlg" style="width:100%;max-width:540px;background:#FFFFFF;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.25);display:flex;flex-direction:column">
+    <div style="padding:20px 24px 0;display:flex;flex-direction:column;gap:4px">
+      <span style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#5B5866"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:13px;height:13px;"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>From aspiration: Speak at a dev meetup</span>
+      <h2 id="dlg" style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:800;letter-spacing:-0.025em;margin:0;font-size:20px;font-weight:600">Turn into a journey</h2>
+    </div>
+    <div style="padding:18px 24px;display:flex;flex-direction:column;gap:14px">
+      <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Journey title<input type="text" defaultValue="Become a Confident Public Speaker" style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"></label>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Category<select style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"><option>Leadership and Impact</option><option>Career and Professional Development</option><option>Personal Development</option></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Identity<select style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"><option>Frontend Developer</option><option>Better Communicator (new)</option></select></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Start<input type="text" defaultValue="6 Jan 2027" style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"></label>
+        <label style="display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:500;color:#4A4656">Target (optional)<input type="text" defaultValue="30 Sep 2027" style="width:100%;height:40px;border:1px solid #E3D5C7;border-radius:12px;background:#FFFFFF;padding:0 10px;font:inherit;font-size:13px;color:#14213D"></label>
+      </div>
+      <fieldset style="margin:0;padding:0;border:0;display:flex;flex-direction:column;gap:6px">
+        <legend style="font-size:12px;font-weight:500;color:#4A4656;padding:0 0 6px">First goals</legend>
+        <label style="display:flex;align-items:center;gap:10px;min-height:36px;font-size:13px"><input type="checkbox" defaultChecked="{{true}}" style="width:18px;height:18px;accent-color:#E8553A">Give a 5-minute talk at Frontend Builders Lagos</label>
+        <label style="display:flex;align-items:center;gap:10px;min-height:36px;font-size:13px"><input type="checkbox" defaultChecked="{{true}}" style="width:18px;height:18px;accent-color:#E8553A">Submit a talk proposal to a Lagos meetup</label>
+        <label style="display:flex;align-items:center;gap:10px;min-height:36px;font-size:13px"><input type="checkbox" style="width:18px;height:18px;accent-color:#E8553A">Record and review 3 practice talks</label>
+        <span style="font-size:12px;color:#5B5866">You can add milestones and habits after it's created.</span>
+      </fieldset>
+      <fieldset style="margin:0;padding:0;border:0;display:flex;gap:16px;flex-wrap:wrap">
+        <legend style="font-size:12px;font-weight:500;color:#4A4656;padding:0 0 6px">Visibility</legend>
+        <label style="display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px"><input type="radio" name="vis" defaultChecked="{{true}}" style="width:18px;height:18px;accent-color:#E8553A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;color:#5B5866"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Only you</label>
+        <label style="display:flex;align-items:center;gap:8px;min-height:36px;font-size:13px"><input type="radio" name="vis" style="width:18px;height:18px;accent-color:#E8553A"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:14px;height:14px;color:#5B5866"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Public</label>
+      </fieldset>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;padding:14px 24px;border-top:1px solid #F2E8DD">
+      <button onClick="{{closeModal}}" class="hv" style="height:40px;padding:0 16px;border:1px solid #E3D5C7;border-radius:20px;background:#FFFFFF;font:inherit;font-size:13px;font-weight:500;color:#14213D;cursor:pointer">Cancel</button>
+      <button onClick="{{create}}" style="height:40px;padding:0 18px;border:0;border-radius:20px;background:#14213D;color:#FFFFFF;font:inherit;font-size:13px;font-weight:600;cursor:pointer">Create journey</button>
+    </div>
+  </div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var st = this.state || {};
+    var self = this;
+    var sel = st.sel || "meetup";
+    var linked = !!st.linked;
+    var A = {
+      ship: { t: "Ship 3 products people use", c: "#2F5FD0", cat: "Career and Professional Development", l: true, j: "Become a Frontend Developer", m: "Active · 4 of 7 milestones", w: 300, h: 190 },
+      cash: { t: "₦3m saved", c: "#A16207", cat: "Financial Growth", l: true, j: "Build Financial Discipline", m: "Active · 2 of 5 milestones", w: 170, h: 130 },
+      run: { t: "Run a 10K", c: "#C2410C", cat: "Health and Fitness", l: true, j: "Improve My Physical Fitness", m: "Active · 3 of 6 milestones", w: 162, h: 200 },
+      meetup: { t: "Speak at a dev meetup", c: "#0F766E", cat: "Leadership and Impact", l: linked, j: "Become a Confident Public Speaker", m: "Not started · 2 goals · Only you", w: 170, h: 170 }
+    };
+    var s = A[sel];
+    var ring = function (k) { return k === sel ? "position:absolute;inset:-4px;border:2px solid #2F5FD0;border-radius:9px;pointer-events:none" : "display:none"; };
+    var pick = function (k) { return function () { self.setState({ sel: k, linked: linked, modal: false }); }; };
+    return {
+      pick_ship: pick("ship"), pick_cash: pick("cash"), pick_run: pick("run"), pick_meetup: pick("meetup"),
+      ring_ship: ring("ship"), ring_cash: ring("cash"), ring_run: ring("run"), ring_meetup: ring("meetup"),
+      meetupBadge: linked ? "Linked" : "Not linked yet",
+      selTitle: s.t, selColor: s.c, selCategory: s.cat, selLinked: s.l, selUnlinked: !s.l, selJourney: s.j, selJourneyMeta: s.m, selW: s.w + " px", selH: s.h + " px",
+      modal: !!st.modal,
+      openModal: function () { self.setState({ sel: sel, linked: linked, modal: true }); },
+      closeModal: function () { self.setState({ sel: sel, linked: linked, modal: false }); },
+      create: function () { self.setState({ sel: "meetup", linked: true, modal: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

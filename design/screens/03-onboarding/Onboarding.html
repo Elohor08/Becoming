@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Becoming · Onboarding step 4</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+a{color:#E8553A;text-decoration:none}a:hover{text-decoration:underline}
+.i{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.tn:hover{color:#14213D;text-decoration:none}
+.hv:hover{background:#FBF1E6}
+h1,h2,h3{font-family:'Bricolage Grotesque',Figtree,sans-serif;letter-spacing:-0.02em}
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.t th,.t td{border-bottom:1px solid #F2E8DD;padding:12px 16px;vertical-align:middle}
+.t thead th{padding:8px 16px;background:#FFF7EE;border-top:1px solid #F2E8DD}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#FBEFE3;font-family:Figtree,system-ui,sans-serif;color:#14213D;font-size:14px;line-height:1.45;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 24px">
+  <span style="display:flex;align-items:center;gap:10px"><svg aria-hidden="true" viewBox="0 0 32 32" width="34" height="34" style="flex:none"><path d="M6 21a10 10 0 0 1 20 0Z" fill="#E8553A"/><line x1="3" y1="21.5" x2="29" y2="21.5" stroke="#14213D" stroke-width="2.4" stroke-linecap="round"/><line x1="16" y1="5" x2="16" y2="8" stroke="#F2A93B" stroke-width="2.2" stroke-linecap="round"/><line x1="7" y1="9" x2="9" y2="11" stroke="#F2A93B" stroke-width="2.2" stroke-linecap="round"/><line x1="25" y1="9" x2="23" y2="11" stroke="#F2A93B" stroke-width="2.2" stroke-linecap="round"/></svg><span style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:800;letter-spacing:-0.02em;color:#14213D;font-size:20px">becoming</span></span>
+  <a href="Main.html" style="font-size:13px;font-weight:500;color:#4A4656;min-height:40px;display:inline-flex;align-items:center">Skip for now</a>
+</header>
+<main style="flex:1;display:flex;justify-content:center;padding:24px 16px 64px">
+  <div style="width:100%;max-width:640px;display:flex;flex-direction:column;gap:28px">
+    <div role="img" aria-label="Step 4 of 7: Becoming statement" style="display:flex;gap:6px"><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#14213D"></span><span style="font-size:11px;color:#5B5866;font-weight:400">Welcome</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#14213D"></span><span style="font-size:11px;color:#5B5866;font-weight:400">Profile</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#14213D"></span><span style="font-size:11px;color:#5B5866;font-weight:400">Interests</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#E8553A"></span><span style="font-size:11px;color:#14213D;font-weight:600">Becoming</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#EADFD3"></span><span style="font-size:11px;color:#5B5866;font-weight:400">Aspirations</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#EADFD3"></span><span style="font-size:11px;color:#5B5866;font-weight:400">Community</span></span><span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:4px;border-radius:2px;background:#EADFD3"></span><span style="font-size:11px;color:#5B5866;font-weight:400">First journey</span></span></div>
+    <section style="background:#FFFFFF;border:1px solid #F1E6DA;border-radius:22px;box-shadow:0 6px 22px rgba(20,33,61,.05);padding:32px;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:13px;color:#5B5866">Step 4 of 7</span>
+        <h1 style="font-family:'Bricolage Grotesque',Figtree,sans-serif;font-weight:800;letter-spacing:-0.025em;margin:0;font-size:32px;font-weight:700;letter-spacing:-0.02em;line-height:1.15">Who do you want to become?</h1>
+        <p style="margin:0;font-size:15px;color:#4A4656">Write it in your own words. It sits at the top of your dashboard, and on your profile if you choose.</p>
+      </div>
+      <label style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:13px;font-weight:500">Your Becoming statement</span>
+        <textarea value="{{text}}" onChange="{{onText}}" rows="4" maxLength="280" style="width:100%;border:1px solid #C9BBAE;border-radius:16px;padding:14px;font:inherit;font-size:17px;line-height:1.5;color:#14213D;resize:vertical"></textarea>
+        <span style="display:flex;justify-content:space-between;font-size:12px;color:#5B5866"><span>Be specific. Who, doing what, for whom?</span><span>{{count}} / 280</span></span>
+      </label>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <span style="font-size:13px;font-weight:500">Need a starting point?</span>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <sc-for list="{{starters}}" as="s" hint-placeholder-count="3"><button onClick="{{s.use}}" class="hv" style="min-height:36px;padding:0 14px;border:1px solid #E3D5C7;border-radius:18px;background:#FFFFFF;font:inherit;font-size:13px;color:#14213D;cursor:pointer">{{s.label}}</button></sc-for>
+        </div>
+      </div>
+      <figure style="margin:0;padding:16px;background:#FFF7EE;border-radius:16px;display:flex;gap:12px">
+        <span style="width:36px;height:36px;border-radius:50%;background:#E3EAF8;color:#24396F;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none">TK</span>
+        <span style="display:flex;flex-direction:column;gap:4px"><blockquote style="margin:0;font-size:14px;line-height:1.5">“I'm becoming a backend engineer who writes software that hospitals in Nigeria can rely on.”</blockquote><figcaption style="font-size:12px;color:#5B5866">Tunde, member since March</figcaption></span>
+      </figure>
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:4px;border-top:1px solid #F2E8DD;min-height:56px">
+        <span style="display:flex;flex-direction:column"><span style="font-size:14px;font-weight:500">Show on my public profile</span><span style="font-size:12px;color:#5B5866">You can change this any time in settings.</span></span>
+        <input type="checkbox" defaultChecked="{{true}}" style="width:20px;height:20px;accent-color:#E8553A;flex:none">
+      </label>
+    </section>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <a href="#" style="display:inline-flex;align-items:center;gap:4px;min-height:44px;font-size:14px;font-weight:500;color:#4A4656"><svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M15 6l-6 6 6 6"/></svg>Back</a>
+      <button style="display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 22px;border:0;border-radius:22px;background:#14213D;color:#FFFFFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer">Continue<svg class="i" viewBox="0 0 24 24" aria-hidden="true" style="width:16px;height:16px;"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var st = this.state || {};
+    var self = this;
+    var text = st.text != null ? st.text : "I want to become a confident, skilled frontend developer who builds products people in Lagos actually use.";
+    var set = function (v) { self.setState({ text: v }); };
+    return {
+      text: text,
+      count: text.length,
+      onText: function (e) { set(e.target.value); },
+      starters: ["I want to become someone who…", "A year from now, I'll be…", "I'm becoming the kind of person who…"].map(function (l) { return { label: l, use: function () { set(l.replace("…", " ")); } }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

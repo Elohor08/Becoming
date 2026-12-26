@@ -29,6 +29,8 @@ def matches(doc: dict, flt: dict) -> bool:
                 arg = _norm(arg)
                 if op == "$in" and value not in arg:
                     return False
+                if op == "$ne" and value == arg:
+                    return False
                 if op == "$gt" and not (value is not None and value > arg):
                     return False
                 if op == "$gte" and not (value is not None and value >= arg):
@@ -154,3 +156,6 @@ class FakeDB:
         if name.startswith("_"):
             raise AttributeError(name)
         return self._collections.setdefault(name, Collection(name))
+
+    def __getitem__(self, name):
+        return self.__getattr__(name)

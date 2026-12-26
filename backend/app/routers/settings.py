@@ -1,0 +1,150 @@
+"""Settings (PRD 14): privacy defaults, notification choices, your data.
+
+Notification choices are saved now and used once reminders and community
+notifications are sent. "Public profile" is the same switch as "Who can see
+your profile" in Edit profile.
+"""
+
+import asyncio
+from datetime import date, datetime, timezone
+
+from bson import ObjectId
+from fastapi import APIRouter, HTTPException, Request, Response, status
+from pydantic import BaseModel, Field
+
+from app.auth import password_hasher
+from app.deps import CurrentUser
+
+router = APIRouter(prefix="/api/settings", tags=["Settings"])
+
+NOTIFICATION_KEYS = [
+    "reminders",
+    "deadlines",
+    "milestones",
+    "comments",
+    "encouragements",
+    "followers",
+    "circles",
+    "challenges",
+    "accountability",
+    "weekly_summary",
+]
+# Sensible starting point: personal nudges on, social email off.
+DEFAULT_NOTIFICATIONS = {
+    key: {"in_app": True, "email": key in ("reminders", "deadlines", "weekly_summary")} for key in NOTIFICATION_KEYS
+}
+DEFAULT_PRIVACY = {"journeys_public": False, "discoverable": True, "partner_requests": True}
+
+# Everything a member owns, for "Download your data" and "Delete account".
+OWNED = [
+    ("journeys", "owner_id"),
+    ("goals", "owner_id"),
+    ("milestones", "owner_id"),
+    ("identities", "owner_id"),
+    ("habits", "owner_id"),
+    ("habit_logs", "owner_id"),
+    ("tasks", "owner_id"),
+    ("journal_entries", "owner_id"),
+    ("weekly_goals", "owner_id"),
+    ("month_notes", "owner_id"),
+    ("activity_events", "owner_id"),
+    ("profiles", "user_id"),
+    ("user_settings", "user_id"),
+]
+# Never included in the download: secrets and security records.
+HIDDEN_FIELDS = {"password_hash", "token_version", "username_lower"}
+
+
+class Channels(BaseModel):
+    in_app: bool = True
+    email: bool = False
+
+
+class Privacy(BaseModel):
+    public_profile: bool = True
+    journeys_public: bool = False
+    discoverable: bool = True
+    partner_requests: bool = True
+
+
+class SettingsInput(BaseModel):
+    privacy: Privacy
+    notifications: dict[str, Channels] = Field(default_factory=dict)
+
+
+class DeleteInput(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+
+
+async def settings_out(db, user: dict) -> dict:
+    saved = await db.user_settings.find_one({"user_id": user["_id"]}) or {}
+    profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
+    privacy = {**DEFAULT_PRIVACY, **(saved.get("privacy") or {})}
+    notifications = {key: {**DEFAULT_NOTIFICATIONS[key], **((saved.get("notifications") or {}).get(key) or {})} for key in NOTIFICATION_KEYS}
+    return {
+        "privacy": {"public_profile": profile.get("visibility", "public") == "public", **privacy},
+        "notifications": notifications,
+        "email": user["email"],
+    }
+
+
+@router.get("")
+async def get_settings(user: CurrentUser, request: Request):
+    return await settings_out(request.app.state.db, user)
+
+
+@router.put("")
+async def save_settings(data: SettingsInput, user: CurrentUser, request: Request):
+    db = request.app.state.db
+    privacy = data.privacy.model_dump()
+    public_profile = privacy.pop("public_profile")
+    notifications = {key: data.notifications[key].model_dump() for key in NOTIFICATION_KEYS if key in data.notifications}
+    await db.user_settings.update_one(
+        {"user_id": user["_id"]},
+        {"$set": {"privacy": privacy, "notifications": notifications, "updated_at": datetime.now(timezone.utc)}, "$setOnInsert": {"user_id": user["_id"]}},
+        upsert=True,
+    )
+    await db.profiles.update_one(
+        {"user_id": user["_id"]},
+        {"$set": {"visibility": "public" if public_profile else "private"}, "$setOnInsert": {"user_id": user["_id"]}},
+        upsert=True,
+    )
+    return await settings_out(db, user)
+
+
+def _plain(value):
+    """Database values as JSON: ids as text, dates as ISO strings."""
+    if isinstance(value, ObjectId):
+        return str(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {key: _plain(item) for key, item in value.items() if key not in HIDDEN_FIELDS}
+    if isinstance(value, list):
+        return [_plain(item) for item in value]
+    return value
+
+
+@router.get("/export")
+async def export_data(user: CurrentUser, request: Request):
+    """Everything you've put into Becoming, as one JSON file."""
+    db = request.app.state.db
+    data = {"exported_at": datetime.now(timezone.utc).isoformat(), "account": _plain(user)}
+    for name, field in OWNED:
+        data[name] = [_plain(doc) async for doc in db[name].find({field: user["_id"]})]
+    return data
+
+
+@router.post("/delete-account", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_account(data: DeleteInput, user: CurrentUser, request: Request):
+    """Deletes the account and everything in it, for good. Asks for the
+    password again so a borrowed, signed-in phone can't do it."""
+    if not password_hasher.verify(data.password, user["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
+    db = request.app.state.db
+    await asyncio.gather(
+        *(db[name].delete_many({field: user["_id"]}) for name, field in OWNED),
+        db.auth_tokens.delete_many({"user_id": user["_id"]}),
+    )
+    await db.users.delete_many({"_id": user["_id"]})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

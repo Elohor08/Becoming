@@ -10,7 +10,7 @@ from pymongo.errors import DuplicateKeyError
 from pwdlib import PasswordHash
 
 from app.config import settings
-from app.deps import SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
+from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
 from app.services.email import send_reset_email, send_verification_email
 from app.services.rate_limit import rate_limit
 from app.usernames import (
@@ -67,6 +67,11 @@ class TokenInput(BaseModel):
 
 class ResetInput(TokenInput):
     password: str = PASSWORD
+
+
+class ChangePasswordInput(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = PASSWORD
 
 
 class UserResponse(BaseModel):
@@ -407,3 +412,20 @@ async def reset_password(data: ResetInput, request: Request):
         {"$set": {"used_at": now()}},
     )
     return {"message": "Your password has been updated. Log in with your new password."}
+
+
+@router.post("/password/change", dependencies=[Depends(rate_limit("password-change", 10, 300))])
+async def change_password(data: ChangePasswordInput, current_user: CurrentUser, request: Request):
+    """Settings → Account. Signs out every other session (token_version) and
+    returns a fresh session for this one, so the member stays logged in here."""
+    if not password_hasher.verify(data.current_password, current_user["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Your current password isn't right.")
+    if data.current_password == data.new_password:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Choose a password different from your current one.")
+    db = request.app.state.db
+    await db.users.update_one(
+        {"_id": current_user["_id"]},
+        {"$set": {"password_hash": password_hasher.hash(data.new_password), "password_changed_at": now()}, "$inc": {"token_version": 1}},
+    )
+    user = await db.users.find_one({"_id": current_user["_id"]})
+    return session(user)

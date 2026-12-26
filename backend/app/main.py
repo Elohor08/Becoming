@@ -17,6 +17,9 @@ from app.routers.tasks import router as tasks_router
 from app.routers.month_notes import router as month_notes_router
 from app.routers.today import router as today_router
 from app.routers.weekly_goals import router as weekly_goals_router
+from app.routers.profile import router as profile_router
+from app.routers.settings import router as settings_router
+from app.routers.timeline import router as timeline_router
 
 app = FastAPI(
     title="Becoming API",
@@ -36,6 +39,9 @@ app.include_router(milestones_router)
 app.include_router(identities_router)
 app.include_router(weekly_goals_router)
 app.include_router(month_notes_router)
+app.include_router(profile_router)
+app.include_router(timeline_router)
+app.include_router(settings_router)
 
 app.add_middleware(
     CORSMiddleware,

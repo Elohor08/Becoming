@@ -22,7 +22,12 @@ import HabitsPage from "./features/habits/HabitsPage";
 import JournalEntryPage from "./features/journal/JournalEntryPage";
 import JournalPage from "./features/journal/JournalPage";
 import TasksPage from "./features/tasks/TasksPage";
-import ProfilePage from "./pages/ProfilePage";
+import EditProfilePage from "./features/profile/EditProfilePage";
+import MePage from "./features/profile/MePage";
+import PublicProfilePage from "./features/profile/PublicProfilePage";
+import MyBecomingPage from "./features/identities/MyBecomingPage";
+import TimelinePage from "./features/timeline/TimelinePage";
+import SettingsPage from "./features/settings/SettingsPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
@@ -85,7 +90,12 @@ export default function App() {
               <Route path="/tasks" element={<TasksPage />} />
               <Route path="/journal" element={<JournalPage />} />
               <Route path="/journal/:id" element={<JournalEntryPage />} />
-              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/profile" element={<MePage />} />
+              <Route path="/profile/edit" element={<EditProfilePage />} />
+              <Route path="/u/:username" element={<PublicProfilePage />} />
+              <Route path="/my-becoming" element={<MyBecomingPage />} />
+              <Route path="/timeline" element={<TimelinePage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

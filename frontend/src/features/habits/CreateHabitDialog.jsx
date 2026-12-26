@@ -1,0 +1,231 @@
+import { useEffect, useState } from "react";
+import { Button, Dialog, Input, SegmentedControl, Select } from "../../components/ui";
+import { CATEGORIES } from "../../lib/categories";
+import { localToday } from "../../lib/dates";
+import { createHabit } from "./habitService";
+
+/** design/screens/06-habits-tasks-journal/CreateHabit.html (dialog) and CreateHabitM.html (sheet). */
+
+const FREQUENCIES = [
+  { value: "daily", label: "Daily" },
+  { value: "days", label: "Specific days" },
+  { value: "weekly", label: "Weekly" },
+];
+
+const DAYS = [
+  { short: "M", name: "Monday", plural: "Mon" },
+  { short: "T", name: "Tuesday", plural: "Tue" },
+  { short: "W", name: "Wednesday", plural: "Wed" },
+  { short: "T", name: "Thursday", plural: "Thu" },
+  { short: "F", name: "Friday", plural: "Fri" },
+  { short: "S", name: "Saturday", plural: "Sat" },
+  { short: "S", name: "Sunday", plural: "Sun" },
+];
+
+const REMINDERS = [
+  ["", "No reminder"],
+  ["07:00", "7:00 AM"],
+  ["08:00", "8:00 AM"],
+  ["12:00", "12:00 PM"],
+  ["18:00", "6:00 PM"],
+  ["19:00", "7:00 PM"],
+  ["21:00", "9:00 PM"],
+];
+
+function daysSummary(days) {
+  if (days.length === 0) return "Pick the days you'll do it.";
+  const names = days.map((day) => DAYS[day].plural);
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `${list}. Days you don't pick are never counted as missed.`;
+}
+
+const EMPTY = {
+  title: "",
+  description: "",
+  category: "",
+  journey_id: "",
+  frequency: "daily",
+  days: [],
+  times_per_week: 3,
+  reminder: "",
+  start_date: "",
+};
+
+export default function CreateHabitDialog({ open, onClose, onCreated, journeys = [] }) {
+  const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setForm({ ...EMPTY, start_date: localToday() });
+      setErrors({});
+    }
+  }, [open]);
+
+  const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
+
+  function chooseJourney(event) {
+    const journeyId = event.target.value;
+    const journey = journeys.find((item) => item.id === journeyId);
+    // A habit for a journey usually shares its category.
+    setForm((current) => ({ ...current, journey_id: journeyId, category: current.category || journey?.category || "" }));
+  }
+
+  function toggleDay(day) {
+    setErrors((current) => ({ ...current, days: undefined }));
+    setForm((current) => ({
+      ...current,
+      days: current.days.includes(day) ? current.days.filter((d) => d !== day) : [...current.days, day].sort(),
+    }));
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    const next = {};
+    if (form.title.trim().length < 2) next.title = "Give your habit a name.";
+    if (form.frequency === "days" && form.days.length === 0) next.days = "Pick at least one day.";
+    setErrors(next);
+    if (next.title) {
+      document.getElementById("habit-title")?.focus();
+      return;
+    }
+    if (next.days) return;
+
+    setSaving(true);
+    try {
+      const habit = await createHabit({
+        title: form.title,
+        description: form.description || null,
+        category: form.category || null,
+        journey_id: form.journey_id || null,
+        frequency: form.frequency,
+        days: form.days,
+        times_per_week: form.frequency === "weekly" ? Number(form.times_per_week) : null,
+        reminder: form.reminder || null,
+        start_date: form.start_date || null,
+      });
+      onCreated?.(habit);
+    } catch (error) {
+      setErrors({ form: error.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="New habit"
+      footer={
+        <>
+          <Button variant="secondary" size="sm" onClick={onClose} className="!h-11 flex-1 md:!h-10 md:flex-none">
+            Cancel
+          </Button>
+          <Button type="submit" form="create-habit" size="sm" disabled={saving} className="!h-11 flex-[2] md:!h-10 md:flex-none">
+            {saving ? "Creating…" : "Create habit"}
+          </Button>
+        </>
+      }
+    >
+      <form id="create-habit" onSubmit={handleSubmit} noValidate className="flex flex-col gap-3 pt-2 md:gap-3.5">
+        {errors.form && (
+          <p role="alert" className="m-0 rounded-field bg-[#FDECEA] px-3 py-2 text-sm text-danger">
+            {errors.form}
+          </p>
+        )}
+        <Input id="habit-title" label="Habit" placeholder="e.g. Study React for 45 minutes" value={form.title} onChange={set("title")} error={errors.title} maxLength={80} />
+        <Input
+          id="habit-description"
+          label="Description (optional)"
+          value={form.description}
+          onChange={set("description")}
+          maxLength={280}
+          className="hidden md:flex"
+        />
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Select id="habit-category" label="Category" value={form.category} onChange={set("category")} className="hidden md:flex">
+            <option value="">None</option>
+            {CATEGORIES.map((category) => (
+              <option key={category.key} value={category.key}>
+                {category.label}
+              </option>
+            ))}
+          </Select>
+          <Select id="habit-journey" label="Journey" value={form.journey_id} onChange={chooseJourney}>
+            <option value="">None</option>
+            {journeys.map((journey) => (
+              <option key={journey.id} value={journey.id}>
+                {journey.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="pb-2 text-[13px] font-medium text-navy">How often?</legend>
+          <SegmentedControl
+            label="How often"
+            options={FREQUENCIES}
+            value={form.frequency}
+            onChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
+            className="self-start"
+          />
+          {form.frequency === "days" && (
+            <>
+              <div role="group" aria-label="Days" className="mt-1.5 flex gap-1 md:gap-1.5">
+                {DAYS.map((day, index) => {
+                  const on = form.days.includes(index);
+                  return (
+                    <button
+                      key={day.name}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={day.name}
+                      onClick={() => toggleDay(index)}
+                      className={`h-11 flex-1 rounded-full border text-[13px] font-semibold transition-colors md:h-10 md:w-10 md:flex-none ${
+                        on ? "border-navy bg-navy text-white" : "border-field bg-white text-navy hover:bg-hover"
+                      }`}
+                    >
+                      {day.short}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className={`text-xs ${errors.days ? "font-medium text-danger" : "text-ink-3"}`} role={errors.days ? "alert" : undefined}>
+                {errors.days ?? daysSummary(form.days)}
+              </span>
+            </>
+          )}
+          {form.frequency === "weekly" && (
+            <Select id="habit-times" label="Times a week" value={form.times_per_week} onChange={set("times_per_week")} className="mt-1.5 md:max-w-[50%]">
+              {[1, 2, 3, 4, 5, 6].map((count) => (
+                <option key={count} value={count}>
+                  {count === 1 ? "Once a week" : `${count} times a week`}
+                </option>
+              ))}
+            </Select>
+          )}
+        </fieldset>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <Select
+            id="habit-reminder"
+            label="Reminder"
+            value={form.reminder}
+            onChange={set("reminder")}
+            hint={form.reminder ? "Reminders start arriving once notifications are switched on in a later update." : undefined}
+          >
+            {REMINDERS.map(([value, label]) => (
+              <option key={label} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Input id="habit-start" label="Start" type="date" value={form.start_date} onChange={set("start_date")} className="hidden md:flex" />
+        </div>
+      </form>
+    </Dialog>
+  );
+}

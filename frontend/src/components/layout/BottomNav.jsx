@@ -1,9 +1,11 @@
 import { NavLink } from "react-router-dom";
 import { Plus } from "lucide-react";
+import { useCreate } from "./CreateMenu";
 import { BOTTOM_NAV } from "./navItems";
 
 /** Phone bottom navigation, from design/screens/01-home/Mobile.html. */
 export default function BottomNav() {
+  const { openCreate } = useCreate();
   return (
     <nav
       aria-label="Main"
@@ -11,17 +13,18 @@ export default function BottomNav() {
     >
       {BOTTOM_NAV.map((item) =>
         item.create ? (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => openCreate()}
             aria-label={item.label}
-            className="flex min-h-14 flex-1 items-center justify-center no-underline"
+            aria-haspopup="dialog"
+            className="flex min-h-14 flex-1 items-center justify-center"
           >
             <span className="flex h-9 w-12 items-center justify-center rounded-[14px] bg-coral text-white">
               <Plus size={20} strokeWidth={2.4} aria-hidden="true" />
             </span>
-          </NavLink>
+          </button>
         ) : (
           <NavLink
             key={item.to}

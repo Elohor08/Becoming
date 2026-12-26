@@ -66,7 +66,7 @@ export default function Dialog({ open, onClose, title, description, children, fo
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line md:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-4 md:px-6 md:pt-5">
           <div>
-            <h2 id={titleId} className="m-0 text-xl font-extrabold text-navy">
+            <h2 id={titleId} className="m-0 text-lg font-semibold text-navy md:text-xl">
               {title}
             </h2>
             {description && (
@@ -86,7 +86,7 @@ export default function Dialog({ open, onClose, title, description, children, fo
         </div>
         <div className="overflow-y-auto px-5 pb-5 md:px-6">{children}</div>
         {footer && (
-          <div className="pb-safe flex flex-col-reverse gap-2 border-t border-divider px-5 pt-3 md:flex-row md:justify-end md:px-6 md:pb-5">
+          <div className="pb-safe flex gap-2 border-t border-divider px-5 pb-6 pt-3 md:justify-end md:px-6 md:py-3.5">
             {footer}
           </div>
         )}

@@ -2,12 +2,14 @@ import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Bell, MessageSquare, Plus, Search } from "lucide-react";
 import SunLogo from "../brand/SunLogo";
 import { initials } from "../ui/Avatar";
+import { useCreate } from "./CreateMenu";
 import IconLinkButton from "./IconLinkButton";
 import { TOP_NAV } from "./navItems";
 
 /** Desktop top navigation, from design/screens/01-home/Main.html. */
 export default function TopNav({ user, counts = {} }) {
   const navigate = useNavigate();
+  const { openCreate } = useCreate();
 
   function onSearch(event) {
     event.preventDefault();
@@ -58,13 +60,15 @@ export default function TopNav({ user, counts = {} }) {
           >
             {user ? initials(user.name) : ""}
           </Link>
-          <Link
-            to="/journeys/new"
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-coral px-[18px] text-sm font-bold text-white no-underline hover:bg-[#d94a30]"
+          <button
+            type="button"
+            onClick={() => openCreate()}
+            aria-haspopup="dialog"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-coral px-[18px] text-sm font-bold text-white hover:bg-[#d94a30]"
           >
             <Plus size={16} strokeWidth={1.7} aria-hidden="true" />
             Create
-          </Link>
+          </button>
         </div>
       </div>
     </header>

@@ -1,0 +1,175 @@
+"""Today (design/screens/01-home/Main.html): everything the home page needs in
+one request, worked out in the member's own time zone.
+
+"Showed up" (BUILD-PLAN.md → Consistency): a day with at least one meaningful
+action: a habit ticked, a task done or a journal line written. Counted per
+calendar month; no streaks to lose.
+"""
+
+from datetime import date
+
+from fastapi import APIRouter, Request
+
+from app.categories import CATEGORIES
+from app.deps import CurrentUser
+from app.routers.habits import done_dates, scheduled_on, week_start
+from app.routers.journeys import journey_out
+from app.services.days import Today, iso, last_days, today_in
+
+router = APIRouter(prefix="/api/today", tags=["Today"])
+
+WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+MONTHS = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+]
+
+
+def short_date(day: date) -> str:
+    return f"{WEEKDAYS[day.weekday()][:3]} {day.day} {MONTHS[day.month - 1][:3]}"
+
+
+async def showed_up_dates(db, user: dict, start: date, end: date) -> set[str]:
+    span = {"$gte": iso(start), "$lte": iso(end)}
+    days: set[str] = set()
+    async for log in db.habit_logs.find({"owner_id": user["_id"], "date": span}):
+        days.add(log["date"])
+    async for task in db.tasks.find({"owner_id": user["_id"], "done_on": span}):
+        days.add(task["done_on"])
+    async for entry in db.journal_entries.find({"owner_id": user["_id"], "date": span}):
+        days.add(entry["date"])
+    return days
+
+
+def missed_note(missed: list[date]) -> str:
+    if not missed:
+        return "Every day so far. Lovely."
+    if len(missed) == 1:
+        return f"Missed {WEEKDAYS[missed[0].weekday()]}. The path doesn't mind."
+    return f"Missed {len(missed)} days. The path doesn't mind."
+
+
+async def habit_steps(db, user: dict, today: date, journeys: dict) -> list[dict]:
+    habits = [h async for h in db.habits.find({"owner_id": user["_id"], "archived": False}).sort("created_at", 1)]
+    habits = [h for h in habits if scheduled_on(h, today)]
+    if not habits:
+        return []
+    monday = week_start(today)
+    logs = await done_dates(db, [h["_id"] for h in habits], monday, today)
+    steps = []
+    for habit in habits:
+        done_days = logs.get(habit["_id"], set())
+        done_today = iso(today) in done_days
+        context = journeys.get(habit.get("journey_id")) or CATEGORIES.get(habit.get("category") or "", "Habit")
+        if habit.get("frequency") == "weekly":
+            target = habit.get("times_per_week") or 1
+            # Once the week's target is met, it stops showing (unless it was done today).
+            if len(done_days) >= target and not done_today:
+                continue
+            context = f"{len(done_days)} of {target} this week · {context}"
+        steps.append(
+            {
+                "kind": "habit",
+                "id": str(habit["_id"]),
+                "title": habit["title"],
+                "subtitle": context,
+                "category": habit.get("category"),
+                "done": done_today,
+            }
+        )
+    return steps
+
+
+async def task_steps(db, user: dict, today: date, journeys: dict) -> list[dict]:
+    steps = []
+    cursor = db.tasks.find({"owner_id": user["_id"], "due_date": {"$lte": iso(today)}}).sort("due_date", 1)
+    async for task in cursor:
+        done_on = task.get("done_on")
+        # Show open tasks due today or earlier, and tasks finished today.
+        if done_on and done_on != iso(today):
+            continue
+        journey_title = journeys.get(task.get("journey_id"))
+        if task["due_date"] < iso(today) and not done_on:
+            when = f"Was due {short_date(date.fromisoformat(task['due_date']))}"
+            subtitle = f"{when} · {journey_title}" if journey_title else when
+        else:
+            subtitle = journey_title or "Task"
+        steps.append(
+            {
+                "kind": "task",
+                "id": str(task["_id"]),
+                "title": task["title"],
+                "subtitle": subtitle,
+                "category": None,
+                "done": done_on is not None,
+            }
+        )
+    return steps
+
+
+async def journal_step(db, user: dict, today: date) -> dict:
+    entry = await db.journal_entries.find_one({"owner_id": user["_id"], "kind": "line", "date": iso(today)})
+    return {
+        "kind": "journal",
+        "id": "today",
+        "title": "Write one line about today",
+        "subtitle": "2 min · Journal",
+        "category": None,
+        "done": entry is not None,
+        "body": entry["body"] if entry else None,
+    }
+
+
+async def week_summary(db, user: dict, today: date) -> dict:
+    days = last_days(today, 7)
+    month_start = today.replace(day=1)
+    showed = await showed_up_dates(db, user, min(days[0], month_start), today)
+    joined = today_in(user.get("timezone"), user["created_at"]) if user.get("created_at") else days[0]
+
+    items, missed = [], []
+    for day in days:
+        key = iso(day)
+        if day == today:
+            state = "today"
+        elif key in showed:
+            state = "done"
+        elif day < joined:
+            state = "before"  # Not a member yet, so not "missed".
+        else:
+            state = "missed"
+            missed.append(day)
+        items.append({"date": key, "weekday": WEEKDAYS[day.weekday()], "day": day.day, "state": state, "showed_up": key in showed})
+
+    return {
+        "days": items,
+        "count": sum(1 for item in items if item["showed_up"]),
+        "note": missed_note(missed),
+        "month_name": MONTHS[today.month - 1],
+        "month_days": sum(1 for key in showed if key >= iso(month_start)),
+    }
+
+
+@router.get("")
+async def today_summary(user: CurrentUser, today: Today, request: Request):
+    db = request.app.state.db
+    profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
+    journey_docs = [j async for j in db.journeys.find({"owner_id": user["_id"], "status": "active"}).sort("created_at", 1)]
+    journey_titles = {j["_id"]: j["title"] for j in journey_docs}
+
+    steps = (
+        await habit_steps(db, user, today, journey_titles)
+        + await task_steps(db, user, today, journey_titles)
+        + [await journal_step(db, user, today)]
+    )
+
+    return {
+        "date": iso(today),
+        "date_label": f"{WEEKDAYS[today.weekday()]}, {today.day} {MONTHS[today.month - 1]}",
+        "name": user["name"],
+        "statement": profile.get("statement") or None,
+        "steps": steps,
+        "done_count": sum(1 for step in steps if step["done"]),
+        "week": await week_summary(db, user, today),
+        "journeys": [journey_out(j) for j in journey_docs],
+    }
+

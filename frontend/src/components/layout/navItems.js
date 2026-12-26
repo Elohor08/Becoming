@@ -14,7 +14,7 @@ export const TOP_NAV = [
 export const BOTTOM_NAV = [
   { to: "/home", label: "Today", icon: House },
   { to: "/journeys", label: "Journeys", icon: Route },
-  { to: "/journeys/new", label: "Create", create: true },
+  { label: "Create", create: true },
   { to: "/community", label: "Community", icon: Users },
   { to: "/profile", label: "Me", icon: UserRound },
 ];

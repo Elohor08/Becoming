@@ -25,6 +25,13 @@ async def create_indexes(db) -> None:
     await db.auth_tokens.create_index("expires_at", expireAfterSeconds=0)
     await db.profiles.create_index("user_id", unique=True)
     await db.journeys.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
+    # Today page: habits, their daily ticks, tasks by due date, one journal line a day.
+    await db.habits.create_index([("owner_id", ASCENDING), ("created_at", ASCENDING)])
+    await db.habit_logs.create_index([("habit_id", ASCENDING), ("date", ASCENDING)], unique=True)
+    await db.habit_logs.create_index([("owner_id", ASCENDING), ("date", ASCENDING)])
+    await db.tasks.create_index([("owner_id", ASCENDING), ("due_date", ASCENDING)])
+    await db.tasks.create_index([("owner_id", ASCENDING), ("done_on", ASCENDING)])
+    await db.journal_entries.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("date", ASCENDING)])
 
 
 @asynccontextmanager

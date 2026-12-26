@@ -1,6 +1,7 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { useAccount } from "../../features/auth/AccountContext";
 import BottomNav from "./BottomNav";
+import { CreateProvider } from "./CreateMenu";
 import PhoneTopBar from "./PhoneTopBar";
 import TopNav from "./TopNav";
 
@@ -12,21 +13,26 @@ import TopNav from "./TopNav";
 export default function AppShell() {
   const { user } = useAccount();
   const counts = { messages: 0, notifications: 0 };
+  // On Today the phone header sits on top of the landscape (Mobile.html).
+  const { pathname } = useLocation();
+  const ownPhoneHeader = pathname === "/home";
 
   return (
-    <div className="min-h-screen bg-cream">
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy focus:px-4 focus:py-2 focus:text-cream"
-      >
-        Skip to content
-      </a>
-      <TopNav user={user} counts={counts} />
-      <PhoneTopBar counts={counts} />
-      <main id="main" className="pb-24 md:pb-0">
-        <Outlet context={{ user }} />
-      </main>
-      <BottomNav />
-    </div>
+    <CreateProvider>
+      <div className="min-h-screen bg-cream">
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy focus:px-4 focus:py-2 focus:text-cream"
+        >
+          Skip to content
+        </a>
+        <TopNav user={user} counts={counts} />
+        {!ownPhoneHeader && <PhoneTopBar counts={counts} />}
+        <main id="main" className="pb-24 md:pb-0">
+          <Outlet context={{ user }} />
+        </main>
+        <BottomNav />
+      </div>
+    </CreateProvider>
   );
 }

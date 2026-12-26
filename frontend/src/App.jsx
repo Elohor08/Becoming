@@ -12,11 +12,11 @@ import VerifyEmailPage from "./features/auth/VerifyEmailPage";
 import LandingPage from "./features/landing/LandingPage";
 import OnboardingPage from "./features/onboarding/OnboardingPage";
 import OrganisationsPage from "./features/organisations/OrganisationsPage";
+import TodayPage from "./features/today/TodayPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
-  ["/home", "Today"],
   ["/journeys", "Journeys"],
   ["/journeys/new", "Create a journey"],
   ["/vision", "Vision boards"],
@@ -67,6 +67,7 @@ export default function App() {
                 </AccountGate>
               }
             >
+              <Route path="/home" element={<TodayPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

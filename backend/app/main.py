@@ -6,8 +6,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.auth import router as auth_router
 from app.config import settings
 from app.database import lifespan
+from app.routers.habits import router as habits_router
+from app.routers.journal import router as journal_router
 from app.routers.journeys import router as journeys_router
 from app.routers.onboarding import router as onboarding_router
+from app.routers.tasks import router as tasks_router
+from app.routers.today import router as today_router
 
 app = FastAPI(
     title="Becoming API",
@@ -18,6 +22,10 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(onboarding_router)
 app.include_router(journeys_router)
+app.include_router(today_router)
+app.include_router(habits_router)
+app.include_router(tasks_router)
+app.include_router(journal_router)
 
 app.add_middleware(
     CORSMiddleware,

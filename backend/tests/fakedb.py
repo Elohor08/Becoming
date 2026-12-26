@@ -11,6 +11,7 @@ UNIQUE = {
     "users": ["email", "username_lower"],
     "profiles": ["user_id"],
     "auth_tokens": ["token_hash"],
+    "habit_logs": [("habit_id", "date")],
 }
 
 
@@ -29,6 +30,10 @@ def matches(doc: dict, flt: dict) -> bool:
                 if op == "$in" and value not in arg:
                     return False
                 if op == "$gt" and not (value is not None and value > arg):
+                    return False
+                if op == "$gte" and not (value is not None and value >= arg):
+                    return False
+                if op == "$lte" and not (value is not None and value <= arg):
                     return False
                 if op == "$type" and not isinstance(value, str):
                     return False
@@ -60,6 +65,7 @@ class Result:
     def __init__(self, inserted_id=None, modified=0):
         self.inserted_id = inserted_id
         self.modified_count = modified
+        self.deleted_count = modified
 
 
 class Collection:
@@ -69,11 +75,12 @@ class Collection:
 
     def _check_unique(self, doc, ignore=None):
         for key in UNIQUE.get(self.name, []):
-            if doc.get(key) is None:
+            fields = key if isinstance(key, tuple) else (key,)
+            if any(doc.get(field) is None for field in fields):
                 continue
             for other in self.docs:
-                if other is not ignore and other.get(key) == doc.get(key):
-                    raise DuplicateKeyError("duplicate", 11000, {"keyPattern": {key: 1}})
+                if other is not ignore and all(other.get(f) == doc.get(f) for f in fields):
+                    raise DuplicateKeyError("duplicate", 11000, {"keyPattern": {f: 1 for f in fields}})
 
     async def find_one(self, flt, projection=None):
         for doc in self.docs:
@@ -124,6 +131,12 @@ class Collection:
                 self.docs[index] = self._apply(doc, update)
                 count += 1
         return Result(modified=count)
+
+
+    async def delete_many(self, flt):
+        before = len(self.docs)
+        self.docs = [d for d in self.docs if not matches(d, flt)]
+        return Result(modified=before - len(self.docs))
 
 
 class FakeDB:

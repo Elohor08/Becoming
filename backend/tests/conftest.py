@@ -7,8 +7,12 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import auth
+from app.routers.habits import router as habits_router
+from app.routers.journal import router as journal_router
 from app.routers.journeys import router as journeys_router
 from app.routers.onboarding import router as onboarding_router
+from app.routers.tasks import router as tasks_router
+from app.routers.today import router as today_router
 from app.services import rate_limit
 from tests.fakedb import FakeDB
 
@@ -56,7 +60,8 @@ def client(db, outbox, monkeypatch):
     app = FastAPI()
     app.include_router(auth.router)
     app.include_router(onboarding_router)
-    app.include_router(journeys_router)
+    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router):
+        app.include_router(extra)
     app.state.db = db
     return TestClient(app)
 

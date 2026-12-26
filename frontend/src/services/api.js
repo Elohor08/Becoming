@@ -11,17 +11,29 @@ export class ApiError extends Error {
   }
 }
 
+// The member's own time zone, so "today" on the server matches their day.
+function timeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
+
 export async function apiRequest(endpoint, options = {}) {
   const token = getToken();
+  const zone = timeZone();
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(zone ? { "X-Timezone": zone } : {}),
       ...options.headers,
     },
   });
 
+  if (response.status === 204) return null;
   const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {

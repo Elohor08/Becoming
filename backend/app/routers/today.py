@@ -15,6 +15,7 @@ from app.deps import CurrentUser
 from app.routers.habits import done_dates, scheduled_on, week_start
 from app.routers.journeys import journey_out
 from app.services.days import Today, iso, last_days, today_in
+from app.services.progress import progress_by_journey
 
 router = APIRouter(prefix="/api/today", tags=["Today"])
 
@@ -155,6 +156,7 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
     profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
     journey_docs = [j async for j in db.journeys.find({"owner_id": user["_id"], "status": "active"}).sort("created_at", 1)]
     journey_titles = {j["_id"]: j["title"] for j in journey_docs}
+    progress = await progress_by_journey(db, user["_id"], [j["_id"] for j in journey_docs])
 
     steps = (
         await habit_steps(db, user, today, journey_titles)
@@ -170,6 +172,6 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
         "steps": steps,
         "done_count": sum(1 for step in steps if step["done"]),
         "week": await week_summary(db, user, today),
-        "journeys": [journey_out(j) for j in journey_docs],
+        "journeys": [{**journey_out(j), **progress[j["_id"]]} for j in journey_docs],
     }
 

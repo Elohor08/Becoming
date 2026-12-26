@@ -31,6 +31,14 @@ async def create_indexes(db) -> None:
     await db.habit_logs.create_index([("owner_id", ASCENDING), ("date", ASCENDING)])
     await db.tasks.create_index([("owner_id", ASCENDING), ("due_date", ASCENDING)])
     await db.tasks.create_index([("owner_id", ASCENDING), ("done_on", ASCENDING)])
+    # Journeys step: goals and milestones by journey, tasks by goal, activity by goal.
+    await db.goals.create_index([("owner_id", ASCENDING), ("journey_id", ASCENDING)])
+    await db.milestones.create_index([("owner_id", ASCENDING), ("journey_id", ASCENDING)])
+    await db.milestones.create_index([("goal_id", ASCENDING), ("order", ASCENDING)])
+    await db.tasks.create_index([("goal_id", ASCENDING)])
+    await db.identities.create_index([("owner_id", ASCENDING), ("created_at", ASCENDING)])
+    await db.activity_events.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.activity_events.create_index([("goal_id", ASCENDING), ("created_at", DESCENDING)])
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("date", ASCENDING)])
 
 

@@ -10,6 +10,14 @@ from app.deps import CurrentUser
 from app.services.days import Today, iso
 from app.services.owned import get_owned, owned_journey_id
 
+
+async def links(db, data, user: dict) -> dict:
+    """Journey and goal links, checked to be the member's own. A goal brings its journey."""
+    if data.goal_id:
+        goal = await get_owned(db.goals, data.goal_id, user, "goal")
+        return {"goal_id": goal["_id"], "journey_id": goal["journey_id"]}
+    return {"goal_id": None, "journey_id": await owned_journey_id(db, data.journey_id, user)}
+
 router = APIRouter(prefix="/api/tasks", tags=["Tasks"])
 
 
@@ -28,6 +36,7 @@ class TaskInput(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     due_date: str | None = Field(default=None, description="YYYY-MM-DD")
     journey_id: str | None = None
+    goal_id: str | None = None
 
     @field_validator("title")
     @classmethod
@@ -59,6 +68,7 @@ def task_out(doc: dict) -> dict:
         "description": doc.get("description"),
         "due_date": doc.get("due_date"),
         "journey_id": str(doc["journey_id"]) if doc.get("journey_id") else None,
+        "goal_id": str(doc["goal_id"]) if doc.get("goal_id") else None,
         "done": doc.get("done_on") is not None,
         "done_on": doc.get("done_on"),
         "created_at": doc["created_at"],
@@ -70,8 +80,8 @@ async def create_task(data: TaskInput, user: CurrentUser, request: Request):
     db = request.app.state.db
     doc = {
         "owner_id": user["_id"],
-        **data.model_dump(exclude={"journey_id"}),
-        "journey_id": await owned_journey_id(db, data.journey_id, user),
+        **data.model_dump(exclude={"journey_id", "goal_id"}),
+        **await links(db, data, user),
         "done_on": None,
         "visibility": "private",
         "created_at": datetime.now(timezone.utc),
@@ -91,7 +101,7 @@ async def list_tasks(user: CurrentUser, request: Request):
 async def update_task(task_id: str, data: TaskInput, user: CurrentUser, request: Request):
     db = request.app.state.db
     task = await get_owned(db.tasks, task_id, user, "task")
-    changes = {**data.model_dump(exclude={"journey_id"}), "journey_id": await owned_journey_id(db, data.journey_id, user)}
+    changes = {**data.model_dump(exclude={"journey_id", "goal_id"}), **await links(db, data, user)}
     await db.tasks.update_one({"_id": task["_id"]}, {"$set": changes})
     task.update(changes)
     return task_out(task)

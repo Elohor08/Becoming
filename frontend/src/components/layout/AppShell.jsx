@@ -13,9 +13,10 @@ import TopNav from "./TopNav";
 export default function AppShell() {
   const { user } = useAccount();
   const counts = { messages: 0, notifications: 0 };
-  // On Today the phone header sits on top of the landscape (Mobile.html).
+  // Some pages draw their own phone header: on the landscape (Today, journeys)
+  // or a back button (journey forms, goals).
   const { pathname } = useLocation();
-  const ownPhoneHeader = pathname === "/home";
+  const ownPhoneHeader = pathname === "/home" || pathname.startsWith("/journeys") || pathname.startsWith("/goals/");
 
   return (
     <CreateProvider>

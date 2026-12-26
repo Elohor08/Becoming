@@ -1,26 +1,33 @@
 import { Link } from "react-router-dom";
-import Landscape from "../../components/brand/Landscape";
+import Landscape, { journeyStops } from "../../components/brand/Landscape";
 import { categoryLabel } from "../../lib/categories";
-import { monthLabel } from "../../lib/dates";
+import { monthLabel, nearDate } from "../../lib/dates";
+import { countStops, stopBadge } from "../journeys/journeyLabels";
 
-/**
- * "Your journeys" from Main.html (grid) and Mobile.html (swipeable row).
- * Stops (milestones) arrive with the Journeys step; until then cards say so.
- */
+/** "Your journeys" from Main.html (grid) and Mobile.html (swipeable row). */
+function cardDetail(journey) {
+  if (journey.next_stop) {
+    const due = journey.next_stop.due_date ? ` · ${nearDate(journey.next_stop.due_date)}` : "";
+    return `Next stop: ${journey.next_stop.title}${due}`;
+  }
+  return journey.target_month ? `Aiming for ${monthLabel(journey.target_month)}` : categoryLabel(journey.category);
+}
+
 function JourneyCard({ journey }) {
-  const detail = journey.target_month ? `Aiming for ${monthLabel(journey.target_month)}` : categoryLabel(journey.category);
+  const detail = cardDetail(journey);
+  const stops = journeyStops(countStops(journey.stops_reached ?? 0, journey.stops_total ?? 0));
   return (
     <Link
-      to="/journeys"
+      to={`/journeys/${journey.id}`}
       className="flex flex-col overflow-hidden rounded-[24px] bg-white text-ink no-underline shadow-[0_10px_30px_rgba(20,33,61,.08)] transition-transform hover:-translate-y-0.5"
     >
       <div className="relative">
-        <Landscape variant={journey.scene} path stops={[]} className="h-[150px]" />
-        <span className="absolute left-3.5 top-3 rounded-[14px] bg-white/[.92] px-2.5 py-1 text-xs font-bold text-navy">No stops yet</span>
+        <Landscape variant={journey.scene} path stops={stops} className="h-[150px]" />
+        <span className="absolute left-3.5 top-3 rounded-[14px] bg-white/[.92] px-2.5 py-1 text-xs font-bold text-navy">{stopBadge(journey)}</span>
       </div>
       <div className="flex flex-col gap-1 px-[18px] py-4">
         <span className="font-display text-[19px] font-extrabold tracking-[-0.01em] text-navy">{journey.title}</span>
-        <span className="text-meta text-ink-3">{detail}</span>
+        <span className="truncate text-meta text-ink-3">{detail}</span>
       </div>
     </Link>
   );

@@ -1,25 +1,44 @@
 import { useEffect, useState } from "react";
 import { Button, Dialog, Input, Select } from "../../components/ui";
 import { localToday } from "../../lib/dates";
+import { getJourney } from "../journeys/journeyService";
 import { createTask } from "./taskService";
 
 /**
  * design/screens/06-habits-tasks-journal/CreateTask.html and CreateTaskM.html.
- * "Goal (optional)" joins when goals exist (Journeys step).
+ * "Goal (optional)" lists the goals of the chosen journey.
  */
-const EMPTY = { title: "", description: "", due_date: "", journey_id: "" };
+const EMPTY = { title: "", description: "", due_date: "", journey_id: "", goal_id: "" };
 
-export default function CreateTaskDialog({ open, onClose, onCreated, journeys = [] }) {
+export default function CreateTaskDialog({ open, onClose, onCreated, journeys = [], defaults = {} }) {
   const [form, setForm] = useState(EMPTY);
+  const [goals, setGoals] = useState([]);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY, due_date: localToday() });
+      setForm({ ...EMPTY, due_date: localToday(), journey_id: defaults.journey_id || "", goal_id: defaults.goal_id || "" });
       setErrors({});
     }
+    // Defaults are read once, when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !form.journey_id) {
+      setGoals([]);
+      return undefined;
+    }
+    let current = true;
+    getJourney(form.journey_id)
+      .then((journey) => current && setGoals(journey.goals.filter((goal) => goal.status !== "completed" || goal.id === form.goal_id)))
+      .catch(() => current && setGoals([]));
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, form.journey_id]);
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -38,6 +57,7 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
         description: form.description || null,
         due_date: form.due_date || null,
         journey_id: form.journey_id || null,
+        goal_id: form.goal_id || null,
       });
       onCreated?.(task);
     } catch (error) {
@@ -80,7 +100,12 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
             onChange={set("due_date")}
             hint={form.due_date ? undefined : "Tasks without a date won't show on Today."}
           />
-          <Select id="task-journey" label="Journey" value={form.journey_id} onChange={set("journey_id")}>
+          <Select
+            id="task-journey"
+            label="Journey"
+            value={form.journey_id}
+            onChange={(event) => setForm((current) => ({ ...current, journey_id: event.target.value, goal_id: "" }))}
+          >
             <option value="">None</option>
             {journeys.map((journey) => (
               <option key={journey.id} value={journey.id}>
@@ -89,6 +114,16 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
             ))}
           </Select>
         </div>
+        {goals.length > 0 && (
+          <Select id="task-goal" label="Goal (optional)" value={form.goal_id} onChange={set("goal_id")}>
+            <option value="">None</option>
+            {goals.map((goal) => (
+              <option key={goal.id} value={goal.id}>
+                {goal.title}
+              </option>
+            ))}
+          </Select>
+        )}
       </form>
     </Dialog>
   );

@@ -8,7 +8,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * Dialog on desktop (20px radius), bottom sheet on phone (24px top radius).
  * Closes on Escape and backdrop click; keeps focus inside while open.
  */
-export default function Dialog({ open, onClose, title, description, children, footer, size = "md" }) {
+export default function Dialog({ open, onClose, title, eyebrow, description, children, footer, size = "md" }) {
   const panelRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -65,7 +65,8 @@ export default function Dialog({ open, onClose, title, description, children, fo
       >
         <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-line md:hidden" aria-hidden="true" />
         <div className="flex items-start justify-between gap-4 px-5 pb-2 pt-4 md:px-6 md:pt-5">
-          <div>
+          <div className="flex flex-col gap-0.5">
+            {eyebrow && <span className="text-xs text-ink-3">{eyebrow}</span>}
             <h2 id={titleId} className="m-0 text-lg font-semibold text-navy md:text-xl">
               {title}
             </h2>

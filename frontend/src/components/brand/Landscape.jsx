@@ -55,6 +55,36 @@ export const DEFAULT_STOPS = [
 const PATH_D = "M110 600 C 250 548 350 528 470 508 S 690 452 760 410 S 860 336 905 300";
 const SUMMIT = { x: 905, y: 300 };
 
+/** Seven places along the path for a journey's stops; the last is the summit. */
+const JOURNEY_SLOTS = [{ x: 150, y: 580 }, ...PATH_POINTS, SUMMIT];
+
+function shorten(text, max = 20) {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+}
+
+/**
+ * Places a journey's stops ({ title, done }) on the path. Up to seven fit;
+ * with more, the seven around "you are here" are shown. The first stop not
+ * yet reached is "current".
+ */
+export function journeyStops(stops = [], { labels = false } = {}) {
+  if (stops.length === 0) return [];
+  const currentIndex = stops.findIndex((stop) => !stop.done);
+  const slots = JOURNEY_SLOTS.length;
+  let visible = stops.map((stop, index) => ({ stop, index }));
+  if (stops.length > slots) {
+    const focus = currentIndex === -1 ? stops.length - 1 : currentIndex;
+    const start = Math.max(0, Math.min(focus - 3, stops.length - slots));
+    visible = visible.slice(start, start + slots);
+  }
+  const count = visible.length;
+  return visible.map(({ stop, index }, position) => {
+    const slot = count === 1 ? slots - 1 : Math.round((position * (slots - 1)) / (count - 1));
+    const state = stop.done ? "done" : index === currentIndex ? "current" : "next";
+    return { ...JOURNEY_SLOTS[slot], state, label: labels ? shorten(stop.title) : undefined };
+  });
+}
+
 function Stop({ x, y, state, pathColor }) {
   if (state === "done") {
     return <circle cx={x} cy={y} r="9" fill="#E8553A" stroke="#FFFFFF" strokeWidth="3" />;
@@ -129,6 +159,24 @@ export default function Landscape({
           {stops.map((stop) => (
             <Stop key={`${stop.x}-${stop.y}`} {...stop} pathColor={scene.path} />
           ))}
+          {/* Stop names only where there is room (desktop). */}
+          <g className="max-md:hidden">
+            {stops
+              .filter((stop) => stop.label)
+              .map((stop) => (
+                <text
+                  key={`label-${stop.x}-${stop.y}`}
+                  x={stop.x + 18}
+                  y={stop.y - 14}
+                  fontFamily="Figtree, system-ui, sans-serif"
+                  fontSize="15"
+                  fontWeight="700"
+                  fill={variant === "night" || stop.state !== "done" ? "#FFFFFF" : "#14213D"}
+                >
+                  {stop.label}
+                </text>
+              ))}
+          </g>
         </g>
       )}
       <path d="M0 520 C 260 478 520 494 760 530 S 1060 566 1200 528 V600 H0Z" fill={front} />

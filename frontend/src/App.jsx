@@ -12,13 +12,15 @@ import VerifyEmailPage from "./features/auth/VerifyEmailPage";
 import LandingPage from "./features/landing/LandingPage";
 import OnboardingPage from "./features/onboarding/OnboardingPage";
 import OrganisationsPage from "./features/organisations/OrganisationsPage";
+import GoalDetailsPage from "./features/goals/GoalDetailsPage";
+import JourneyDetailsPage from "./features/journeys/JourneyDetailsPage";
+import JourneyFormPage from "./features/journeys/JourneyFormPage";
+import JourneysPage from "./features/journeys/JourneysPage";
 import TodayPage from "./features/today/TodayPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
-  ["/journeys", "Journeys"],
-  ["/journeys/new", "Create a journey"],
   ["/vision", "Vision boards"],
   ["/community", "Community"],
   ["/companion", "Becoming AI"],
@@ -68,6 +70,11 @@ export default function App() {
               }
             >
               <Route path="/home" element={<TodayPage />} />
+              <Route path="/journeys" element={<JourneysPage />} />
+              <Route path="/journeys/new" element={<JourneyFormPage />} />
+              <Route path="/journeys/:id" element={<JourneyDetailsPage />} />
+              <Route path="/journeys/:id/edit" element={<JourneyFormPage key="edit" />} />
+              <Route path="/goals/:id" element={<GoalDetailsPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

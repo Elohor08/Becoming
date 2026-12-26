@@ -31,6 +31,7 @@ export function CreateProvider({ children }) {
   const [open, setOpen] = useState(null); // null | "menu" | "habit" | "task" | "journal"
   const [journeys, setJourneys] = useState([]);
   const [journalInitial, setJournalInitial] = useState("");
+  const [taskDefaults, setTaskDefaults] = useState({});
   const [version, setVersion] = useState(0);
 
   const openCreate = useCallback((kind = "menu", options = {}) => {
@@ -38,6 +39,7 @@ export function CreateProvider({ children }) {
       listJourneys().then(setJourneys).catch(() => setJourneys([]));
     }
     setJournalInitial(options.body ?? "");
+    setTaskDefaults({ journey_id: options.journey_id ?? "", goal_id: options.goal_id ?? "" });
     setOpen(kind);
   }, []);
 
@@ -91,7 +93,7 @@ export function CreateProvider({ children }) {
       </Dialog>
 
       <CreateHabitDialog open={open === "habit"} onClose={close} journeys={journeys} onCreated={() => created("Habit added. It's on your Today list.")} />
-      <CreateTaskDialog open={open === "task"} onClose={close} journeys={journeys} onCreated={() => created("Task saved.")} />
+      <CreateTaskDialog open={open === "task"} onClose={close} journeys={journeys} defaults={taskDefaults} onCreated={() => created("Task saved.")} />
       <JournalLineDialog open={open === "journal"} onClose={close} initial={journalInitial} onSaved={() => created("Saved to your journal.")} />
     </CreateContext.Provider>
   );

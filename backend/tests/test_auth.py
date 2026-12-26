@@ -146,3 +146,56 @@ def test_login_is_rate_limited(client, monkeypatch):
     codes = [client.post("/auth/login", json={"identifier": "x@example.com", "password": "nope"}).status_code for _ in range(11)]
     assert codes[:10] == [401] * 10
     assert codes[10] == 429
+
+
+def _failing_sender(monkeypatch, outbox):
+    from app import auth
+
+    async def refuse(to, name, token):
+        outbox.sent.append({"kind": "verify", "to": to, "token": token})
+        return False
+
+    monkeypatch.setattr(auth, "send_verification_email", refuse)
+
+
+def test_register_says_when_email_did_not_go(client, outbox, monkeypatch):
+    _failing_sender(monkeypatch, outbox)
+    assert register(client)["email_sent"] is False
+
+
+def test_register_says_when_email_went(client, outbox):
+    assert register(client)["email_sent"] is True
+
+
+def test_failed_resend_is_reported_and_can_be_retried(client, outbox, db, monkeypatch):
+    _failing_sender(monkeypatch, outbox)
+    token = register(client)["access_token"]  # This send fails too, so no cooldown starts.
+    headers = {"Authorization": f"Bearer {token}"}
+    first = client.post("/auth/verification/resend", headers=headers)
+    assert first.status_code == 503
+    assert "couldn't send" in first.json()["detail"]
+    # A failed send doesn't start the cooldown.
+    assert client.post("/auth/verification/resend", headers=headers).status_code == 503
+
+
+def test_brevo_request_shape(monkeypatch):
+    from app.config import settings
+    from app.services import email
+
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "BREVO_API_KEY", "test-key")
+    monkeypatch.setattr(settings, "EMAIL_FROM_ADDRESS", "sender@example.com")
+    name, url, headers, body = email._request("amaka@example.com", "Hi", "text", "<p>html</p>")
+    assert name == "Brevo" and url.endswith("/v3/smtp/email")
+    assert headers["api-key"] == "test-key"
+    assert body["sender"] == {"name": "Becoming", "email": "sender@example.com"}
+    assert body["to"] == [{"email": "amaka@example.com"}]
+
+
+def test_no_provider_means_log_only(monkeypatch):
+    from app.config import settings
+    from app.services import email
+
+    monkeypatch.setattr(settings, "EMAIL_PROVIDER", "brevo")
+    monkeypatch.setattr(settings, "EMAIL_FROM_ADDRESS", None)
+    assert email._request("a@example.com", "s", "t", "h") is None

@@ -175,11 +175,20 @@ async def consume_link_token(db, raw: str, purpose: str) -> dict | None:
     return record
 
 
-async def send_verification(db, user: dict, background: BackgroundTasks) -> None:
+EMAIL_FAILED = "We couldn't send the email right now. Please try again in a few minutes."
+
+
+async def send_verification(db, user: dict, background: BackgroundTasks) -> bool:
+    """Sends the link and waits for the answer, so the app can say when the
+    email didn't go. A failed send doesn't count toward the resend cooldown."""
     token = await issue_link_token(
         db, user["_id"], "verify", timedelta(hours=settings.VERIFY_TOKEN_HOURS)
     )
-    background.add_task(send_verification_email, user["email"], user["name"], token)
+    sent = await send_verification_email(user["email"], user["name"], token)
+    if sent is False:
+        await db.auth_tokens.delete_many({"token_hash": _hash(token)})
+        return False
+    return True
 
 
 # ---------- Register and log in ----------
@@ -227,8 +236,8 @@ async def register(data: RegisterInput, request: Request, background: Background
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
     user["_id"] = result.inserted_id
-    await send_verification(db, user, background)
-    return session(user)
+    sent = await send_verification(db, user, background)
+    return {**session(user), "email_sent": sent}
 
 
 @router.post("/login", dependencies=[Depends(rate_limit("login", 10, 60))])
@@ -299,7 +308,8 @@ async def resend_verification(current_user: SignedInUser, request: Request, back
             headers={"Retry-After": str(wait)},
         )
 
-    await send_verification(db, current_user, background)
+    if not await send_verification(db, current_user, background):
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=EMAIL_FAILED)
     return {"sent": True, "retry_after": settings.EMAIL_RESEND_SECONDS}
 
 
@@ -340,8 +350,8 @@ async def change_email(data: EmailInput, current_user: SignedInUser, request: Re
             )
         current_user["email"] = email
 
-    await send_verification(db, current_user, background)
-    return public_user(current_user)
+    sent = await send_verification(db, current_user, background)
+    return {**public_user(current_user), "email_sent": sent}
 
 
 # ---------- Password reset ----------

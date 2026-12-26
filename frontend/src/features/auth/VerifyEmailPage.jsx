@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ShieldCheck, CircleCheck, MailWarning } from "lucide-react";
 import { Button, Input } from "../../components/ui";
 import { getToken } from "../../services/session";
@@ -8,6 +8,8 @@ import { AuthCard, CardText, FormAlert, FormNotice } from "./AuthLayout";
 import { changeEmail, confirmVerification, resendVerification } from "./authService";
 import { inboxUrl } from "./emailApp";
 import useCountdown, { formatSeconds } from "./useCountdown";
+
+const EMAIL_FAILED = "We couldn't send the email right now. Please try again in a few minutes.";
 
 const textButton = "font-semibold text-coral hover:underline disabled:text-coral/60 disabled:no-underline";
 
@@ -68,9 +70,11 @@ function ConfirmLink({ token }) {
 function WaitingForVerification() {
   const { user, setUser, refresh, signOut } = useAccount();
   const navigate = useNavigate();
+  const location = useLocation();
   const [wait, setWait] = useCountdown(0);
   const [notice, setNotice] = useState("");
-  const [error, setError] = useState("");
+  // Set when sign-up created the account but the email didn't go.
+  const [error, setError] = useState(location.state?.emailFailed ? EMAIL_FAILED : "");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [newEmail, setNewEmail] = useState("");
@@ -119,10 +123,17 @@ function WaitingForVerification() {
     setBusy(true);
     try {
       const updated = await changeEmail(newEmail);
-      setUser({ ...user, ...updated });
+      const { email_sent: sent, ...fields } = updated;
+      setUser({ ...user, ...fields });
       setEditing(false);
-      setNotice(`We sent a new link to ${updated.email}.`);
-      setWait(60);
+      if (sent === false) {
+        setNotice("");
+        setError(EMAIL_FAILED);
+      } else {
+        setError("");
+        setNotice(`We sent a new link to ${updated.email}.`);
+        setWait(60);
+      }
     } catch (err) {
       setEmailError(err.message);
     } finally {

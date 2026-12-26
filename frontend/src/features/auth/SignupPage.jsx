@@ -118,7 +118,8 @@ export default function SignupPage() {
       // emailed link is clicked ("Verify your email").
       setToken(data.access_token, { remember: true });
       setUser(data.user);
-      navigate("/verify-email", { replace: true });
+      // Tell the next screen if the email didn't go, so it can say so.
+      navigate("/verify-email", { replace: true, state: { emailFailed: data.email_sent === false } });
     } catch (err) {
       const message = err.message || "We couldn't create your account.";
       if (err.status === 409 && /username/i.test(message)) {

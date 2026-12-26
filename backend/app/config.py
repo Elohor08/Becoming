@@ -24,10 +24,14 @@ class Settings:
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
     CORS_ORIGINS = _list("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 
-    # Resend (https://resend.com). Without EMAIL_API_KEY, emails are printed
-    # to the server log instead of being sent: fine for local development.
-    EMAIL_API_KEY = os.getenv("EMAIL_API_KEY")
-    EMAIL_FROM = os.getenv("EMAIL_FROM", "Becoming <onboarding@resend.dev>")
+    # Email. EMAIL_PROVIDER is "brevo" or "resend". With no provider key set,
+    # emails are printed to the server log instead: fine for local development.
+    EMAIL_API_KEY = os.getenv("EMAIL_API_KEY")  # Resend
+    EMAIL_FROM = os.getenv("EMAIL_FROM", "Becoming <onboarding@resend.dev>")  # Resend
+    BREVO_API_KEY = os.getenv("BREVO_API_KEY")
+    EMAIL_FROM_ADDRESS = os.getenv("EMAIL_FROM_ADDRESS")  # Brevo: a sender confirmed in Brevo
+    EMAIL_FROM_NAME = os.getenv("EMAIL_FROM_NAME", "Becoming")
+    EMAIL_PROVIDER = (os.getenv("EMAIL_PROVIDER") or ("resend" if os.getenv("EMAIL_API_KEY") else "")).lower()
 
     RESET_TOKEN_MINUTES = 30
     VERIFY_TOKEN_HOURS = 24

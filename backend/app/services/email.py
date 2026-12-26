@@ -1,4 +1,5 @@
-"""Sends email through Resend, or prints it to the log when no key is set."""
+"""Sends email through Brevo or Resend (EMAIL_PROVIDER), or prints it to the
+log when no provider is set up."""
 
 import html
 import logging
@@ -10,34 +11,60 @@ from app.config import settings
 logger = logging.getLogger("becoming.email")
 
 RESEND_URL = "https://api.resend.com/emails"
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
-async def send_email(to: str, subject: str, text: str, html_body: str) -> bool:
-    if not settings.EMAIL_API_KEY:
+def _is_local() -> bool:
+    return "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
+
+
+def _request(to: str, subject: str, text: str, html_body: str) -> tuple[str, str, dict, dict] | None:
+    """(service name, url, headers, body) for the configured provider."""
+    if settings.EMAIL_PROVIDER == "brevo" and settings.BREVO_API_KEY and settings.EMAIL_FROM_ADDRESS:
+        return (
+            "Brevo",
+            BREVO_URL,
+            {"api-key": settings.BREVO_API_KEY, "accept": "application/json"},
+            {
+                "sender": {"name": settings.EMAIL_FROM_NAME, "email": settings.EMAIL_FROM_ADDRESS},
+                "to": [{"email": to}],
+                "subject": subject,
+                "textContent": text,
+                "htmlContent": html_body,
+            },
+        )
+    if settings.EMAIL_PROVIDER == "resend" and settings.EMAIL_API_KEY:
+        return (
+            "Resend",
+            RESEND_URL,
+            {"Authorization": f"Bearer {settings.EMAIL_API_KEY}"},
+            {"from": settings.EMAIL_FROM, "to": [to], "subject": subject, "text": text, "html": html_body},
+        )
+    return None
+
+
+async def send_email(to: str, subject: str, text: str, html_body: str, link: str | None = None) -> bool:
+    """True when the email was handed to the provider."""
+    request = _request(to, subject, text, html_body)
+    if request is None:
         # Development mode: show the email in the server output.
-        print(f"\n--- EMAIL (not sent: no EMAIL_API_KEY) ---\nTo: {to}\nSubject: {subject}\n\n{text}\n---\n", flush=True)
+        print(f"\n--- EMAIL (not sent: no email service set up) ---\nTo: {to}\nSubject: {subject}\n\n{text}\n---\n", flush=True)
         return True
 
+    name, url, headers, body = request
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            response = await client.post(
-                RESEND_URL,
-                headers={"Authorization": f"Bearer {settings.EMAIL_API_KEY}"},
-                json={
-                    "from": settings.EMAIL_FROM,
-                    "to": [to],
-                    "subject": subject,
-                    "text": text,
-                    "html": html_body,
-                },
-            )
-        if response.status_code >= 400:
-            logger.error("Resend refused an email (%s): %s", response.status_code, response.text[:300])
-            return False
-        return True
+            response = await client.post(url, headers=headers, json=body)
+        if response.status_code < 400:
+            return True
+        logger.error("%s refused an email (%s): %s", name, response.status_code, response.text[:300])
     except httpx.HTTPError as error:
-        logger.error("Could not reach Resend: %s", error)
-        return False
+        logger.error("Could not reach %s: %s", name, error)
+
+    if link and _is_local():
+        # Only on a developer's own computer, so testing never gets stuck.
+        print(f"\n--- EMAIL NOT SENT. Link for {to}: ---\n{link}\n---\n", flush=True)
+    return False
 
 
 def _layout(heading: str, paragraphs: list[str], button_label: str, link: str, footer: str) -> str:
@@ -71,7 +98,7 @@ async def send_verification_email(to: str, name: str, token: str) -> bool:
         link,
         f"This link works for {settings.VERIFY_TOKEN_HOURS} hours. If you didn't create an account, you can ignore this email.",
     )
-    return await send_email(to, "Confirm your email for Becoming", text, page)
+    return await send_email(to, "Confirm your email for Becoming", text, page, link=link)
 
 
 async def send_reset_email(to: str, name: str, token: str) -> bool:
@@ -89,4 +116,4 @@ async def send_reset_email(to: str, name: str, token: str) -> bool:
         link,
         f"This link expires in {settings.RESET_TOKEN_MINUTES} minutes. If you didn't ask for this, you can ignore this email; your password won't change.",
     )
-    return await send_email(to, "Reset your Becoming password", text, page)
+    return await send_email(to, "Reset your Becoming password", text, page, link=link)

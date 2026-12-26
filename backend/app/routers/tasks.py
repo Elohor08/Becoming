@@ -1,5 +1,5 @@
-"""Tasks: one-off things to do, optionally with a due date and a journey.
-The Tasks page comes later; Today shows tasks due today or overdue."""
+"""Tasks: one-off things to do, optionally with a due date, a journey and a
+goal. Today shows tasks due today or overdue; the Tasks page shows them all."""
 
 from datetime import date, datetime, timezone
 
@@ -93,8 +93,18 @@ async def create_task(data: TaskInput, user: CurrentUser, request: Request):
 
 @router.get("")
 async def list_tasks(user: CurrentUser, request: Request):
-    cursor = request.app.state.db.tasks.find({"owner_id": user["_id"]}).sort("created_at", 1)
-    return [task_out(doc) async for doc in cursor]
+    """All the member's tasks, with the names of their journey and goal for the
+    Tasks page. Filtering (today, this week, overdue, by journey) is done there."""
+    db = request.app.state.db
+    tasks = [doc async for doc in db.tasks.find({"owner_id": user["_id"]}).sort("created_at", 1)]
+    journey_ids = list({t["journey_id"] for t in tasks if t.get("journey_id")})
+    goal_ids = list({t["goal_id"] for t in tasks if t.get("goal_id")})
+    journeys = {j["_id"]: j["title"] async for j in db.journeys.find({"owner_id": user["_id"], "_id": {"$in": journey_ids}})} if journey_ids else {}
+    goals = {g["_id"]: g["title"] async for g in db.goals.find({"owner_id": user["_id"], "_id": {"$in": goal_ids}})} if goal_ids else {}
+    return [
+        {**task_out(t), "journey_title": journeys.get(t.get("journey_id")), "goal_title": goals.get(t.get("goal_id"))}
+        for t in tasks
+    ]
 
 
 @router.put("/{task_id}")

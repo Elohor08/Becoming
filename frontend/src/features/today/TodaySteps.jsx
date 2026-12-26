@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Check } from "lucide-react";
 import { Button, Skeleton, SkeletonGroup } from "../../components/ui";
 
@@ -118,6 +119,13 @@ export default function TodaySteps({ steps, busyId, onToggle, onAdd }) {
           <StepRow key={`${step.kind}-${step.id}`} step={step} busy={busyId === `${step.kind}-${step.id}`} onToggle={onToggle} />
         ))}
       </ul>
+      <nav aria-label="All your steps" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-meta text-ink-3">
+        <Link to="/habits" className="font-semibold text-navy hover:text-coral">All habits</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/tasks" className="font-semibold text-navy hover:text-coral">All tasks</Link>
+        <span aria-hidden="true">·</span>
+        <Link to="/journal" className="font-semibold text-navy hover:text-coral">Journal</Link>
+      </nav>
     </section>
   );
 }

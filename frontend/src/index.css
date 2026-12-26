@@ -38,3 +38,18 @@
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Journal editor (features/journal/JournalEntryPage.jsx). */
+.journal-editor p,
+.journal-editor div { margin: 0 0 12px; }
+.journal-editor h2 { margin: 18px 0 8px; font-size: 20px; font-weight: 700; color: #14213D; }
+.journal-editor ul { margin: 0 0 12px; padding-left: 22px; list-style: disc; }
+.journal-editor blockquote { margin: 0 0 12px; padding: 2px 0 2px 14px; border-left: 3px solid #FCD9C4; color: #4A4656; }
+.journal-editor:empty::before,
+.journal-editor:has(> p:only-child > br:only-child)::before {
+  content: attr(data-placeholder);
+  color: #8E8A96;
+  position: absolute;
+  pointer-events: none;
+}
+.journal-editor { position: relative; }

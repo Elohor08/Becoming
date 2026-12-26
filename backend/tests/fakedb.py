@@ -37,6 +37,9 @@ def matches(doc: dict, flt: dict) -> bool:
                     return False
                 if op == "$type" and not isinstance(value, str):
                     return False
+        elif isinstance(value, list) and not isinstance(cond, list):
+            if cond not in value:  # Like MongoDB: a list field matches any of its items.
+                return False
         elif value != _norm(cond):
             return False
     return True
@@ -48,6 +51,10 @@ class Cursor:
 
     def sort(self, key, direction=1):
         self.docs.sort(key=lambda d: _norm(d.get(key)), reverse=direction == -1)
+        return self
+
+    def limit(self, count):
+        self.docs = self.docs[:count]
         return self
 
     def __aiter__(self):

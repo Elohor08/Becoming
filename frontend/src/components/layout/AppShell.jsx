@@ -16,7 +16,9 @@ export default function AppShell() {
   // Some pages draw their own phone header: on the landscape (Today, journeys)
   // or a back button (journey forms, goals).
   const { pathname } = useLocation();
-  const ownPhoneHeader = pathname === "/home" || pathname.startsWith("/journeys") || pathname.startsWith("/goals/");
+  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal)/.test(pathname);
+  // The journal editor puts its formatting bar where the bottom navigation sits.
+  const hideBottomNav = /^\/journal\/.+/.test(pathname);
 
   return (
     <CreateProvider>
@@ -32,7 +34,7 @@ export default function AppShell() {
         <main id="main" className="pb-24 md:pb-0">
           <Outlet context={{ user }} />
         </main>
-        <BottomNav />
+        {!hideBottomNav && <BottomNav />}
       </div>
     </CreateProvider>
   );

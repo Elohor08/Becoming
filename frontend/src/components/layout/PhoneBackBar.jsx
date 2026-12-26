@@ -5,7 +5,7 @@ import { useNavigate } from "react-router-dom";
  * Phone header with a back button and an optional title (CreateJourneyM.html,
  * GoalDetailsM.html). Goes back in history, or to `fallback` when opened directly.
  */
-export default function PhoneBackBar({ title, fallback = "/journeys" }) {
+export default function PhoneBackBar({ title, fallback = "/journeys", action = null }) {
   const navigate = useNavigate();
   function goBack() {
     if (window.history.state?.idx > 0) navigate(-1);
@@ -21,7 +21,8 @@ export default function PhoneBackBar({ title, fallback = "/journeys" }) {
       >
         <ArrowLeft size={20} strokeWidth={1.8} aria-hidden="true" />
       </button>
-      {title && <h1 className="m-0 text-[17px] font-semibold text-navy">{title}</h1>}
+      {title && <h1 className="m-0 flex-1 text-[17px] font-semibold text-navy">{title}</h1>}
+      {action && <div className="ml-auto">{action}</div>}
     </header>
   );
 }

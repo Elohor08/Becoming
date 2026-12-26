@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { Button, Dialog, Input, SegmentedControl, Select } from "../../components/ui";
 import { CATEGORIES } from "../../lib/categories";
 import { localToday } from "../../lib/dates";
-import { createHabit } from "./habitService";
+import { createHabit, updateHabit } from "./habitService";
 
-/** design/screens/06-habits-tasks-journal/CreateHabit.html (dialog) and CreateHabitM.html (sheet). */
+/**
+ * design/screens/06-habits-tasks-journal/CreateHabit.html (dialog) and CreateHabitM.html (sheet).
+ * Pass `habit` to edit an existing one.
+ */
 
 const FREQUENCIES = [
   { value: "daily", label: "Daily" },
@@ -51,17 +54,30 @@ const EMPTY = {
   start_date: "",
 };
 
-export default function CreateHabitDialog({ open, onClose, onCreated, journeys = [] }) {
+export default function CreateHabitDialog({ open, onClose, onCreated, journeys = [], habit = null }) {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY, start_date: localToday() });
+      setForm(
+        habit
+          ? {
+              ...EMPTY,
+              ...habit,
+              description: habit.description ?? "",
+              category: habit.category ?? "",
+              journey_id: habit.journey_id ?? "",
+              times_per_week: habit.times_per_week ?? 3,
+              reminder: habit.reminder ?? "",
+              start_date: habit.start_date ?? "",
+            }
+          : { ...EMPTY, start_date: localToday() }
+      );
       setErrors({});
     }
-  }, [open]);
+  }, [open, habit]);
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
 
@@ -94,7 +110,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
 
     setSaving(true);
     try {
-      const habit = await createHabit({
+      const fields = {
         title: form.title,
         description: form.description || null,
         category: form.category || null,
@@ -104,8 +120,9 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
         times_per_week: form.frequency === "weekly" ? Number(form.times_per_week) : null,
         reminder: form.reminder || null,
         start_date: form.start_date || null,
-      });
-      onCreated?.(habit);
+      };
+      const saved = habit ? await updateHabit(habit.id, fields) : await createHabit(fields);
+      onCreated?.(saved);
     } catch (error) {
       setErrors({ form: error.message });
     } finally {
@@ -117,14 +134,14 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
     <Dialog
       open={open}
       onClose={onClose}
-      title="New habit"
+      title={habit ? "Edit habit" : "New habit"}
       footer={
         <>
           <Button variant="secondary" size="sm" onClick={onClose} className="!h-11 flex-1 md:!h-10 md:flex-none">
             Cancel
           </Button>
           <Button type="submit" form="create-habit" size="sm" disabled={saving} className="!h-11 flex-[2] md:!h-10 md:flex-none">
-            {saving ? "Creating…" : "Create habit"}
+            {saving ? "Saving…" : habit ? "Save habit" : "Create habit"}
           </Button>
         </>
       }

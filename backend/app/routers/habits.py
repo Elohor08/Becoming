@@ -109,7 +109,7 @@ def week_start(day: date) -> date:
 
 def scheduled_on(habit: dict, day: date) -> bool:
     """Whether the habit is due on `day` (ignoring how often it was done)."""
-    if habit.get("archived"):
+    if habit.get("archived") or habit.get("paused"):
         return False
     if habit.get("start_date") and iso(day) < habit["start_date"]:
         return False
@@ -140,6 +140,7 @@ def habit_out(doc: dict) -> dict:
         "times_per_week": doc.get("times_per_week"),
         "reminder": doc.get("reminder"),
         "start_date": doc.get("start_date"),
+        "paused": doc.get("paused", False),
         "created_at": doc["created_at"],
     }
 
@@ -182,12 +183,31 @@ async def update_habit(habit_id: str, data: HabitInput, user: CurrentUser, today
     return habit_out(habit)
 
 
-@router.delete("/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def archive_habit(habit_id: str, user: CurrentUser, request: Request):
-    """Archives rather than deletes, so past ticks still count as days you showed up."""
+class PauseInput(BaseModel):
+    paused: bool
+
+
+@router.patch("/{habit_id}/pause")
+async def pause_habit(habit_id: str, data: PauseInput, user: CurrentUser, request: Request):
+    """A paused habit leaves Today and is never counted as missed until resumed."""
     db = request.app.state.db
     habit = await get_owned(db.habits, habit_id, user, "habit")
-    await db.habits.update_one({"_id": habit["_id"]}, {"$set": {"archived": True}})
+    await db.habits.update_one({"_id": habit["_id"]}, {"$set": {"paused": data.paused}})
+    habit["paused"] = data.paused
+    return habit_out(habit)
+
+
+@router.delete("/{habit_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def archive_habit(habit_id: str, user: CurrentUser, request: Request, permanent: bool = False):
+    """Archives by default, so past ticks still count as days you showed up.
+    With permanent=true the habit and its ticks are deleted for good."""
+    db = request.app.state.db
+    habit = await get_owned(db.habits, habit_id, user, "habit")
+    if permanent:
+        await db.habit_logs.delete_many({"habit_id": habit["_id"]})
+        await db.habits.delete_many({"_id": habit["_id"]})
+    else:
+        await db.habits.update_one({"_id": habit["_id"]}, {"$set": {"archived": True}})
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -226,3 +246,199 @@ async def untick_habit(habit_id: str, day: str, user: CurrentUser, today: Today,
     when = editable_day(day, today)
     await db.habit_logs.delete_many({"habit_id": habit["_id"], "date": iso(when)})
     return {"habit_id": habit_id, "date": iso(when), "done": False}
+
+
+# ---------- Habit pages: grid and history ----------
+
+MAX_GRID_DAYS = 42
+
+
+def weekly_target(habit: dict) -> int:
+    return habit.get("times_per_week") or 1
+
+
+def day_state(habit: dict, day: date, today: date, done: set) -> str:
+    """done | missed | open (today, not yet) | future | off (not scheduled).
+    Weekly habits (N times a week) can be done any day, so a day without a
+    tick is never "missed" on its own: it shows as "free"."""
+    key = iso(day)
+    if not scheduled_on(habit, day):
+        return "done" if key in done else "off"
+    if key in done:
+        return "done"
+    if day > today:
+        return "future"
+    if day == today:
+        return "open"
+    return "free" if habit.get("frequency") == "weekly" else "missed"
+
+
+def range_counts(habit: dict, days: list[date], today: date, done: set) -> dict:
+    """Done / missed / still to come over `days` for one habit."""
+    if habit.get("frequency") == "weekly":
+        done_count = sum(1 for d in days if iso(d) in done and scheduled_on(habit, d))
+        target = missed = 0
+        weeks: dict = {}
+        for d in days:
+            if scheduled_on(habit, d) or iso(d) in done:
+                weeks.setdefault(week_start(d), []).append(d)
+        for start, in_range in weeks.items():
+            goal = weekly_target(habit)
+            target += goal
+            if start + timedelta(days=6) < today:  # The week is over.
+                missed += max(0, goal - sum(1 for d in in_range if iso(d) in done))
+        return {"done": done_count, "missed": missed, "total": target, "left": max(0, target - done_count - missed)}
+    states = [day_state(habit, d, today, done) for d in days]
+    scheduled = [s for d, s in zip(days, states) if scheduled_on(habit, d)]
+    done_count = scheduled.count("done")
+    missed = scheduled.count("missed")
+    return {"done": done_count, "missed": missed, "total": len(scheduled), "left": len(scheduled) - done_count - missed}
+
+
+@router.get("/grid")
+async def habit_grid(start: str, end: str, user: CurrentUser, today: Today, request: Request):
+    """The month (or week) grid on the Habits page: one row per habit, one
+    cell per day, with counts per habit, per day and for the whole range."""
+    first, last = parse_day(start), parse_day(end)
+    if last < first or (last - first).days >= MAX_GRID_DAYS:
+        raise HTTPException(status_code=422, detail=f"Ask for 1 to {MAX_GRID_DAYS} days.")
+    days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
+    db = request.app.state.db
+    habits = [h async for h in db.habits.find({"owner_id": user["_id"], "archived": False}).sort("created_at", 1)]
+    done = await done_dates(db, [h["_id"] for h in habits], first, last)
+
+    rows = []
+    totals = {"done": 0, "missed": 0, "left": 0}
+    per_day = {iso(d): {"done": 0, "scheduled": 0} for d in days}
+    for habit in habits:
+        ticks = done.get(habit["_id"], set())
+        counts = range_counts(habit, days, today, ticks)
+        for key in totals:
+            totals[key] += counts[key]
+        cells = []
+        for d in days:
+            state = day_state(habit, d, today, ticks)
+            cells.append(state)
+            # A tick on a day the habit wasn't due (weekly habits, extra days)
+            # counts on both sides, so a day never shows more than 100%.
+            due = habit.get("frequency") != "weekly" and scheduled_on(habit, d)
+            if due or state == "done":
+                per_day[iso(d)]["scheduled"] += 1
+            if state == "done":
+                per_day[iso(d)]["done"] += 1
+        rows.append({**habit_out(habit), "cells": cells, **counts})
+
+    return {
+        "start": iso(first),
+        "end": iso(last),
+        "today": iso(today),
+        "days": [
+            {"date": iso(d), "day": d.day, "weekday": d.weekday(), "week": d.isocalendar().week, "future": d > today, **per_day[iso(d)]}
+            for d in days
+        ],
+        "habits": rows,
+        "totals": totals,
+    }
+
+
+def _streaks(habit: dict, ticks: set, today: date) -> dict:
+    """Current and longest run of scheduled days done (or, for weekly habits,
+    of weeks that met their target). Days not scheduled don't break a run,
+    and today doesn't break it until it's over."""
+    start = date.fromisoformat(habit.get("start_date") or iso(today))
+    if habit.get("frequency") == "weekly":
+        unit = "weeks"
+        periods = []
+        week = week_start(start)
+        while week <= today:
+            count = sum(1 for offset in range(7) if iso(week + timedelta(days=offset)) in ticks)
+            periods.append((week, count >= weekly_target(habit), week + timedelta(days=6) >= today))
+            week += timedelta(days=7)
+    else:
+        unit = "days"
+        periods = []
+        day = start
+        while day <= today:
+            if scheduled_on(habit, day):
+                periods.append((day, iso(day) in ticks, day == today))
+            day += timedelta(days=1)
+
+    longest = run = 0
+    longest_end = run_start = None
+    for when, met, _ in periods:
+        if met:
+            run_start = run_start if run else when
+            run += 1
+            if run > longest:
+                longest, longest_end = run, when
+        else:
+            run = 0
+    # Current run, counting back from today; an unfinished today/this week is skipped.
+    current = 0
+    since = None
+    for when, met, ongoing in reversed(periods):
+        if met:
+            current += 1
+            since = when
+        elif ongoing:
+            continue
+        else:
+            break
+    return {
+        "unit": unit,
+        "current": current,
+        "current_since": iso(since) if since else None,
+        "longest": longest,
+        "longest_month": iso(longest_end)[:7] if longest_end else None,
+    }
+
+
+@router.get("/{habit_id}/stats")
+async def habit_stats(habit_id: str, user: CurrentUser, today: Today, request: Request, month: str | None = None):
+    """Everything on one habit's page (HabitDetails.html)."""
+    db = request.app.state.db
+    habit = await get_owned(db.habits, habit_id, user, "habit")
+    month = month or iso(today)[:7]
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
+        raise HTTPException(status_code=422, detail="Use a month like 2026-12.")
+    month_first = date.fromisoformat(f"{month}-01")
+    month_last = (month_first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
+
+    history_start = min(month_first, today - timedelta(days=7 * 12 + 7))
+    if habit.get("start_date"):
+        history_start = min(history_start, date.fromisoformat(habit["start_date"]))
+    ticks = (await done_dates(db, [habit["_id"]], history_start, max(today, month_last)))[habit["_id"]]
+
+    last_30 = [today - timedelta(days=offset) for offset in range(29, -1, -1)]
+    counted = [d for d in last_30 if scheduled_on(habit, d) and (d < today or iso(d) in ticks)]
+    if habit.get("frequency") == "weekly":
+        recent = range_counts(habit, [d for d in last_30 if d < today or iso(d) in ticks], today, ticks)
+        rate = round(100 * recent["done"] / recent["total"]) if recent["total"] else None
+    else:
+        rate = round(100 * sum(1 for d in counted if iso(d) in ticks) / len(counted)) if counted else None
+
+    this_week = [week_start(today) + timedelta(days=offset) for offset in range(7)]
+    week_counts = range_counts(habit, this_week, today, ticks)
+
+    weeks = []
+    for back in range(11, -1, -1):
+        start = week_start(today) - timedelta(days=7 * back)
+        span = [start + timedelta(days=offset) for offset in range(7)]
+        weeks.append({"start": iso(start), "done": sum(1 for d in span if iso(d) in ticks)})
+
+    month_days = [month_first + timedelta(days=offset) for offset in range((month_last - month_first).days + 1)]
+    return {
+        **habit_out(habit),
+        "streak": _streaks(habit, ticks, today),
+        "completion_rate": rate,
+        "this_week": {
+            "done": week_counts["done"],
+            "scheduled": week_counts["total"],
+            "today_open": scheduled_on(habit, today) and iso(today) not in ticks,
+        },
+        "month": month,
+        "calendar": [{"date": iso(d), "state": day_state(habit, d, today, ticks)} for d in month_days],
+        "weeks": weeks,
+        "today": iso(today),
+        "done_today": iso(today) in ticks,
+    }

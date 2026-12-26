@@ -74,3 +74,13 @@ export function journeysShortSummary(journeys) {
   if (done) parts.push(`${done} ${done === 1 ? "summit" : "summits"} reached`);
   return parts.join(" · ") || (journeys.length ? `${journeys.length} ${journeys.length === 1 ? "journey" : "journeys"}` : "Start your first one");
 }
+
+/**
+ * Short journey name for chips next to tasks and entries:
+ * "Become a Frontend Developer" → "Frontend Developer",
+ * "Build Financial Discipline" → "Financial Discipline".
+ */
+export function shortJourney(title = "") {
+  const short = title.replace(/^(become|build|improve|grow|learn|get|start|develop)\s+((an?|the|my)\s+)?/i, "");
+  return short || title;
+}

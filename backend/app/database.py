@@ -40,6 +40,10 @@ async def create_indexes(db) -> None:
     await db.activity_events.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
     await db.activity_events.create_index([("goal_id", ASCENDING), ("created_at", DESCENDING)])
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("date", ASCENDING)])
+    await db.journal_entries.create_index([("owner_id", ASCENDING), ("date", DESCENDING)])
+    await db.journal_entries.create_index([("owner_id", ASCENDING), ("tags", ASCENDING)])
+    await db.weekly_goals.create_index([("owner_id", ASCENDING), ("week_start", ASCENDING)])
+    await db.month_notes.create_index([("owner_id", ASCENDING), ("month", ASCENDING)], unique=True)
 
 
 @asynccontextmanager

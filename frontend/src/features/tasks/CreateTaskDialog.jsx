@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button, Dialog, Input, Select } from "../../components/ui";
 import { localToday } from "../../lib/dates";
 import { getJourney } from "../journeys/journeyService";
-import { createTask } from "./taskService";
+import { createTask, updateTask } from "./taskService";
 
 /**
  * design/screens/06-habits-tasks-journal/CreateTask.html and CreateTaskM.html.
- * "Goal (optional)" lists the goals of the chosen journey.
+ * "Goal (optional)" lists the goals of the chosen journey. Pass `task` to edit one.
  */
 const EMPTY = { title: "", description: "", due_date: "", journey_id: "", goal_id: "" };
 
-export default function CreateTaskDialog({ open, onClose, onCreated, journeys = [], defaults = {} }) {
+export default function CreateTaskDialog({ open, onClose, onCreated, journeys = [], defaults = {}, task = null, onDelete = null }) {
   const [form, setForm] = useState(EMPTY);
   const [goals, setGoals] = useState([]);
   const [errors, setErrors] = useState({});
@@ -18,7 +19,17 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
 
   useEffect(() => {
     if (open) {
-      setForm({ ...EMPTY, due_date: localToday(), journey_id: defaults.journey_id || "", goal_id: defaults.goal_id || "" });
+      setForm(
+        task
+          ? {
+              title: task.title,
+              description: task.description || "",
+              due_date: task.due_date || "",
+              journey_id: task.journey_id || "",
+              goal_id: task.goal_id || "",
+            }
+          : { ...EMPTY, due_date: localToday(), journey_id: defaults.journey_id || "", goal_id: defaults.goal_id || "" },
+      );
       setErrors({});
     }
     // Defaults are read once, when the dialog opens.
@@ -52,14 +63,15 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
     setErrors({});
     setSaving(true);
     try {
-      const task = await createTask({
+      const body = {
         title: form.title,
         description: form.description || null,
         due_date: form.due_date || null,
         journey_id: form.journey_id || null,
         goal_id: form.goal_id || null,
-      });
-      onCreated?.(task);
+      };
+      const saved = task ? await updateTask(task.id, body) : await createTask(body);
+      onCreated?.(saved);
     } catch (error) {
       setErrors({ form: error.message });
     } finally {
@@ -71,9 +83,23 @@ export default function CreateTaskDialog({ open, onClose, onCreated, journeys = 
     <Dialog
       open={open}
       onClose={onClose}
-      title="New task"
+      title={task ? "Edit task" : "New task"}
       footer={
         <>
+          {task && onDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(task)}
+              className="mr-auto hidden h-10 px-1 text-sm font-semibold text-danger hover:underline md:block"
+            >
+              Delete task
+            </button>
+          )}
+          {task && onDelete && (
+            <Button variant="secondary" size="sm" onClick={() => onDelete(task)} aria-label="Delete task" className="!h-11 !px-3 !text-danger md:hidden">
+              <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={onClose} className="!h-11 flex-1 md:!h-10 md:flex-none">
             Cancel
           </Button>

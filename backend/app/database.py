@@ -38,6 +38,8 @@ async def create_indexes(db) -> None:
     await db.milestones.create_index([("goal_id", ASCENDING), ("order", ASCENDING)])
     await db.tasks.create_index([("goal_id", ASCENDING)])
     await db.identities.create_index([("owner_id", ASCENDING), ("created_at", ASCENDING)])
+    await db.vision_boards.create_index([("owner_id", ASCENDING), ("updated_at", DESCENDING)])
+    await db.vision_images.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
     await db.activity_events.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
     await db.activity_events.create_index([("goal_id", ASCENDING), ("created_at", DESCENDING)])
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("date", ASCENDING)])

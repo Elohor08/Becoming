@@ -94,3 +94,15 @@ export function timeUntil(value) {
   if (months < 18) return `about ${months} months`;
   return `about ${Math.round(days / 365)} years`;
 }
+
+/** A timestamp from the server → "just now", "3 days ago", "2 weeks ago", "Nov 2026". */
+export function updatedAgo(timestamp, now = new Date()) {
+  if (!timestamp) return "";
+  const then = new Date(timestamp);
+  const days = Math.floor((now - then) / 86400000);
+  if (days < 1) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  if (days < 28) return `${Math.round(days / 7)} week${Math.round(days / 7) === 1 ? "" : "s"} ago`;
+  return `${SHORT_MONTHS[then.getMonth()]} ${then.getFullYear()}`;
+}

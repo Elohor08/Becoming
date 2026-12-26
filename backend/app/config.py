@@ -37,6 +37,11 @@ class Settings:
     VERIFY_TOKEN_HOURS = 24
     EMAIL_RESEND_SECONDS = 60
 
+    # Photo uploads (Cloudinary). Without these, uploading says it isn't set up.
+    CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME")
+    CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
+    CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
+
     RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false"
 
 

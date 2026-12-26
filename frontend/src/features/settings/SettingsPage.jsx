@@ -26,6 +26,7 @@ const SECTIONS = [
 const PRIVACY = [
   { key: "public_profile", label: "Public profile", short: "Public profile", description: "Turn off to hide your profile and remove you from community discovery." },
   { key: "journeys_public", label: "New journeys are public by default", short: "New journeys public by default" },
+  { key: "boards_public", label: "New vision boards are public by default", short: "New vision boards public by default", description: "Vision boards are private unless you share them." },
   { key: "discoverable", label: "Let people find me by journey and interests", short: "Find me by journey and interests" },
   { key: "partner_requests", label: "Allow accountability partner requests", short: "Allow accountability requests", description: "From people who share a circle with you." },
 ];

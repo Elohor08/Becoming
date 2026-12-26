@@ -1,6 +1,6 @@
 import { getToken } from "./session";
 
-const API_URL = (
+export const API_URL = (
   import.meta.env.VITE_API_URL || "https://becoming-zjo8.onrender.com"
 ).replace(/\/$/, "");
 

@@ -14,7 +14,12 @@ export const createIdentity = (identity) => apiRequest("/api/identities", json("
 export const listHabits = () => apiRequest("/api/habits");
 
 /** The aspirations written during onboarding (until vision boards arrive). */
-export const listAspirations = () => apiRequest("/api/onboarding").then((data) => data.aspirations ?? []);
+// Aspirations from onboarding and from vision boards, without repeats.
+export const listAspirations = () =>
+  Promise.all([
+    apiRequest("/api/onboarding").then((data) => data.aspirations ?? []),
+    apiRequest("/api/vision/aspirations").catch(() => []),
+  ]).then(([fromOnboarding, fromBoards]) => [...new Set([...fromBoards, ...fromOnboarding])].map((a) => a.slice(0, 80)));
 
 export const STATUS_OPTIONS = [
   { value: "not_started", label: "Not started" },

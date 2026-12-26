@@ -28,11 +28,13 @@ import PublicProfilePage from "./features/profile/PublicProfilePage";
 import MyBecomingPage from "./features/identities/MyBecomingPage";
 import TimelinePage from "./features/timeline/TimelinePage";
 import SettingsPage from "./features/settings/SettingsPage";
+import VisionBoardsPage from "./features/vision/VisionBoardsPage";
+import VisionEditorPage from "./features/vision/VisionEditorPage";
+import VisionReviewPage from "./features/vision/VisionReviewPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
-  ["/vision", "Vision boards"],
   ["/community", "Community"],
   ["/companion", "Becoming AI"],
   ["/messages", "Messages"],
@@ -72,6 +74,16 @@ export default function App() {
               }
             />
 
+            {/* The board editor is full screen, with its own top bar. */}
+            <Route
+              path="/vision/:id"
+              element={
+                <AccountGate require="onboarded">
+                  <VisionEditorPage />
+                </AccountGate>
+              }
+            />
+
             <Route
               element={
                 <AccountGate require="onboarded">
@@ -96,6 +108,8 @@ export default function App() {
               <Route path="/my-becoming" element={<MyBecomingPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/vision" element={<VisionBoardsPage />} />
+              <Route path="/vision/:id/review" element={<VisionReviewPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

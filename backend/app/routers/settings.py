@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import password_hasher
 from app.deps import CurrentUser
+from app.services import media
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
@@ -33,7 +34,7 @@ NOTIFICATION_KEYS = [
 DEFAULT_NOTIFICATIONS = {
     key: {"in_app": True, "email": key in ("reminders", "deadlines", "weekly_summary")} for key in NOTIFICATION_KEYS
 }
-DEFAULT_PRIVACY = {"journeys_public": False, "discoverable": True, "partner_requests": True}
+DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True}
 
 # Everything a member owns, for "Download your data" and "Delete account".
 OWNED = [
@@ -47,6 +48,8 @@ OWNED = [
     ("journal_entries", "owner_id"),
     ("weekly_goals", "owner_id"),
     ("month_notes", "owner_id"),
+    ("vision_boards", "owner_id"),
+    ("vision_images", "owner_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -63,6 +66,7 @@ class Channels(BaseModel):
 class Privacy(BaseModel):
     public_profile: bool = True
     journeys_public: bool = False
+    boards_public: bool = False
     discoverable: bool = True
     partner_requests: bool = True
 
@@ -142,6 +146,9 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
     if not password_hasher.verify(data.password, user["password_hash"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
     db = request.app.state.db
+    # Photos are stored in Cloudinary too: take them away first.
+    photos = [d["public_id"] async for d in db.vision_images.find({"owner_id": user["_id"]})]
+    await asyncio.gather(*(media.destroy(public_id) for public_id in photos))
     await asyncio.gather(
         *(db[name].delete_many({field: user["_id"]}) for name, field in OWNED),
         db.auth_tokens.delete_many({"user_id": user["_id"]}),

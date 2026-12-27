@@ -14,6 +14,17 @@ RESEND_URL = "https://api.resend.com/emails"
 BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 
+# Made-up addresses used in testing. Sending to them only bounces, and
+# bounces hurt how much email providers trust our sender address.
+RESERVED_DOMAINS = ("example.com", "example.org", "example.net")
+RESERVED_ENDINGS = (".test", ".example", ".invalid", ".localhost")
+
+
+def is_reserved(address: str) -> bool:
+    domain = address.rsplit("@", 1)[-1].lower()
+    return domain in RESERVED_DOMAINS or domain.endswith(RESERVED_ENDINGS)
+
+
 def _is_local() -> bool:
     return "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
 
@@ -46,9 +57,10 @@ def _request(to: str, subject: str, text: str, html_body: str) -> tuple[str, str
 async def send_email(to: str, subject: str, text: str, html_body: str, link: str | None = None) -> bool:
     """True when the email was handed to the provider."""
     request = _request(to, subject, text, html_body)
-    if request is None:
+    if request is None or is_reserved(to):
         # Development mode: show the email in the server output.
-        print(f"\n--- EMAIL (not sent: no email service set up) ---\nTo: {to}\nSubject: {subject}\n\n{text}\n---\n", flush=True)
+        reason = "test address" if request else "no email service set up"
+        print(f"\n--- EMAIL (not sent: {reason}) ---\nTo: {to}\nSubject: {subject}\n\n{text}\n---\n", flush=True)
         return True
 
     name, url, headers, body = request

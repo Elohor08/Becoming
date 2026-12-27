@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
@@ -13,6 +14,8 @@ from app.config import settings
 from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
 from app.services.email import send_reset_email, send_verification_email
 from app.services.rate_limit import rate_limit
+
+logger = logging.getLogger("becoming.auth")
 from app.usernames import (
     USERNAME_MAX,
     is_taken,
@@ -376,11 +379,18 @@ async def forgot_password(data: EmailInput, request: Request, background: Backgr
     email = str(data.email).strip().lower()
     user = await db.users.find_one({"email": email})
 
-    if user and not await sent_recently(db, user["_id"], "reset"):
+    # The answer below never changes; the server log says what happened, without
+    # the address itself, so a missing email can be traced.
+    if not user:
+        logger.warning("Password reset asked for an address with no account; no email sent.")
+    elif await sent_recently(db, user["_id"], "reset"):
+        logger.warning("Password reset asked again within %s seconds; no new email sent.", settings.EMAIL_RESEND_SECONDS)
+    else:
         token = await issue_link_token(
             db, user["_id"], "reset", timedelta(minutes=settings.RESET_TOKEN_MINUTES)
         )
         background.add_task(send_reset_email, user["email"], user["name"], token)
+        logger.warning("Password reset email queued for user %s.", user["_id"])
 
     return {
         "message": "If that email has an account, a reset link is on its way.",

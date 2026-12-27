@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { Bookmark, Clock, Plus, Shield, UsersRound } from "lucide-react";
+import { Bookmark, Clock, Plus, Shield, TrendingUp, UsersRound } from "lucide-react";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button, LoadError, Skeleton } from "../../components/ui";
 import { getAIStatus } from "./aiService";
@@ -12,6 +12,7 @@ const MENU = [
   { to: "/companion/history", label: "Conversation history", icon: Clock },
   { to: "/companion/saved", label: "Saved recommendations", icon: Bookmark },
   { to: "/companion/memory", label: "Personal Growth Memory", icon: UsersRound },
+  { to: "/companion/insights", label: "Growth Insights", icon: TrendingUp },
   { to: "/companion/settings", label: "Settings and privacy", icon: Shield },
 ];
 

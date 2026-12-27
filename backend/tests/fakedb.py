@@ -26,6 +26,7 @@ UNIQUE = {
     "conversation_members": [("conversation_id", "user_id")],
     "ai_settings": ["user_id"],
     "ai_usage": [("owner_id", "day")],
+    "ai_reviews": [("owner_id", "kind", "start")],
 }
 
 

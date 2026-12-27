@@ -9,6 +9,8 @@ import { downloadFile } from "../../lib/download";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { EvidenceChips } from "../goals/Evidence";
 import { getTimeline } from "./timelineService";
+import CompanionIcon from "../../components/brand/CompanionIcon";
+import MonthSummary from "../ai/MonthSummary";
 
 /**
  * design/screens/07-timeline-profile-settings/Timeline.html, TimelineM.html,
@@ -155,6 +157,19 @@ function toCsv(items) {
   return [["Date", "Type", "Title", "Details", "Journey", "Visibility"], ...rows].map((r) => r.map(cell).join(",")).join("\r\n");
 }
 
+function SummariseButton({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border border-ai-border bg-ai-tint px-3.5 text-[13px] font-semibold text-ai hover:bg-ai-wash"
+    >
+      <CompanionIcon size={15} strokeWidth={1.8} />
+      Summarise my month
+    </button>
+  );
+}
+
 export default function TimelinePage() {
   const desktop = useIsDesktop();
   const [filters, setFilters] = useState({ category: "", journey: "", types: ALL_TYPES, range: "all" });
@@ -162,6 +177,7 @@ export default function TimelinePage() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [summarising, setSummarising] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -230,12 +246,21 @@ export default function TimelinePage() {
                 How far you&rsquo;ve come, in order.{data?.started_on && ` Started ${fullDate(data.started_on)}.`}
               </p>
             </div>
-            <Button variant="secondary" size="sm" onClick={exportTimeline} disabled={!data}>
-              <Download size={16} strokeWidth={1.7} aria-hidden="true" />
-              Export timeline
-            </Button>
+            <div className="flex items-center gap-2">
+              <SummariseButton onClick={() => setSummarising(true)} />
+              <Button variant="secondary" size="sm" onClick={exportTimeline} disabled={!data}>
+                <Download size={16} strokeWidth={1.7} aria-hidden="true" />
+                Export timeline
+              </Button>
+            </div>
           </div>
         )}
+        {!desktop && (
+          <div>
+            <SummariseButton onClick={() => setSummarising(true)} />
+          </div>
+        )}
+        <MonthSummary open={summarising} onClose={() => setSummarising(false)} />
 
         {!desktop && (
           <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1">

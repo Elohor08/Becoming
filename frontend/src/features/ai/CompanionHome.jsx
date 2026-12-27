@@ -278,6 +278,13 @@ export default function CompanionHome() {
           <ChevronRight size={16} className="text-ink-2" aria-hidden="true" />
         </Link>
         <Link
+          to="/companion/insights"
+          className="mt-px flex min-h-14 items-center justify-between bg-white px-4 text-[15px] font-semibold text-navy no-underline"
+        >
+          Growth Insights
+          <ChevronRight size={16} className="text-ink-2" aria-hidden="true" />
+        </Link>
+        <Link
           to="/companion/saved"
           className="mt-px flex min-h-14 items-center justify-between bg-white px-4 text-[15px] font-semibold text-navy no-underline"
         >

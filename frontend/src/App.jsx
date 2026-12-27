@@ -57,6 +57,7 @@ import CompanionHome from "./features/ai/CompanionHome";
 import ConversationPage from "./features/ai/ConversationPage";
 import AISettingsPage from "./features/ai/AISettingsPage";
 import MemoryPage from "./features/ai/MemoryPage";
+import InsightsPage from "./features/ai/InsightsPage";
 import { HistoryPage as AIHistoryPage, SavedPage as AISavedPage } from "./features/ai/ListPages";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
@@ -163,6 +164,7 @@ export default function App() {
                 <Route path="saved" element={<AISavedPage />} />
                 <Route path="settings" element={<AISettingsPage />} />
                 <Route path="memory" element={<MemoryPage />} />
+                <Route path="insights" element={<InsightsPage />} />
               </Route>
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/messages" element={<MessagesPage />} />

@@ -618,6 +618,7 @@ class AddedInput(BaseModel):
     message_id: str | None = None
     suggestion_id: str | None = None
     saved_id: str | None = None
+    review_id: str | None = None
     kind: Literal["goal", "habit", "task", "journey"]
     object_id: str
 
@@ -638,6 +639,16 @@ async def mark_added(data: AddedInput, user: CurrentUser, request: Request):
         if saved.get("message_id"):
             message = await db.ai_messages.find_one({"_id": saved["message_id"], "owner_id": user["_id"]})
             suggestion_id = saved.get("suggestion_id")
+        if saved.get("review_id"):
+            await _set_review_step(db, saved["review_id"], user, saved.get("suggestion_id"), status="added", added_id=str(created["_id"]))
+    elif data.review_id and data.suggestion_id:
+        # A step from a growth review (ai_reviews).
+        review_id = object_id(data.review_id)
+        await _set_review_step(db, review_id, user, data.suggestion_id, status="added", added_id=str(created["_id"]))
+        await db.ai_saved.update_many(
+            {"owner_id": user["_id"], "review_id": review_id, "suggestion_id": data.suggestion_id},
+            {"$set": {"status": "added", "added_kind": data.kind, "added_id": created["_id"]}},
+        )
     elif data.message_id and data.suggestion_id:
         message, found = await _suggestion(db, data.message_id, data.suggestion_id, user)
         if found.get("status") == "added":
@@ -654,6 +665,14 @@ async def mark_added(data: AddedInput, user: CurrentUser, request: Request):
         await _set_suggestion(db, message, suggestion_id, status="added", added_id=str(created["_id"]), added_kind=data.kind)
         await db.ai_conversations.update_one({"_id": message["conversation_id"]}, {"$inc": {"added": 1}})
     return {"status": "added", "kind": data.kind, "id": str(created["_id"])}
+
+
+async def _set_review_step(db, review_id, user, step_id: str | None, only_if: str | None = None, **values) -> None:
+    review = await db.ai_reviews.find_one({"_id": review_id, "owner_id": user["_id"]})
+    if not review or not step_id:
+        return
+    steps = [{**s, **values} if s["id"] == step_id and (only_if is None or s.get("status") == only_if) else s for s in review.get("steps", [])]
+    await db.ai_reviews.update_one({"_id": review["_id"]}, {"$set": {"steps": steps}})
 
 
 @router.get("/saved")
@@ -673,4 +692,6 @@ async def remove_saved(saved_id: str, user: CurrentUser, request: Request):
         message = await db.ai_messages.find_one({"_id": saved["message_id"]})
         if message and any(s["id"] == saved.get("suggestion_id") and s.get("status") == "saved" for s in message.get("suggestions", [])):
             await _set_suggestion(db, message, saved["suggestion_id"], status="new")
+    if saved.get("review_id") and saved.get("status") != "added":
+        await _set_review_step(db, saved["review_id"], user, saved.get("suggestion_id"), only_if="saved", status="new")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

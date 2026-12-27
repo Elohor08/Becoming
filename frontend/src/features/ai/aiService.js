@@ -121,3 +121,8 @@ export const habitBody = (habit, extra = {}) => ({
   times_per_week: habit.times_per_week ?? null,
   ...extra,
 });
+
+/* Growth Insights (Step 17). GET never asks the model; write does, once. */
+export const getReview = (kind, start) => apiRequest(`${base}/reviews/${kind}${start ? `?start=${start}` : ""}`);
+export const writeReview = (kind, body) => apiRequest(`${base}/reviews/${kind}/write`, json("POST", body));
+export const saveReviewStep = (reviewId, stepId) => apiRequest(`${base}/reviews/${reviewId}/steps/${stepId}/save`, { method: "POST" });

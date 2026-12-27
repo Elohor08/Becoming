@@ -33,7 +33,6 @@ import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
 import CommunityLayout from "./features/community/CommunityLayout";
-import ComingSoon from "./features/community/ComingSoon";
 import ExplorePage from "./features/community/ExplorePage";
 import FeedPage from "./features/community/FeedPage";
 import SavedPage from "./features/community/SavedPage";
@@ -44,6 +43,9 @@ import CircleDetailsPage from "./features/community/circles/CircleDetailsPage";
 import CircleFormPage from "./features/community/circles/CircleFormPage";
 import ConnectionsPage from "./features/community/connections/ConnectionsPage";
 import PartnerPage from "./features/community/connections/PartnerPage";
+import ChallengesPage from "./features/community/challenges/ChallengesPage";
+import ChallengeDetailsPage from "./features/community/challenges/ChallengeDetailsPage";
+import ChallengeFormPage from "./features/community/challenges/ChallengeFormPage";
 import ManageLayout from "./features/community/manage/ManageLayout";
 import MembersPage from "./features/community/manage/MembersPage";
 import RequestsPage from "./features/community/manage/RequestsPage";
@@ -134,9 +136,7 @@ export default function App() {
                 <Route path="circles" element={<CirclesPage />} />
                 <Route path="discussions" element={<DiscussionsPage />} />
                 <Route path="connections" element={<ConnectionsPage />} />
-                {["challenges"].map((section) => (
-                  <Route key={section} path={section} element={<ComingSoon section={section} />} />
-                ))}
+                <Route path="challenges" element={<ChallengesPage />} />
               </Route>
               <Route path="/community/circles/new" element={<CircleFormPage />} />
               <Route path="/community/circles/:id" element={<CircleDetailsPage />} />
@@ -149,6 +149,8 @@ export default function App() {
               </Route>
               <Route path="/community/posts/:id" element={<DiscussionPage />} />
               <Route path="/community/connections/partners/:id" element={<PartnerPage />} />
+              <Route path="/community/challenges/new" element={<ChallengeFormPage />} />
+              <Route path="/community/challenges/:id" element={<ChallengeDetailsPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:id" element={<MessagesPage />} />

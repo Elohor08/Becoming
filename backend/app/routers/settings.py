@@ -65,6 +65,8 @@ OWNED = [
     ("messages", "sender_id"),
     ("conversation_members", "user_id"),
     ("partner_checkins", "author_id"),
+    ("challenge_checkins", "user_id"),
+    ("challenge_participants", "user_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -209,6 +211,9 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
     from app.routers.partners import end_all_for
 
     await end_all_for(db, user["_id"])
+    from app.routers.challenges import forget_creator
+
+    await forget_creator(db, user["_id"])
     # Photos are stored in Cloudinary too: take them away first.
     photos = [d["public_id"] async for d in db.vision_images.find({"owner_id": user["_id"]})]
     files = [(d["public_id"], d.get("resource", "image")) async for d in db.uploads.find({"owner_id": user["_id"]})]

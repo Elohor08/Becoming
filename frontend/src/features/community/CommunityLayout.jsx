@@ -27,7 +27,11 @@ const TITLES = {
     intro: "Focused communities for shared interests and journeys.",
     action: { to: "/community/circles/new", label: "Create a circle" },
   },
-  "/community/challenges": { title: "Challenges" },
+  "/community/challenges": {
+    title: "Challenges",
+    intro: "Shared activities over a set time. Missing a day never disqualifies you.",
+    action: { to: "/community/challenges/new", label: "Create challenge" },
+  },
   "/community/discussions": { title: "Discussions", intro: "Conversations in your Growth Circles, most recently active first." },
   "/community/connections": {
     title: "Connections",

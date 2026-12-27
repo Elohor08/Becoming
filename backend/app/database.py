@@ -105,6 +105,16 @@ async def create_indexes(db) -> None:
     await db.partner_checkins.create_index([("partnership_id", ASCENDING), ("created_at", DESCENDING)])
     await db.partner_checkins.create_index([("author_id", ASCENDING), ("created_at", DESCENDING)])
     await db.notifications.create_index("partnership_id", sparse=True)
+    # Step 13: challenges.
+    await db.challenges.create_index("official_key", unique=True, sparse=True)
+    await db.challenges.create_index([("circle_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.challenges.create_index([("created_by", ASCENDING), ("created_at", DESCENDING)])
+    await db.challenge_participants.create_index([("challenge_id", ASCENDING), ("user_id", ASCENDING)], unique=True)
+    await db.challenge_participants.create_index("user_id")
+    await db.challenge_checkins.create_index([("challenge_id", ASCENDING), ("user_id", ASCENDING), ("day", ASCENDING)], unique=True)
+    await db.challenge_checkins.create_index([("challenge_id", ASCENDING), ("shared", ASCENDING), ("created_at", DESCENDING)])
+    await db.challenge_checkins.create_index([("challenge_id", ASCENDING), ("date", ASCENDING)])
+    await db.challenge_checkins.create_index("upload_id", sparse=True)
 
 
 @asynccontextmanager

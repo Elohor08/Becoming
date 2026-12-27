@@ -7,6 +7,7 @@ Purposes:
 - "evidence": a picture or document attached to a completed milestone.
 - "post": the picture on a community post.
 - "message": a picture sent in a private message.
+- "challenge": evidence attached to a challenge check-in.
 
 Files are private Cloudinary assets (see services/media.py). The browser
 only ever gets them through GET /api/uploads/{id}/file, which checks who is
@@ -32,7 +33,7 @@ from app.services.owned import object_id
 
 router = APIRouter(prefix="/api/uploads", tags=["Uploads"])
 
-Purpose = Literal["photo", "cover", "journey_cover", "evidence", "post", "message"]
+Purpose = Literal["photo", "cover", "journey_cover", "evidence", "post", "message", "challenge"]
 MAX_EVIDENCE = 5
 
 
@@ -176,6 +177,12 @@ async def _can_see(db, doc: dict, user: dict) -> bool:
         if not message:
             return False
         return bool(await db.conversations.find_one({"_id": message["conversation_id"], "member_ids": user["_id"]}))
+    if purpose == "challenge":
+        # Shared check-ins are seen by the challenge's other participants.
+        checkin = await db.challenge_checkins.find_one({"upload_id": doc["_id"], "shared": True})
+        if not checkin:
+            return False
+        return bool(await db.challenge_participants.find_one({"challenge_id": checkin["challenge_id"], "user_id": user["_id"]}))
     return False
 
 

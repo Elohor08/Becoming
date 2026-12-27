@@ -5,6 +5,7 @@ import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Skeleton } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
 import ProfileView from "./ProfileView";
+import { FollowButton } from "../community/People";
 import { getPublicProfile } from "./profileService";
 
 /** /u/:username — someone's public profile (Profile.html, ProfileM.html). */
@@ -47,7 +48,13 @@ export default function PublicProfilePage() {
                 <Pencil size={14} strokeWidth={2} aria-hidden="true" />
                 Edit profile
               </Button>
-            ) : null
+            ) : (
+              <FollowButton
+                username={profile.username}
+                following={profile.is_following}
+                onChange={(result) => setProfile((current) => ({ ...current, followers: result.followers, is_following: result.following }))}
+              />
+            )
           }
         />
       )}

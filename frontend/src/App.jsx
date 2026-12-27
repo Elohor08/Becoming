@@ -32,11 +32,15 @@ import SettingsPage from "./features/settings/SettingsPage";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
+import CommunityLayout from "./features/community/CommunityLayout";
+import ComingSoon from "./features/community/ComingSoon";
+import ExplorePage from "./features/community/ExplorePage";
+import FeedPage from "./features/community/FeedPage";
+import SavedPage from "./features/community/SavedPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
-  ["/community", "Community"],
   ["/companion", "Becoming AI"],
   ["/messages", "Messages"],
   ["/notifications", "Notifications"],
@@ -112,6 +116,14 @@ export default function App() {
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/vision" element={<VisionBoardsPage />} />
               <Route path="/vision/:id/review" element={<VisionReviewPage />} />
+              <Route path="/community" element={<CommunityLayout />}>
+                <Route index element={<FeedPage />} />
+                <Route path="explore" element={<ExplorePage />} />
+                <Route path="saved" element={<SavedPage />} />
+                {["circles", "discussions", "challenges", "connections"].map((section) => (
+                  <Route key={section} path={section} element={<ComingSoon section={section} />} />
+                ))}
+              </Route>
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

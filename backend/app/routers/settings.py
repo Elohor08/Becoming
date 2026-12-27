@@ -51,6 +51,10 @@ OWNED = [
     ("vision_boards", "owner_id"),
     ("vision_images", "owner_id"),
     ("uploads", "owner_id"),
+    ("posts", "author_id"),
+    ("reactions", "user_id"),
+    ("saved_posts", "user_id"),
+    ("follows", "follower_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -154,9 +158,19 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
         *(media.destroy(public_id) for public_id in photos),
         *(media.destroy(public_id, resource) for public_id, resource in files),
     )
+    # Encouragements given to other people's posts come off their counts,
+    # and reactions or saves on this member's posts go with the posts.
+    encouraged = [r["post_id"] async for r in db.reactions.find({"user_id": user["_id"]})]
+    own_posts = [p["_id"] async for p in db.posts.find({"author_id": user["_id"]})]
     await asyncio.gather(
         *(db[name].delete_many({field: user["_id"]}) for name, field in OWNED),
+        db.follows.delete_many({"followee_id": user["_id"]}),
+        db.reactions.delete_many({"post_id": {"$in": own_posts}}),
+        db.saved_posts.delete_many({"post_id": {"$in": own_posts}}),
         db.auth_tokens.delete_many({"user_id": user["_id"]}),
     )
+    for post_id in set(encouraged) - set(own_posts):
+        count = await db.reactions.count_documents({"post_id": post_id})
+        await db.posts.update_one({"_id": post_id}, {"$set": {"encourage_count": count}})
     await db.users.delete_many({"_id": user["_id"]})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

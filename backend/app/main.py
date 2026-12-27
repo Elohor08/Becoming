@@ -22,6 +22,9 @@ from app.routers.settings import router as settings_router
 from app.routers.timeline import router as timeline_router
 from app.routers.uploads import router as uploads_router
 from app.routers.vision import router as vision_router
+from app.routers.follows import router as follows_router
+from app.routers.posts import router as posts_router
+from app.routers.community import router as community_router
 
 app = FastAPI(
     title="Becoming API",
@@ -46,6 +49,9 @@ app.include_router(timeline_router)
 app.include_router(settings_router)
 app.include_router(vision_router)
 app.include_router(uploads_router)
+app.include_router(follows_router)
+app.include_router(posts_router)
+app.include_router(community_router)
 
 app.add_middleware(
     CORSMiddleware,

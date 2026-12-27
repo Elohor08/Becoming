@@ -50,6 +50,18 @@ async def create_indexes(db) -> None:
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("tags", ASCENDING)])
     await db.weekly_goals.create_index([("owner_id", ASCENDING), ("week_start", ASCENDING)])
     await db.month_notes.create_index([("owner_id", ASCENDING), ("month", ASCENDING)], unique=True)
+    # Community: following, posts, encouragements and saves.
+    await db.follows.create_index([("follower_id", ASCENDING), ("followee_id", ASCENDING)], unique=True)
+    await db.follows.create_index([("followee_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.posts.create_index([("created_at", DESCENDING)])
+    await db.posts.create_index([("author_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.posts.create_index("image_upload_id", sparse=True)
+    await db.reactions.create_index([("post_id", ASCENDING), ("user_id", ASCENDING)], unique=True)
+    await db.reactions.create_index("user_id")
+    await db.saved_posts.create_index([("user_id", ASCENDING), ("post_id", ASCENDING)], unique=True)
+    await db.saved_posts.create_index([("user_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.profiles.create_index("interests")
+    await db.journeys.create_index([("visibility", ASCENDING), ("category", ASCENDING)])
 
 
 @asynccontextmanager

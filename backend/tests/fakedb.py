@@ -2,6 +2,7 @@
 run without a database. Supports the filters and updates the code relies on."""
 
 import copy
+import re
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -12,6 +13,9 @@ UNIQUE = {
     "profiles": ["user_id"],
     "auth_tokens": ["token_hash"],
     "habit_logs": [("habit_id", "date")],
+    "follows": [("follower_id", "followee_id")],
+    "reactions": [("post_id", "user_id")],
+    "saved_posts": [("user_id", "post_id")],
 }
 
 
@@ -23,13 +27,23 @@ def _norm(value):
 
 def matches(doc: dict, flt: dict) -> bool:
     for key, cond in flt.items():
+        if key == "$or":
+            if not any(matches(doc, option) for option in cond):
+                return False
+            continue
         value = _norm(doc.get(key))
         if isinstance(cond, dict) and any(k.startswith("$") for k in cond):
             for op, arg in cond.items():
                 arg = _norm(arg)
-                if op == "$in" and value not in arg:
+                if op == "$in" and not (any(v in arg for v in value) if isinstance(value, list) else value in arg):
                     return False
                 if op == "$ne" and value == arg:
+                    return False
+                if op == "$nin" and value in arg:
+                    return False
+                if op == "$lt" and not (value is not None and value < arg):
+                    return False
+                if op == "$regex" and not (isinstance(value, str) and re.search(arg, value, re.I if "i" in cond.get("$options", "") else 0)):
                     return False
                 if op == "$gt" and not (value is not None and value > arg):
                     return False

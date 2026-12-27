@@ -1,17 +1,19 @@
-import { useEffect, useState } from "react";
-import { Flag } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Flag, Share2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button, Dialog, ProgressSegments } from "../../components/ui";
 import { getJourney } from "../journeys/journeyService";
+import CreatePostDialog from "../community/CreatePostDialog";
 
 /**
  * The moment after reaching a stop (SystemStates.html, "Milestone complete"):
- * how far along the journey you now are. "Share update" waits for the
- * community; "See your timeline" takes its place.
+ * how far along the journey you now are. "Share update" posts it to the
+ * community as a win, but only for a public journey.
  */
 export default function MilestoneComplete({ milestone, onClose }) {
   const navigate = useNavigate();
   const [journey, setJourney] = useState(null);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     setJourney(null);
@@ -21,18 +23,30 @@ export default function MilestoneComplete({ milestone, onClose }) {
       .catch(() => {});
   }, [milestone]);
 
+  const shareable = journey?.visibility === "public";
+  const shared = useMemo(
+    () => (milestone ? { id: milestone.id, title: milestone.title, journey_title: journey?.title } : null),
+    [milestone, journey]
+  );
   const reached = journey?.stops_reached;
   const total = journey?.stops_total;
 
   return (
+    <>
     <Dialog
-      open={Boolean(milestone)}
+      open={Boolean(milestone) && !sharing}
       onClose={onClose}
       size="sm"
       title="Milestone complete"
       footer={
         <div className="flex w-full flex-wrap justify-end gap-2">
-          {milestone?.on_timeline && (
+          {shareable && (
+            <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>
+              <Share2 size={14} strokeWidth={2} aria-hidden="true" />
+              Share update
+            </Button>
+          )}
+          {milestone?.on_timeline && !shareable && (
             <Button variant="secondary" size="sm" onClick={() => (onClose(), navigate("/timeline"))}>
               See your timeline
             </Button>
@@ -55,5 +69,7 @@ export default function MilestoneComplete({ milestone, onClose }) {
         {journey && total > 0 && <ProgressSegments done={reached} total={total} />}
       </div>
     </Dialog>
+    <CreatePostDialog open={sharing && Boolean(milestone)} milestone={shared} onClose={() => (setSharing(false), onClose())} />
+    </>
   );
 }

@@ -5,6 +5,7 @@ Purposes:
 - "cover": the member's profile cover.
 - "journey_cover": a journey's cover picture.
 - "evidence": a picture or document attached to a completed milestone.
+- "post": the picture on a community post.
 
 Files are private Cloudinary assets (see services/media.py). The browser
 only ever gets them through GET /api/uploads/{id}/file, which checks who is
@@ -13,7 +14,8 @@ asking each time:
 - anyone signed in, for a photo or cover on a public profile;
 - anyone signed in, for the cover of a public journey;
 - anyone signed in, for evidence on a completed milestone of a public
-  journey that its owner put on their timeline.
+  journey that its owner put on their timeline;
+- anyone who can see the post, for a post picture.
 """
 
 import re
@@ -28,7 +30,7 @@ from app.services.owned import object_id
 
 router = APIRouter(prefix="/api/uploads", tags=["Uploads"])
 
-Purpose = Literal["photo", "cover", "journey_cover", "evidence"]
+Purpose = Literal["photo", "cover", "journey_cover", "evidence", "post"]
 MAX_EVIDENCE = 5
 
 
@@ -162,6 +164,11 @@ async def _can_see(db, doc: dict, user: dict) -> bool:
         if not milestone or milestone.get("on_timeline", True) is False:
             return False
         return bool(await db.journeys.find_one({"_id": milestone["journey_id"], "visibility": "public"}))
+    if purpose == "post":
+        from app.routers.posts import can_see_post  # posts imports this module.
+
+        post = await db.posts.find_one({"image_upload_id": doc["_id"]})
+        return bool(post) and await can_see_post(db, post, user)
     return False
 
 
@@ -191,6 +198,7 @@ async def delete_file(upload_id: str, request: Request, user: CurrentUser):
     await db.users.update_one({"_id": user["_id"], "photo_id": doc["_id"]}, {"$set": {"photo_id": None}})
     await db.profiles.update_one({"user_id": user["_id"], "cover_upload_id": doc["_id"]}, {"$set": {"cover_upload_id": None}})
     await db.journeys.update_many({"owner_id": user["_id"], "cover_upload_id": doc["_id"]}, {"$set": {"cover_upload_id": None}})
+    await db.posts.update_many({"author_id": user["_id"], "image_upload_id": doc["_id"]}, {"$set": {"image_upload_id": None}})
     async for milestone in db.milestones.find({"owner_id": user["_id"], "evidence_ids": doc["_id"]}):
         await db.milestones.update_one({"_id": milestone["_id"]}, {"$set": without_evidence(milestone, {doc["_id"]})})
     await remove_upload(db, doc)

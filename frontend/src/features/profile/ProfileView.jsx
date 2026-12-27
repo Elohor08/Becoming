@@ -13,7 +13,8 @@ import { countStops, stopBadge } from "../journeys/journeyLabels";
  * design/screens/07-timeline-profile-settings/Profile.html and ProfileM.html.
  * Shows only what the server sends for a public profile: public journeys,
  * stops reached on them, and the profile fields the member chose to show.
- * Follow, Message and Growth Circles arrive with the community features.
+ * Follow and the follower counts come from the community (Step 8); Message
+ * and Growth Circles arrive later.
  */
 export const CARD = "rounded-card bg-white shadow-[0_10px_30px_rgba(20,33,61,.06)]";
 
@@ -50,7 +51,14 @@ function JourneyTile({ journey, linkable }) {
 
 export default function ProfileView({ profile, desktop, actions = null, children = null }) {
   const firstName = profile.name.split(" ")[0];
-  const meta = [`@${profile.username}`, profile.location, `Walking since ${walkingSince(profile.joined)}`].filter(Boolean);
+  const followers = profile.followers ?? 0;
+  const meta = [
+    `@${profile.username}`,
+    profile.location,
+    `${followers.toLocaleString()} ${followers === 1 ? "follower" : "followers"}`,
+    `${(profile.following_count ?? 0).toLocaleString()} following`,
+    `Walking since ${walkingSince(profile.joined)}`,
+  ].filter(Boolean);
   const links = Object.entries(profile.links || {});
   const hasLeft = profile.statement || profile.journeys.length || profile.stops_reached.length;
 

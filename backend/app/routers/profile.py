@@ -16,6 +16,7 @@ from app.categories import check_categories
 from app.deps import CurrentUser
 from app.routers.uploads import evidence_out, owned_upload, remove_upload_id
 from app.services.owned import object_id
+from app.services.people import is_public
 from app.services.progress import progress_by_journey
 from app.usernames import is_taken, normalise, username_problem
 
@@ -201,7 +202,7 @@ async def set_photo(data: PhotoInput, user: CurrentUser, request: Request):
     return {"photo_id": str(new_id) if new_id else None}
 
 
-async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
+async def public_view(db, owner: dict, profile: dict, is_owner: bool, viewer_id=None) -> dict:
     sections = _sections(profile)
     headline = None
     if profile.get("headline_identity_id"):
@@ -275,6 +276,9 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
         "sections": sections,
         "visibility": profile.get("visibility", "public"),
         "is_owner": is_owner,
+        "followers": await db.follows.count_documents({"followee_id": owner["_id"]}),
+        "following_count": await db.follows.count_documents({"follower_id": owner["_id"]}),
+        "is_following": bool(viewer_id and await db.follows.find_one({"follower_id": viewer_id, "followee_id": owner["_id"]})),
     }
 
 
@@ -286,6 +290,6 @@ async def get_public_profile(username: str, user: CurrentUser, request: Request)
         raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
     profile = await db.profiles.find_one({"user_id": owner["_id"]}) or {}
     is_owner = owner["_id"] == user["_id"]
-    if profile.get("visibility", "public") == "private" and not is_owner:
+    if not is_owner and not is_public(owner, profile):
         raise HTTPException(status_code=403, detail="This profile is private.")
-    return await public_view(db, owner, profile, is_owner)
+    return await public_view(db, owner, profile, is_owner, user["_id"])

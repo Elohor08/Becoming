@@ -1,0 +1,237 @@
+import { useEffect, useState } from "react";
+import { Flag, Globe, Image as ImageIcon, Link2, Route, X } from "lucide-react";
+import { Avatar, Button, Chip, Dialog, Input, Select, Textarea, UploadButton, useToast } from "../../components/ui";
+import { deleteFile, useFileUrl } from "../../services/files";
+import { useAccount } from "../auth/AccountContext";
+import { listJourneys } from "../profile/profileService";
+import { createPost } from "./communityService";
+import { POST_TYPES } from "./postTypes";
+
+const PROMPTS = {
+  progress: "What did you get done? Small steps count.",
+  advice: "What are you stuck on? Give people enough to help.",
+  lesson: "What did you learn, and how did you learn it?",
+  win: "What are you celebrating?",
+  resource: "What are you sharing, and who is it useful for?",
+  question: "What would you like to ask?",
+  new_journey: "What are you starting, and why now?",
+};
+
+function Preview({ id, onRemove }) {
+  const url = useFileUrl(id);
+  return (
+    <div className="relative mt-3 overflow-hidden rounded-[14px] bg-sand">
+      {url ? <img src={url} alt="Picture for your post" className="block max-h-[240px] w-full object-cover" /> : <div className="h-[160px]" />}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label="Remove picture"
+        className="absolute right-2 top-2 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-navy hover:bg-white"
+      >
+        <X size={16} strokeWidth={2} aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * CreatePost.html / CreatePostM.html. Posts are public for now; sharing to
+ * a Growth Circle comes with circles. Pass `milestone` ({ id, title,
+ * journey_title }) to share a completed milestone as a win.
+ */
+export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null }) {
+  const { user } = useAccount();
+  const toast = useToast();
+  const [type, setType] = useState(initialType);
+  const [body, setBody] = useState("");
+  const [link, setLink] = useState("");
+  const [showLink, setShowLink] = useState(false);
+  const [image, setImage] = useState(null);
+  const [journeys, setJourneys] = useState(null);
+  const [journeyId, setJourneyId] = useState("");
+  const [showJourney, setShowJourney] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setType(milestone ? "win" : initialType);
+    setBody("");
+    setLink("");
+    setShowLink(false);
+    setImage(null);
+    setJourneyId("");
+    setShowJourney(false);
+    setError("");
+    setJourneys(null);
+    listJourneys()
+      .then((list) => setJourneys(list.filter((j) => j.visibility === "public")))
+      .catch(() => setJourneys([]));
+  }, [open, initialType, milestone]);
+
+  function close() {
+    if (image) deleteFile(image.id).catch(() => {}); // Not posted: the picture goes.
+    onClose();
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!body.trim()) {
+      setError("Write something to post.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const post = await createPost({
+        type,
+        body,
+        link: link.trim() || null,
+        image_upload_id: image?.id ?? null,
+        journey_id: milestone ? null : journeyId || null,
+        milestone_id: milestone?.id ?? null,
+      });
+      setImage(null);
+      onPosted?.(post);
+      toast.show("Posted. Anyone on Becoming can see it.");
+      onClose();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const chosenJourney = journeys?.find((j) => j.id === journeyId);
+  const tool = "inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-hover disabled:opacity-50";
+
+  return (
+    <Dialog
+      open={open}
+      onClose={close}
+      title={milestone ? "Share your milestone" : "Create post"}
+      footer={
+        <div className="flex w-full items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
+            <Globe size={13} strokeWidth={1.8} aria-hidden="true" />
+            Anyone on Becoming can see this
+          </span>
+          <Button type="submit" form="create-post" size="sm" disabled={saving}>
+            {saving ? "Posting…" : "Post"}
+          </Button>
+        </div>
+      }
+    >
+      <form id="create-post" onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
+        <div className="flex items-center gap-3">
+          <Avatar name={user?.name} photoId={user?.photo_id} tone="forest" />
+          <div className="flex flex-col">
+            <span className="text-[15px] font-semibold text-navy">{user?.name}</span>
+            <span className="text-xs text-ink-3">Public · posting to the community</span>
+          </div>
+        </div>
+
+        <fieldset className="m-0 border-0 p-0">
+          <legend className="mb-2 p-0 text-[13px] font-medium text-navy">What kind of post is this?</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {POST_TYPES.map((option) => (
+              <Chip key={option.key} selected={type === option.key} onClick={() => setType(option.key)}>
+                {option.label}
+              </Chip>
+            ))}
+          </div>
+        </fieldset>
+
+        <Textarea
+          aria-label="Your post"
+          rows={4}
+          maxLength={2000}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          placeholder={PROMPTS[type]}
+          error={error || undefined}
+        />
+
+        {showLink && (
+          <Input
+            aria-label="Link"
+            type="url"
+            inputMode="url"
+            maxLength={300}
+            value={link}
+            onChange={(event) => setLink(event.target.value)}
+            placeholder="Paste a link, e.g. tundekareem.dev/useeffect"
+          />
+        )}
+
+        {image && <Preview id={image.id} onRemove={() => (deleteFile(image.id).catch(() => {}), setImage(null))} />}
+
+        {milestone && (
+          <div className="flex items-center gap-3 rounded-[14px] border border-edge px-3.5 py-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-progress-tint text-progress">
+              <Flag size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[13px] font-semibold text-navy">Milestone completed: {milestone.title}</span>
+              {milestone.journey_title && <span className="text-xs text-ink-3">Journey: {milestone.journey_title}</span>}
+            </span>
+          </div>
+        )}
+
+        {!milestone && chosenJourney && (
+          <div className="flex items-center gap-3 rounded-[14px] border border-edge px-3.5 py-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-progress-tint text-progress">
+              <Route size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[13px] font-semibold text-navy">{chosenJourney.title}</span>
+              <span className="text-xs text-ink-3">Connected journey</span>
+            </span>
+            <button
+              type="button"
+              aria-label="Remove connected journey"
+              onClick={() => (setJourneyId(""), setShowJourney(false))}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-danger hover:bg-hover"
+            >
+              <X size={15} strokeWidth={2} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {!milestone && showJourney && !chosenJourney && (
+          journeys && journeys.length === 0 ? (
+            <p className="m-0 rounded-[14px] bg-sand px-3.5 py-3 text-[13px] text-ink-2">
+              Only public journeys can be connected to a post. Make a journey public from its Edit page first.
+            </p>
+          ) : (
+            <Select aria-label="Connect a journey" value={journeyId} onChange={(event) => setJourneyId(event.target.value)}>
+              <option value="">Choose one of your public journeys</option>
+              {(journeys || []).map((j) => (
+                <option key={j.id} value={j.id}>
+                  {j.title}
+                </option>
+              ))}
+            </Select>
+          )
+        )}
+
+        <div className="-mx-1 flex flex-wrap gap-1">
+          <UploadButton purpose="post" onUploaded={(upload) => (image && deleteFile(image.id).catch(() => {}), setImage(upload))} className={tool} label={image ? "Picture added" : undefined}>
+            <ImageIcon size={16} strokeWidth={1.8} aria-hidden="true" />
+            {image ? "Change picture" : "Image"}
+          </UploadButton>
+          <button type="button" className={tool} onClick={() => setShowLink(true)} disabled={showLink}>
+            <Link2 size={16} strokeWidth={1.8} aria-hidden="true" />
+            Link
+          </button>
+          {!milestone && (
+            <button type="button" className={tool} onClick={() => setShowJourney(true)} disabled={showJourney}>
+              <Route size={16} strokeWidth={1.8} aria-hidden="true" />
+              Journey
+            </button>
+          )}
+        </div>
+      </form>
+    </Dialog>
+  );
+}

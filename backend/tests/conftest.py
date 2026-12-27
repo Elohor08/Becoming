@@ -23,6 +23,9 @@ from app.routers.settings import router as settings_router
 from app.routers.timeline import router as timeline_router
 from app.routers.uploads import router as uploads_router
 from app.routers.vision import router as vision_router
+from app.routers.follows import router as follows_router
+from app.routers.posts import router as posts_router
+from app.routers.community import router as community_router
 from app.services import rate_limit
 from tests.fakedb import FakeDB
 
@@ -70,7 +73,7 @@ def client(db, outbox, monkeypatch):
     app = FastAPI()
     app.include_router(auth.router)
     app.include_router(onboarding_router)
-    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router):
+    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router, follows_router, posts_router, community_router):
         app.include_router(extra)
     app.state.db = db
     return TestClient(app)

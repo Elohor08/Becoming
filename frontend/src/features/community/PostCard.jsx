@@ -1,0 +1,235 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Bookmark, ExternalLink, Flag, Heart, MoreHorizontal, Route, Trash2 } from "lucide-react";
+import { Avatar, Button, Dialog, useToast } from "../../components/ui";
+import { identityHeading } from "../../lib/identity";
+import { useFileUrl } from "../../services/files";
+import { deletePost, setEncouraged, setSaved } from "./communityService";
+import { postTime, postType } from "./postTypes";
+
+function linkLabel(href) {
+  try {
+    const url = new URL(href);
+    return (url.hostname.replace(/^www\./, "") + url.pathname.replace(/\/$/, "")).slice(0, 60);
+  } catch {
+    return href;
+  }
+}
+
+function PostImage({ id }) {
+  const url = useFileUrl(id);
+  return (
+    <div className="mt-3 overflow-hidden rounded-[14px] bg-sand">
+      {url ? <img src={url} alt="" className="block max-h-[420px] w-full object-cover" /> : <div className="h-[220px]" aria-hidden="true" />}
+    </div>
+  );
+}
+
+function AttachedJourney({ post }) {
+  const { journey, milestone } = post;
+  if (!journey) return null;
+  const stops = journey.stops_total ? ` · ${journey.stops_reached} of ${journey.stops_total}` : "";
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-[14px] border border-edge bg-white px-3 py-2.5 md:px-3.5 md:py-3">
+      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-progress-tint text-progress">
+        {milestone ? <Flag size={16} strokeWidth={1.8} aria-hidden="true" /> : <Route size={16} strokeWidth={1.8} aria-hidden="true" />}
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[13px] font-semibold text-navy">{milestone ? `Milestone completed: ${milestone.title}` : journey.title}</span>
+        <span className="text-xs text-ink-3">
+          {milestone ? `Journey: ${journey.title}${stops}` : `Connected journey${journey.stops_total ? ` · ${journey.stops_reached} of ${journey.stops_total} milestones` : ""}`}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function PostMenu({ onDelete }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => !ref.current?.contains(event.target) && setOpen(false);
+    const escape = (event) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label="Post options"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover"
+      >
+        <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-10 z-10 w-44 rounded-[14px] border border-line bg-white p-1 shadow-[0_12px_30px_rgba(20,33,61,.12)]">
+          <button
+            type="button"
+            onClick={() => (setOpen(false), onDelete())}
+            className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-danger hover:bg-hover"
+          >
+            <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
+            Delete post
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One post (CommunityFeed.html). Encourage and Save update straight away
+ * and undo themselves if the server says no.
+ */
+export default function PostCard({ post: initial, onRemoved }) {
+  const toast = useToast();
+  const [post, setPost] = useState(initial);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const type = postType(post.type);
+  const author = post.author;
+  const profileLink = author.username ? `/u/${author.username}` : null;
+  const subtitle = [author.headline ? identityHeading(author.headline) : null, author.following ? "Followed by you" : null].filter(Boolean).join(" · ");
+
+  useEffect(() => setPost(initial), [initial]);
+
+  async function toggleEncourage() {
+    const on = !post.encouraged;
+    const before = post;
+    setPost({ ...post, encouraged: on, encourage_count: post.encourage_count + (on ? 1 : -1) });
+    try {
+      const result = await setEncouraged(post.id, on);
+      setPost((current) => ({ ...current, ...result }));
+    } catch (error) {
+      setPost(before);
+      toast.show(error.message, { tone: "error" });
+    }
+  }
+
+  async function toggleSave() {
+    const on = !post.saved;
+    setPost({ ...post, saved: on });
+    try {
+      await setSaved(post.id, on);
+      toast.show(on ? "Saved. Find it under Saved posts." : "Removed from Saved posts.");
+      if (!on) onRemoved?.(post.id, "unsaved");
+    } catch (error) {
+      setPost((current) => ({ ...current, saved: !on }));
+      toast.show(error.message, { tone: "error" });
+    }
+  }
+
+  async function remove() {
+    setDeleting(true);
+    try {
+      await deletePost(post.id);
+      setConfirming(false);
+      toast.show("Post deleted.");
+      onRemoved?.(post.id, "deleted");
+    } catch (error) {
+      toast.show(error.message, { tone: "error" });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  const name = profileLink ? (
+    <Link to={profileLink} className="text-[15px] font-semibold text-navy no-underline hover:underline">
+      {author.name}
+    </Link>
+  ) : (
+    <span className="text-[15px] font-semibold text-navy">{author.name}</span>
+  );
+
+  return (
+    <article className="bg-white md:rounded-card md:shadow-[0_10px_30px_rgba(20,33,61,.06)]" aria-label={`Post by ${author.name}`}>
+      <div className="px-4 pb-3 pt-4">
+        <header className="flex items-start gap-3">
+          {profileLink ? (
+            <Link to={profileLink} tabIndex={-1} aria-hidden="true">
+              <Avatar name={author.name} photoId={author.photo_id} tone="green" />
+            </Link>
+          ) : (
+            <Avatar name={author.name} photoId={author.photo_id} tone="green" />
+          )}
+          <div className="flex min-w-0 flex-1 flex-col">
+            {name}
+            <span className="text-xs leading-snug text-ink-3">
+              {subtitle}
+              {subtitle && <span className="md:hidden"> · </span>}
+              <span className="md:hidden">{postTime(post.created_at)}</span>
+            </span>
+            <span className="hidden text-xs text-ink-3 md:block">
+              <time dateTime={post.created_at}>{postTime(post.created_at)}</time>
+            </span>
+          </div>
+          {post.is_mine && <PostMenu onDelete={() => setConfirming(true)} />}
+        </header>
+
+        <span className={`mt-2.5 inline-flex rounded-lg px-[7px] py-0.5 text-[11px] font-semibold ${type.chip}`}>{type.label}</span>
+        <p className="mb-0 mt-2.5 whitespace-pre-line break-words text-[15px] leading-relaxed text-navy">{post.body}</p>
+        {post.link && (
+          <a
+            href={post.link}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            className="mt-3 flex items-center gap-2 rounded-[14px] border border-edge px-3.5 py-2.5 text-[13px] font-semibold text-navy no-underline hover:bg-hover"
+          >
+            <ExternalLink size={14} strokeWidth={1.8} aria-hidden="true" className="flex-none text-ink-3" />
+            <span className="truncate">{linkLabel(post.link)}</span>
+          </a>
+        )}
+        {post.image_id && <PostImage id={post.image_id} />}
+        <AttachedJourney post={post} />
+        {post.encourage_count > 0 && <p className="mb-0 mt-3 text-xs text-ink-3">Encouraged by {post.encourage_count}</p>}
+      </div>
+
+      <div className="flex border-t border-divider px-2 py-1">
+        <button
+          type="button"
+          onClick={toggleEncourage}
+          aria-pressed={post.encouraged}
+          className={`flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium hover:bg-hover ${post.encouraged ? "text-coral" : "text-navy"}`}
+        >
+          <Heart size={15} strokeWidth={1.8} aria-hidden="true" fill={post.encouraged ? "currentColor" : "none"} />
+          {post.encouraged ? "Encouraged" : "Encourage"}
+        </button>
+        <button
+          type="button"
+          onClick={toggleSave}
+          aria-pressed={post.saved}
+          className="ml-auto flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-hover md:ml-0"
+        >
+          <Bookmark size={15} strokeWidth={1.8} aria-hidden="true" fill={post.saved ? "currentColor" : "none"} />
+          {post.saved ? "Saved" : "Save"}
+        </button>
+      </div>
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        size="sm"
+        title="Delete this post?"
+        description="It disappears from the community straight away, with its encouragements. This can't be undone."
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={remove} disabled={deleting}>
+              {deleting ? "Deleting…" : "Delete post"}
+            </Button>
+          </div>
+        }
+      />
+    </article>
+  );
+}

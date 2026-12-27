@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckSquare, NotebookPen, Repeat, Route } from "lucide-react";
+import { CheckSquare, MessageSquarePlus, NotebookPen, Repeat, Route } from "lucide-react";
+import CreatePostDialog from "../../features/community/CreatePostDialog";
 import CreateHabitDialog from "../../features/habits/CreateHabitDialog";
 import { listJourneys } from "../../features/habits/habitService";
 import JournalLineDialog from "../../features/journal/JournalLineDialog";
@@ -24,6 +25,7 @@ const OPTIONS = [
   { kind: "habit", label: "Habit", hint: "Something you'll do regularly", icon: Repeat },
   { kind: "task", label: "Task", hint: "A one-off step, with a due date", icon: CheckSquare },
   { kind: "journal", label: "Journal line", hint: "One private line about today", icon: NotebookPen },
+  { kind: "post", label: "Community post", hint: "Share progress, a lesson or a question", icon: MessageSquarePlus },
 ];
 
 export function CreateProvider({ children }) {
@@ -94,6 +96,7 @@ export function CreateProvider({ children }) {
 
       <CreateHabitDialog open={open === "habit"} onClose={close} journeys={journeys} onCreated={() => created("Habit added. It's on your Today list.")} />
       <CreateTaskDialog open={open === "task"} onClose={close} journeys={journeys} defaults={taskDefaults} onCreated={() => created("Task saved.")} />
+      <CreatePostDialog open={open === "post"} onClose={close} onPosted={() => (setOpen(null), setVersion((current) => current + 1))} />
       <JournalLineDialog open={open === "journal"} onClose={close} initial={journalInitial} onSaved={() => created("Saved to your journal.")} />
     </CreateContext.Provider>
   );

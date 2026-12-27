@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ChevronRight, Lock, MoreHorizontal, Quote, Route, Trash2, X } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
+import CompanionIcon from "../../components/brand/CompanionIcon";
+import ReflectPanel from "../ai/ReflectPanel";
 import { Button, Checkbox, Dialog, Select, Skeleton, useToast } from "../../components/ui";
 import { localToday } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -133,6 +135,7 @@ export default function JournalEntryPage() {
   const [journeys, setJourneys] = useState([]);
   const [status, setStatus] = useState({ state: "idle", at: null });
   const [loadError, setLoadError] = useState("");
+  const [reflecting, setReflecting] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   latest.current = form;
@@ -270,6 +273,8 @@ export default function JournalEntryPage() {
   }
 
   const isLine = form.kind === "line";
+  const canReflect = !isLine && Boolean(idRef.current);
+  const reflectPanel = reflecting && canReflect && <ReflectPanel entryId={idRef.current} beforeAsk={save} onStop={() => setReflecting(false)} />;
   const statusText =
     status.state === "saving"
       ? "Saving…"
@@ -448,6 +453,11 @@ export default function JournalEntryPage() {
                       Journey and tags
                     </button>
                   )}
+                  {canReflect && (
+                    <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setReflecting(true))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-ai hover:bg-hover">
+                      Reflect with Becoming AI
+                    </button>
+                  )}
                   <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("delete"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-danger hover:bg-hover">
                     Delete entry
                   </button>
@@ -498,6 +508,9 @@ export default function JournalEntryPage() {
         <Dialog open={dialog === "details"} onClose={() => setDialog(null)} title="Journey and tags" footer={<Button size="sm" onClick={() => setDialog(null)} className="!h-11 flex-1">Done</Button>}>
           <div className="flex flex-col gap-4 pt-2">{linkFields}</div>
         </Dialog>
+        <Dialog open={Boolean(reflectPanel)} onClose={() => setReflecting(false)} title="Reflect">
+          {reflectPanel}
+        </Dialog>
         {deleteDialog}
       </>
     );
@@ -543,6 +556,24 @@ export default function JournalEntryPage() {
         </section>
 
         <aside className="flex flex-col gap-3.5">
+          {reflectPanel ? (
+            <section aria-label="Reflect with Becoming AI" className={`border border-ai-border p-4 ${CARD}`}>
+              {reflectPanel}
+            </section>
+          ) : (
+            canReflect && (
+              <section aria-labelledby="reflect-card" className={`flex flex-col items-start gap-2 p-4 ${CARD}`}>
+                <span id="reflect-card" className="flex items-center gap-2 text-meta font-semibold text-ai">
+                  <CompanionIcon size={14} strokeWidth={2} />
+                  Reflect with Becoming AI
+                </span>
+                <p className="m-0 text-meta leading-relaxed text-ink-2">Share this one entry with Becoming AI for prompts, a summary or lessons. It stays private.</p>
+                <Button variant="secondary" size="sm" onClick={() => setReflecting(true)} className="!border-ai-border !bg-ai-tint !text-ai">
+                  Reflect on this entry
+                </Button>
+              </section>
+            )
+          )}
           <section aria-labelledby="private-card" className={`flex flex-col gap-2 p-4 ${CARD}`}>
             <span id="private-card" className="flex items-center gap-2 text-meta font-semibold text-navy">
               <Lock size={14} strokeWidth={1.8} aria-hidden="true" />

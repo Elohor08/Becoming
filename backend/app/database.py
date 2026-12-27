@@ -125,6 +125,7 @@ async def create_indexes(db) -> None:
     # Step 15: Personal Growth Memory.
     await db.ai_memories.create_index([("owner_id", ASCENDING), ("created_at", ASCENDING)])
     await db.ai_memory_forgotten.create_index([("owner_id", ASCENDING), ("kind", ASCENDING)])
+    await db.ai_daily.create_index([("owner_id", ASCENDING), ("day", ASCENDING)], unique=True)
 
 
 @asynccontextmanager

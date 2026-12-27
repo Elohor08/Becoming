@@ -112,6 +112,13 @@ class JourneyDetailsInput(JourneyInput):
 
 class MilestoneDraft(BaseModel):
     title: str = Field(min_length=2, max_length=120)
+    description: str | None = Field(default=None, max_length=280)
+    due_date: str | None = None
+
+    @field_validator("due_date")
+    @classmethod
+    def valid_due(cls, value: str | None) -> str | None:
+        return _valid_day(value)
 
     @field_validator("title")
     @classmethod
@@ -121,12 +128,27 @@ class MilestoneDraft(BaseModel):
 
 class GoalDraft(BaseModel):
     title: str = Field(min_length=2, max_length=120)
+    deadline: str | None = None
     milestones: list[MilestoneDraft] = Field(default_factory=list, max_length=20)
 
     @field_validator("title")
     @classmethod
     def tidy(cls, value: str) -> str:
         return " ".join(value.split())
+
+    @field_validator("deadline")
+    @classmethod
+    def valid_deadline(cls, value: str | None) -> str | None:
+        return _valid_day(value)
+
+
+def _valid_day(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except ValueError:
+        raise ValueError("Use a date like 2027-03-31.")
 
 
 class JourneyCreate(JourneyDetailsInput):
@@ -213,15 +235,20 @@ async def add_goal(db, user: dict, journey: dict, title: str, *, description=Non
         "created_at": datetime.now(timezone.utc),
     }
     goal["_id"] = (await db.goals.insert_one(goal)).inserted_id
-    for index, milestone_title in enumerate(milestones):
+    for index, item in enumerate(milestones):
+        # A milestone is a title, or {"title", "due_date"} from a journey draft.
+        if isinstance(item, dict):
+            milestone_title, due, about = item["title"], item.get("due_date"), item.get("description")
+        else:
+            milestone_title, due, about = item, None, None
         await db.milestones.insert_one(
             {
                 "owner_id": user["_id"],
                 "journey_id": journey["_id"],
                 "goal_id": goal["_id"],
                 "title": milestone_title,
-                "description": None,
-                "due_date": None,
+                "description": about,
+                "due_date": due,
                 "completed_on": None,
                 "note": None,
                 "on_timeline": False,
@@ -267,7 +294,10 @@ async def create_journey(data: JourneyCreate, user: CurrentUser, today: Today, r
     db = request.app.state.db
     journey = await create_journey_for(db, user, data, today)
     for goal in data.goals:
-        await add_goal(db, user, journey, goal.title, milestones=[m.title for m in goal.milestones], today=today)
+        await add_goal(
+            db, user, journey, goal.title, deadline=goal.deadline,
+            milestones=[{"title": m.title, "description": m.description, "due_date": m.due_date} for m in goal.milestones], today=today,
+        )
     for habit_id in data.habit_ids:
         habit = await get_owned(db.habits, habit_id, user, "habit")
         await db.habits.update_one({"_id": habit["_id"]}, {"$set": {"journey_id": journey["_id"]}})

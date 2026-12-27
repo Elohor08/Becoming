@@ -104,3 +104,20 @@ export function greeting(name) {
   const part = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   return name ? `${part}, ${name}.` : `${part}.`;
 }
+
+/* Becoming AI inside other screens (Step 16). */
+export const draftJourney = (body) => apiRequest(`${base}/assist/journey-draft`, json("POST", body));
+export const suggestForJourney = (journeyId, body) => apiRequest(`${base}/assist/journeys/${journeyId}/suggest`, json("POST", body));
+export const assistAspiration = (boardId, itemId, mode) => apiRequest(`${base}/assist/vision/${boardId}/items/${itemId}`, json("POST", { mode }));
+export const reflectOnEntry = (entryId) => apiRequest(`${base}/assist/journal/${entryId}/reflect`, { method: "POST" });
+export const saveLesson = (entryId, text) => apiRequest(`${base}/assist/journal/${entryId}/lessons`, json("POST", { text }));
+export const getTodayNote = () => apiRequest(`${base}/assist/today-note`);
+
+/** A habit suggestion in the shape POST /api/habits takes. */
+export const habitBody = (habit, extra = {}) => ({
+  title: habit.title,
+  frequency: habit.frequency,
+  days: habit.days ?? [],
+  times_per_week: habit.times_per_week ?? null,
+  ...extra,
+});

@@ -4,7 +4,10 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import { useCreate } from "../../components/layout/CreateMenu";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
+import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button, LoadError, Skeleton, useToast } from "../../components/ui";
+import SuggestPanel from "../ai/SuggestPanel";
+import { listJourneys } from "../journeys/journeyService";
 import { localToday, parseDay } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { HabitList, MonthGrid, WeekGrid } from "./HabitGrids";
@@ -92,6 +95,8 @@ export default function HabitsPage() {
   const [view, setView] = useState("Month");
   const [week, setWeek] = useState(null);
   const [busyKey, setBusyKey] = useState(null);
+  const [suggesting, setSuggesting] = useState(false);
+  const [journeys, setJourneys] = useState(null);
   const desktop = useIsDesktop();
 
   const load = useCallback(async () => {
@@ -152,6 +157,17 @@ export default function HabitsPage() {
   const chosenWeek = weeks.find((w) => w.week === week) ?? weeks[0];
   const empty = grid && grid.habits.length === 0;
 
+  async function openSuggest() {
+    setSuggesting(true);
+    if (!journeys) {
+      try {
+        setJourneys((await listJourneys()).filter((j) => j.status !== "archived" && j.status !== "completed"));
+      } catch {
+        setJourneys([]);
+      }
+    }
+  }
+
   const newHabit = (
     <Button size="sm" onClick={() => openCreate("habit")} className="!h-9">
       <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -165,14 +181,24 @@ export default function HabitsPage() {
         title="Habits"
         fallback="/home"
         action={
-          <button
-            type="button"
-            aria-label="New habit"
-            onClick={() => openCreate("habit")}
-            className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover"
-          >
-            <Plus size={22} strokeWidth={1.8} aria-hidden="true" />
-          </button>
+          <span className="flex">
+            <button
+              type="button"
+              aria-label="Suggest habits with Becoming AI"
+              onClick={openSuggest}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-ai hover:bg-hover"
+            >
+              <CompanionIcon size={19} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              aria-label="New habit"
+              onClick={() => openCreate("habit")}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover"
+            >
+              <Plus size={22} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </span>
         }
       />
       <div className="mx-auto flex max-w-content flex-col gap-0 md:gap-4 md:px-8 md:pb-16 md:pt-5">
@@ -247,6 +273,10 @@ export default function HabitsPage() {
                 </button>
               ))}
             </div>
+            <Button variant="secondary" size="sm" onClick={openSuggest} className="!h-9 !border-ai-border !bg-ai-tint !text-ai">
+              <CompanionIcon size={14} strokeWidth={2} />
+              Suggest habits
+            </Button>
             {newHabit}
           </div>
         </div>
@@ -451,6 +481,7 @@ export default function HabitsPage() {
           </>
         )}
       </div>
+      <SuggestPanel open={suggesting} onClose={() => setSuggesting(false)} journeys={journeys ?? []} only="habits" onSaved={load} />
     </>
   );
 }

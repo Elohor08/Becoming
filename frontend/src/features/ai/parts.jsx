@@ -180,7 +180,7 @@ export function SuggestionCard({ suggestion, onAdd, onSave, onDismiss, busy }) {
             {ADDABLE[kind]}
           </Button>
         ) : kind === "journey" ? (
-          <Button size="sm" to={`/journeys/new?title=${encodeURIComponent(suggestion.title)}`}>
+          <Button size="sm" to={`/journeys/new?ai=1&text=${encodeURIComponent(suggestion.title)}`}>
             <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
             Create journey
           </Button>
@@ -266,7 +266,7 @@ export function SavedRows({ saved, onAdd, onRemove }) {
                 </Button>
               )}
               {item.kind === "journey" && (
-                <Button variant="secondary" size="sm" to={`/journeys/new?title=${encodeURIComponent(item.title)}`}>
+                <Button variant="secondary" size="sm" to={`/journeys/new?ai=1&text=${encodeURIComponent(item.title)}`}>
                   Create journey
                 </Button>
               )}

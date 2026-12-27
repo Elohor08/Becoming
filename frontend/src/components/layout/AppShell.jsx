@@ -24,10 +24,10 @@ function Shell() {
   const counts = { messages, notifications: count };
   // Some pages draw their own phone header: on the landscape (Today, journeys)
   // or a back button (journey forms, goals).
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|timeline|settings|vision|community|notifications|messages|companion)/.test(pathname);
   // The journal editor puts its formatting bar where the bottom navigation sits.
-  const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname) || /^\/companion\/c\//.test(pathname);
+  const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname) || /^\/companion\/c\//.test(pathname) || (pathname === "/journeys/new" && search.includes("ai=1"));
 
   return (
     <CreateProvider>

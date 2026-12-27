@@ -6,12 +6,15 @@ import JourneyCards from "./JourneyCards";
 import TodayHero from "./TodayHero";
 import TodaySteps, { StepsSkeleton } from "./TodaySteps";
 import WeekCard from "./WeekCard";
+import useIsDesktop from "../../lib/useIsDesktop";
+import TodayAICard from "../ai/TodayAICard";
 import { getToday, setTaskDone, tickHabit, untickHabit } from "./todayService";
 
 /**
  * Today. Desktop: design/screens/01-home/Main.html. Phone: Mobile.html.
- * "Plan your 2027", "30 Days of Becoming", the Becoming AI card and the circle
- * card are left out until those features exist (Phases 4, 5, 8 and 2).
+ * "Plan your 2027", "30 Days of Becoming" and the circle card are left out
+ * until those features exist. The Becoming AI card shows once a day for
+ * members who turned it on.
  */
 function localDateLabel() {
   return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -24,6 +27,7 @@ export default function TodayPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const desktop = useIsDesktop();
 
   const load = useCallback(async () => {
     try {
@@ -95,9 +99,11 @@ export default function TodayPage() {
               {data && (
                 <aside className="hidden flex-col gap-5 md:flex md:flex-[2_1_340px]">
                   <WeekCard week={data.week} />
+                  {desktop && <TodayAICard />}
                 </aside>
               )}
             </div>
+            {data && !desktop && <TodayAICard />}
             {data && <JourneyCards journeys={data.journeys} />}
           </>
         )}

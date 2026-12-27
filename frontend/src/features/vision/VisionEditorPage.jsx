@@ -21,6 +21,8 @@ import useIsDesktop from "../../lib/useIsDesktop";
 import BoardCanvas from "./BoardCanvas";
 import BoardDetailsDialog, { BackgroundPicker, LayoutPicker } from "./BoardDetailsDialog";
 import ItemInspector from "./ItemInspector";
+import CompanionIcon from "../../components/brand/CompanionIcon";
+import VisionAssist from "../ai/VisionAssist";
 import { LinkJourneyDialog, TurnIntoJourneyDialog } from "./JourneyLinkDialogs";
 import UploadPanel from "./UploadPanel";
 import { arrange, forSave, KIND_LABELS, newItem } from "./boardLook";
@@ -137,7 +139,8 @@ export default function VisionEditorPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [saveState, setSaveState] = useState("idle");
   const [panel, setPanel] = useState("tools"); // desktop left panel: tools | images
-  const [sheet, setSheet] = useState(null); // phone: images | text | layout | edit | more
+  const [sheet, setSheet] = useState(null); // phone: images | text | layout | edit | more | assist
+  const [assisting, setAssisting] = useState(false); // desktop: Becoming AI in the side panel
   const [adding, setAdding] = useState(null);
   const [turning, setTurning] = useState(false);
   const [linking, setLinking] = useState(false);
@@ -204,17 +207,20 @@ export default function VisionEditorPage() {
   }, [flush]);
 
   const selected = board?.items.find((i) => i.id === selectedId) ?? null;
+  const canAssist = selected?.kind === "aspiration" && Boolean(selected.text?.trim());
 
   const updateItem = useCallback(
     (itemId, fields) => change((b) => ({ ...b, items: b.items.map((i) => (i.id === itemId ? { ...i, ...fields } : i)) })),
     [change],
   );
 
-  function addItem(kind, fields = {}) {
+  // stay: keep the current selection and panel (adding from Becoming AI).
+  function addItem(kind, fields = {}, { stay = false } = {}) {
     const item = newItem(kind, latest.current.items, fields);
     change((b) => ({ ...b, items: b.layout === "freeform" ? [...b.items, item] : arrange([...b.items, item], b.layout) }));
-    setSelectedId(item.id);
     setAdding(null);
+    if (stay) return;
+    setSelectedId(item.id);
     if (!desktop) setSheet(null);
   }
 
@@ -353,6 +359,20 @@ export default function VisionEditorPage() {
   }
   if (!board.is_owner) return <BoardViewer board={board} />;
 
+  const assistant = canAssist && (
+    <VisionAssist
+      key={selected.id}
+      boardId={id}
+      item={selected}
+      compact={!desktop}
+      beforeAsk={ensureSaved}
+      onAddAffirmation={(text) => {
+        addItem("affirmation", { text }, { stay: true });
+        toast.show("Added to your board");
+      }}
+    />
+  );
+
   const inspector = selected && (
     <ItemInspector
       item={selected}
@@ -453,7 +473,7 @@ export default function VisionEditorPage() {
   );
 
   if (!desktop) {
-    const sheetTitle = { images: "Add an image", text: "Add words", layout: "Layout and background", edit: selected ? KIND_LABELS[selected.kind] : "", more: "Board" }[sheet];
+    const sheetTitle = { images: "Add an image", text: "Add words", layout: "Layout and background", edit: selected ? KIND_LABELS[selected.kind] : "", more: "Board", assist: selected?.text ?? "" }[sheet];
     return (
       <div className="flex min-h-screen flex-col bg-[#ECE8E1]">
         <header className="flex items-center gap-2 border-b border-line bg-cream px-2 py-2.5">
@@ -487,6 +507,11 @@ export default function VisionEditorPage() {
                   </span>
                   <span className="truncate text-[15px] font-semibold text-navy">{selected.text || selected.detail || KIND_LABELS[selected.kind]}</span>
                 </div>
+                {canAssist && (
+                  <Button variant="secondary" size="sm" aria-label="Ask Becoming AI" onClick={() => setSheet("assist")} className="!border-ai-border !bg-ai-tint !px-3 !text-ai">
+                    <CompanionIcon size={15} strokeWidth={2} />
+                  </Button>
+                )}
                 <Button variant="secondary" size="sm" onClick={() => setSheet("edit")}>
                   Edit
                 </Button>
@@ -537,6 +562,7 @@ export default function VisionEditorPage() {
             </div>
           )}
           {sheet === "edit" && inspector}
+          {sheet === "assist" && assistant}
           {sheet === "more" && (
             <div className="flex flex-col">
               <button type="button" onClick={() => (setSheet(null), setPreviewOpen(true))} className="flex min-h-[52px] items-center border-b border-divider text-left text-[15px] text-navy">
@@ -594,6 +620,12 @@ export default function VisionEditorPage() {
               </div>
             )}
           </div>
+          {canAssist && (
+            <Button variant="secondary" size="sm" aria-pressed={assisting} onClick={() => setAssisting((on) => !on)} className="!border-ai-border !bg-ai-tint !text-ai">
+              <CompanionIcon size={15} strokeWidth={2} />
+              Ask about this aspiration
+            </Button>
+          )}
           <Button size="sm" onClick={done}>
             Done
           </Button>
@@ -645,8 +677,15 @@ export default function VisionEditorPage() {
           </div>
         </main>
 
-        <aside aria-label="Selected item" className="w-[280px] flex-none overflow-y-auto border-l border-line bg-white p-4">
-          {inspector ?? (
+        <aside aria-label={assisting && canAssist ? "Becoming AI" : "Selected item"} className={`${assisting && canAssist ? "w-[320px]" : "w-[280px]"} flex-none overflow-y-auto border-l border-line bg-white p-4`}>
+          {assisting && canAssist ? (
+            <div className="flex flex-col gap-3">
+              {assistant}
+              <button type="button" onClick={() => setAssisting(false)} className="self-start text-xs text-ink-3 hover:text-navy">
+                Back to editing this item
+              </button>
+            </div>
+          ) : inspector ?? (
             <div className="flex flex-col gap-2 pt-2">
               <span className="text-xs font-semibold text-ink-3">Nothing selected</span>
               <p className="m-0 text-sm text-ink-2">Click something on the board to edit it, link it to a journey, or change its size.</p>

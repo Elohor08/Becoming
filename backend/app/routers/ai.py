@@ -380,6 +380,30 @@ async def give_feedback(message_id: str, data: FeedbackInput, user: CurrentUser,
 
 # ---------- asking the model ----------
 
+FAILED_CHAT = "Becoming AI couldn't finish that response. Your message is saved. Try again, and this won't count towards your limit."
+FAILED = "Becoming AI couldn't finish that. Try again, and this won't count towards your limit."
+
+
+async def call_model(system: str, messages: list[dict], schema: dict, *, failed: str = FAILED, temperature: float = 0.7) -> dict:
+    """Ask the model, turning its problems into answers the app can show."""
+    try:
+        return await ai.generate(system, messages, schema=schema, temperature=temperature)
+    except ai.AINotConfigured:
+        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Becoming AI isn't set up yet.")
+    except ai.AIResting:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Becoming AI is resting. Too many people are using it right now. Try again in a few minutes.")
+    except ai.AIError:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, failed)
+
+
+async def record_use(db, user_id, today: date) -> None:
+    """Only answers that worked count towards the daily limit."""
+    await db.ai_usage.update_one(
+        {"owner_id": user_id, "day": iso(today)},
+        {"$inc": {"messages": 1}, "$setOnInsert": {"owner_id": user_id, "day": iso(today)}},
+        upsert=True,
+    )
+
 
 async def _check_limit(db, user, today: date):
     usage = await _usage(db, user["_id"], today)
@@ -481,18 +505,11 @@ async def _answer(db, user, mine: dict, conversation: dict, messages: list[dict]
     rule = (REMEMBER_ON if memory_on else REMEMBER_OFF).format(name=name)
     system = SYSTEM.format(today=f"{today:%A} {iso(today)}", name=name, context=ctx.text(), remember_rule=rule)
     history = [{"role": m["role"], "text": m["text"]} for m in messages[-HISTORY_SENT:]]
-    try:
-        result = await ai.generate(system, history, schema=REPLY_SCHEMA)
-    except ai.AINotConfigured:
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "Becoming AI isn't set up yet.")
-    except ai.AIResting:
-        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Becoming AI is resting. Too many people are using it right now. Try again in a few minutes.")
-    except ai.AIError:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Becoming AI couldn't finish that response. Your message is saved. Try again, and this won't count towards your limit.")
+    result = await call_model(system, history, REPLY_SCHEMA, failed=FAILED_CHAT)
 
     text = REF_IN_TEXT.sub("", str(result.get("reply") or "")).strip()
     if not text:
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Becoming AI couldn't finish that response. Your message is saved. Try again, and this won't count towards your limit.")
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, FAILED_CHAT)
     based_on, seen = [], set()
     for ref in result.get("based_on") or []:
         item = ctx.items.get(str(ref).strip().strip("[]"))
@@ -522,11 +539,7 @@ async def _answer(db, user, mine: dict, conversation: dict, messages: list[dict]
     if first_answer and len(title) >= 3:
         updates["title"] = title
     await db.ai_conversations.update_one({"_id": conversation["_id"]}, {"$set": updates})
-    await db.ai_usage.update_one(
-        {"owner_id": user["_id"], "day": iso(today)},
-        {"$inc": {"messages": 1}, "$setOnInsert": {"owner_id": user["_id"], "day": iso(today)}},
-        upsert=True,
-    )
+    await record_use(db, user["_id"], today)
     return doc
 
 

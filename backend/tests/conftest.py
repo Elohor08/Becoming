@@ -35,6 +35,7 @@ from app.routers.partners import router as partners_router
 from app.routers.challenges import router as challenges_router
 from app.routers.ai import router as ai_router
 from app.routers.ai_memory import router as ai_memory_router
+from app.routers.ai_assist import router as ai_assist_router
 from app.routers.reports import router as reports_router
 from app.services import rate_limit
 from tests.fakedb import FakeDB
@@ -85,7 +86,7 @@ def client(db, outbox, monkeypatch):
     app = FastAPI()
     app.include_router(auth.router)
     app.include_router(onboarding_router)
-    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router, follows_router, posts_router, community_router, circles_router, comments_router, circle_admin_router, notifications_router, reports_router, messages_router, partners_router, challenges_router, ai_router, ai_memory_router):
+    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router, follows_router, posts_router, community_router, circles_router, comments_router, circle_admin_router, notifications_router, reports_router, messages_router, partners_router, challenges_router, ai_router, ai_memory_router, ai_assist_router):
         app.include_router(extra)
     app.state.db = db
     return TestClient(app)

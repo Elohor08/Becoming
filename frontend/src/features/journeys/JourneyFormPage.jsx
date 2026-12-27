@@ -5,6 +5,7 @@ import Landscape from "../../components/brand/Landscape";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Checkbox, Dialog, Input, ProgressSegments, Select, Textarea, UploadButton, useToast } from "../../components/ui";
 import JourneyLandscape from "./JourneyLandscape";
+import JourneyDraft, { ModeSwitch } from "../ai/JourneyDraft";
 import { CATEGORIES } from "../../lib/categories";
 import { localToday } from "../../lib/dates";
 import {
@@ -24,7 +25,7 @@ import {
  * Create a journey (CreateJourney.html / CreateJourneyM.html), and edit one
  * at /journeys/:id/edit. The cover is one of the four landscape scenes or an
  * uploaded picture. "Save as draft" is left out: status "Not started" does the
- * same job. "With Becoming AI" waits for Becoming AI.
+ * same job. "With Becoming AI" (?ai=1) opens the AI draft instead.
  */
 const EMPTY = {
   title: "",
@@ -194,6 +195,13 @@ function Preview({ form, milestoneCount }) {
 }
 
 export default function JourneyFormPage() {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  if (!id && params.get("ai")) return <JourneyDraft />;
+  return <JourneyForm />;
+}
+
+function JourneyForm() {
   const { id } = useParams();
   const editing = Boolean(id);
   const [params] = useSearchParams();
@@ -381,9 +389,16 @@ export default function JourneyFormPage() {
             {editing ? "Edit" : "New journey"}
           </span>
         </nav>
-        <div className="hidden py-1 md:block">
-          <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">{heading}</h1>
-          {form.aspiration && <p className="m-0 mt-1 text-sm text-ink-2">From aspiration: {form.aspiration}</p>}
+        <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:py-1">
+          <div className="hidden md:block">
+            <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">{heading}</h1>
+            {form.aspiration && <p className="m-0 mt-1 text-sm text-ink-2">From aspiration: {form.aspiration}</p>}
+          </div>
+          {!editing && (
+            <div className="px-4 pt-3 md:px-0 md:pt-0">
+              <ModeSwitch ai={false} />
+            </div>
+          )}
         </div>
 
         {errors.form && (

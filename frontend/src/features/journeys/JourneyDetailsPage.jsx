@@ -9,6 +9,8 @@ import CreateGoalDialog from "../goals/CreateGoalDialog";
 import MilestoneDialog from "../goals/MilestoneDialog";
 import MilestoneComplete from "../goals/MilestoneComplete";
 import { getJourney, updateJourney } from "./journeyService";
+import CompanionIcon from "../../components/brand/CompanionIcon";
+import SuggestPanel from "../ai/SuggestPanel";
 
 /**
  * Journey details. Desktop: JourneyDetails.html. Phone: JourneyDetailsM.html.
@@ -245,6 +247,7 @@ export default function JourneyDetailsPage() {
   const [goalOpen, setGoalOpen] = useState(false);
   const [reaching, setReaching] = useState(null);
   const [celebrating, setCelebrating] = useState(null);
+  const [asking, setAsking] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -316,21 +319,41 @@ export default function JourneyDetailsPage() {
           >
             <ArrowLeft size={20} strokeWidth={1.8} aria-hidden="true" />
           </button>
+          <span className="flex gap-2">
+            <button
+              type="button"
+              aria-label="Ask Becoming AI"
+              onClick={() => setAsking(true)}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ai"
+            >
+              <CompanionIcon size={18} strokeWidth={2} />
+            </button>
+            <Link
+              to={`/journeys/${journey.id}/edit`}
+              aria-label="Edit journey"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-navy"
+            >
+              <Pencil size={18} strokeWidth={1.8} aria-hidden="true" />
+            </Link>
+          </span>
+        </div>
+        <div className="absolute right-8 top-8 hidden items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-ai-border bg-ai-tint px-4 text-[13px] font-bold text-ai hover:bg-white"
+          >
+            <CompanionIcon size={15} strokeWidth={2} />
+            Ask Becoming AI
+          </button>
           <Link
             to={`/journeys/${journey.id}/edit`}
-            aria-label="Edit journey"
-            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-navy"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-bold text-navy no-underline hover:bg-white"
           >
-            <Pencil size={18} strokeWidth={1.8} aria-hidden="true" />
+            <Pencil size={15} strokeWidth={1.9} aria-hidden="true" />
+            Edit journey
           </Link>
         </div>
-        <Link
-          to={`/journeys/${journey.id}/edit`}
-          className="absolute right-8 top-8 hidden h-10 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-bold text-navy no-underline hover:bg-white md:inline-flex"
-        >
-          <Pencil size={15} strokeWidth={1.9} aria-hidden="true" />
-          Edit journey
-        </Link>
 
         <div className="absolute inset-x-5 top-[68px] flex flex-col gap-1 md:left-9 md:right-auto md:top-8 md:max-w-[520px] md:gap-2.5">
           {chip && (
@@ -401,6 +424,7 @@ export default function JourneyDetailsPage() {
         }}
       />
       <MilestoneComplete milestone={celebrating} onClose={() => setCelebrating(null)} />
+      <SuggestPanel open={asking} onClose={() => setAsking(false)} journey={journey} onSaved={load} />
     </div>
   );
 }

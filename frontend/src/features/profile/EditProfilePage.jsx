@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, Lock, Route } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Input, Select, Skeleton, Switch, Textarea, initials, useToast } from "../../components/ui";
+import { Avatar, Button, Input, Select, Skeleton, Switch, Textarea, UploadButton, useToast } from "../../components/ui";
+import { apiRequest } from "../../services/api";
+import { PICTURE_TYPES, useFileUrl } from "../../services/files";
+import ChangePhotoDialog from "./ChangePhotoDialog";
 import { CATEGORIES } from "../../lib/categories";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { useAccount } from "../auth/AccountContext";
@@ -12,8 +15,9 @@ import { getMyProfile, listIdentities, listJourneys, saveMyProfile } from "./pro
 
 /**
  * design/screens/07-timeline-profile-settings/EditProfile.html and EditProfileM.html.
- * Photo and cover uploads come with file storage; for now the cover is one of
- * the four landscapes and the avatar shows your initials.
+ * The photo is saved straight away from its own dialog (ChangePhoto.html);
+ * the cover (an uploaded picture or one of the four landscapes) saves with
+ * the rest of the form.
  */
 const CARD = "rounded-dialog border border-edge bg-white shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 const SCENES = [
@@ -42,7 +46,9 @@ export default function EditProfilePage() {
   const desktop = useIsDesktop();
   const navigate = useNavigate();
   const toast = useToast();
-  const { refresh } = useAccount();
+  const { refresh, setUser } = useAccount();
+  const [photoFile, setPhotoFile] = useState(null);
+  const photoInput = useRef(null);
   const [form, setForm] = useState(null);
   const [identities, setIdentities] = useState([]);
   const [journeys, setJourneys] = useState([]);
@@ -66,6 +72,24 @@ export default function EditProfilePage() {
       .catch((err) => setErrors({ form: err.message }));
   }, []);
 
+  const coverUrl = useFileUrl(form?.cover_id);
+
+  function photoSaved(photoId) {
+    setForm((f) => ({ ...f, photo_id: photoId }));
+    setUser((u) => (u ? { ...u, photo_id: photoId } : u));
+    setPhotoFile(null);
+  }
+
+  async function removePhoto() {
+    try {
+      await apiRequest("/api/profile/me/photo", { method: "PUT", body: JSON.stringify({ upload_id: null }) });
+      photoSaved(null);
+      toast.show("Profile photo removed.");
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    }
+  }
+
   const set = (field) => (event) => setForm((f) => ({ ...f, [field]: event.target.value }));
   const setLink = (field) => (event) => setForm((f) => ({ ...f, links: { ...f.links, [field]: event.target.value } }));
   const toggle = (field, value) =>
@@ -79,7 +103,7 @@ export default function EditProfilePage() {
     if (Object.keys(problems).length) return;
     setSaving(true);
     try {
-      await saveMyProfile({ ...form, headline_identity_id: form.headline_identity_id || null });
+      await saveMyProfile({ ...form, headline_identity_id: form.headline_identity_id || null, cover_upload_id: form.cover_id || null });
       await refresh();
       toast.show("Profile saved.");
       navigate("/profile");
@@ -129,11 +153,9 @@ export default function EditProfilePage() {
     <div className="flex flex-col gap-2">
       <span className="text-meta font-medium text-ink-2">How others see you</span>
       <div className={`overflow-hidden ${CARD}`}>
-        <Landscape variant={form.cover_colour} className="h-[64px]" />
+        <Landscape variant={form.cover_colour} photo={form.cover_id ? coverUrl ?? undefined : undefined} className="h-[64px]" />
         <div className="flex flex-col gap-1 px-4 pb-4">
-          <span className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full border-[3px] border-white bg-navy font-display text-lg font-extrabold text-cream">
-            {initials(form.name)}
-          </span>
+          <Avatar name={form.name} photoId={form.photo_id} size="lg" className="-mt-7 border-[3px] border-white font-display !text-lg font-extrabold" />
           <span className="mt-1.5 text-[15px] font-semibold text-navy">{form.name || "Your name"}</span>
           {(form.bio || headline) && <span className="text-meta leading-snug text-ink-2">{form.bio || headline}</span>}
           <span className="text-xs text-ink-3">{[form.location, form.links.website].filter(Boolean).join(" · ") || `@${form.username}`}</span>
@@ -195,25 +217,64 @@ export default function EditProfilePage() {
         <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(0,1fr)_340px] md:gap-4">
           <div className="flex min-w-0 flex-col gap-3 md:gap-4">
             <section aria-label="Cover and photo" className="overflow-hidden bg-white md:rounded-dialog md:border md:border-edge md:shadow-[0_6px_22px_rgba(20,33,61,.05)]">
-              <Landscape variant={form.cover_colour} className="h-[130px] md:h-[160px]" />
+              <Landscape variant={form.cover_colour} photo={form.cover_id ? coverUrl ?? undefined : undefined} className="h-[130px] md:h-[160px]" />
               <div className="flex flex-col gap-4 px-4 pb-5 md:flex-row md:items-end md:justify-between md:px-6">
                 <div className="flex items-end gap-4">
-                  <span className="-mt-11 flex h-[92px] w-[92px] flex-none items-center justify-center rounded-full border-4 border-white bg-navy font-display text-[30px] font-extrabold text-cream">
-                    {initials(form.name)}
-                  </span>
-                  <span className="pb-1 text-xs leading-snug text-ink-3">Photo uploads are coming soon. For now your initials show.</span>
+                  <Avatar name={form.name} photoId={form.photo_id} size="lg" className="-mt-11 !h-[92px] !w-[92px] border-4 border-white font-display !text-[30px] font-extrabold" />
+                  <div className="flex flex-col gap-2 pb-1">
+                    <span className="text-meta font-medium text-navy">Profile photo</span>
+                    <div className="flex flex-wrap gap-2">
+                      <Button variant="secondary" size="sm" onClick={() => photoInput.current?.click()}>
+                        Upload new photo
+                      </Button>
+                      {form.photo_id && (
+                        <Button variant="ghost" size="sm" onClick={removePhoto}>
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+                    <span className="text-xs leading-snug text-ink-3">JPG, PNG or HEIC, up to 10 MB.</span>
+                    <input
+                      ref={photoInput}
+                      type="file"
+                      accept={PICTURE_TYPES}
+                      className="hidden"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      onChange={(event) => {
+                        const file = event.target.files?.[0];
+                        event.target.value = "";
+                        if (file) setPhotoFile(file);
+                      }}
+                    />
+                  </div>
                 </div>
                 <fieldset className="m-0 border-0 p-0">
                   <legend className="mb-2 text-meta font-medium text-navy">Cover</legend>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <UploadButton
+                      purpose="cover"
+                      onUploaded={(upload) => setForm((f) => ({ ...f, cover_id: upload.id }))}
+                      className="inline-flex h-9 items-center rounded-full border border-field bg-white px-3.5 text-[13px] font-semibold text-navy hover:bg-hover disabled:opacity-60"
+                    >
+                      {form.cover_id ? "Change cover" : "Upload cover"}
+                    </UploadButton>
+                    {form.cover_id && (
+                      <button type="button" onClick={() => setForm((f) => ({ ...f, cover_id: null }))} className="h-9 rounded-full px-3 text-[13px] text-ink-3 hover:bg-hover hover:text-navy">
+                        Remove cover
+                      </button>
+                    )}
+                  </div>
+                  <span className="mb-2 block text-xs text-ink-3">Or a scene</span>
                   <div className="flex gap-2">
                     {SCENES.map((scene) => (
                       <button
                         key={scene.key}
                         type="button"
                         aria-label={`${scene.label} cover`}
-                        aria-pressed={form.cover_colour === scene.key}
-                        onClick={() => setForm((f) => ({ ...f, cover_colour: scene.key }))}
-                        className={`h-10 w-14 overflow-hidden rounded-row border-2 ${form.cover_colour === scene.key ? "border-navy" : "border-transparent"}`}
+                        aria-pressed={!form.cover_id && form.cover_colour === scene.key}
+                        onClick={() => setForm((f) => ({ ...f, cover_colour: scene.key, cover_id: null }))}
+                        className={`h-10 w-14 overflow-hidden rounded-row border-2 ${!form.cover_id && form.cover_colour === scene.key ? "border-navy" : "border-transparent"}`}
                       >
                         <Landscape variant={scene.key} className="h-full" />
                       </button>
@@ -396,6 +457,12 @@ export default function EditProfilePage() {
           {desktop && <aside className="sticky top-6">{preview}</aside>}
         </div>
       </div>
+      <ChangePhotoDialog
+        file={photoFile}
+        onClose={() => setPhotoFile(null)}
+        onSaved={photoSaved}
+        onChooseAnother={() => photoInput.current?.click()}
+      />
     </>
   );
 }

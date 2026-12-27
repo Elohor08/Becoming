@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Pencil, Plus } from "lucide-react";
-import Landscape, { journeyStops } from "../../components/brand/Landscape";
+import { journeyStops } from "../../components/brand/Landscape";
+import JourneyLandscape from "./JourneyLandscape";
 import { Button, Skeleton, useToast } from "../../components/ui";
 import { dueLabel, longDate, monthLabel, shortDate, timeUntil } from "../../lib/dates";
 import CreateGoalDialog from "../goals/CreateGoalDialog";
 import MilestoneDialog from "../goals/MilestoneDialog";
+import MilestoneComplete from "../goals/MilestoneComplete";
 import { getJourney, updateJourney } from "./journeyService";
 
 /**
@@ -242,6 +244,7 @@ export default function JourneyDetailsPage() {
   const [error, setError] = useState(null);
   const [goalOpen, setGoalOpen] = useState(false);
   const [reaching, setReaching] = useState(null);
+  const [celebrating, setCelebrating] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -302,7 +305,7 @@ export default function JourneyDetailsPage() {
   return (
     <div className="mx-auto flex max-w-content flex-col md:px-8 md:pb-16 md:pt-6">
       <section aria-labelledby="journey-title" className="relative overflow-hidden md:rounded-hero">
-        <Landscape variant={journey.scene} path stops={stops} className="h-[330px] md:h-[520px]" />
+        <JourneyLandscape coverId={journey.cover_id} variant={journey.scene} path stops={stops} className="h-[330px] md:h-[520px]" />
 
         <div className="absolute inset-x-3 top-3 flex items-center justify-between md:hidden">
           <button
@@ -336,12 +339,12 @@ export default function JourneyDetailsPage() {
           <h1
             id="journey-title"
             className={`m-0 font-display text-[34px] font-extrabold leading-none tracking-[-0.03em] md:text-[56px] md:leading-[.98] md:tracking-[-0.035em] ${
-              journey.scene === "night" ? "text-cream" : "text-navy"
+              journey.scene === "night" || journey.cover_id ? "text-cream [text-shadow:0_1px_12px_rgba(0,0,0,.35)]" : "text-navy"
             }`}
           >
             {journey.title}
           </h1>
-          <p className={`m-0 text-sm font-semibold md:text-[17px] md:font-normal ${journey.scene === "night" ? "text-cream/85" : "text-navy/80 md:text-navy/85"}`}>
+          <p className={`m-0 text-sm font-semibold md:text-[17px] md:font-normal ${journey.scene === "night" || journey.cover_id ? "text-cream/90 [text-shadow:0_1px_10px_rgba(0,0,0,.35)]" : "text-navy/80 md:text-navy/85"}`}>
             <span className="md:hidden">{phoneHeroLine(journey)}</span>
             <span className="max-md:hidden">{heroLine(journey)}</span>
           </p>
@@ -389,12 +392,15 @@ export default function JourneyDetailsPage() {
         milestone={reaching}
         goalTitle={reaching?.goal_title}
         onClose={() => setReaching(null)}
-        onSaved={() => {
+        onSaved={(result) => {
+          const wasDone = reaching?.done;
           setReaching(null);
-          toast.show("Stop reached. Onward.");
+          if (result?.done && !wasDone) setCelebrating(result);
+          else toast.show("Milestone saved.");
           load();
         }}
       />
+      <MilestoneComplete milestone={celebrating} onClose={() => setCelebrating(null)} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Plus, Search } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
-import { Button, Skeleton } from "../../components/ui";
+import { Button, EmptyState, LoadError, Skeleton } from "../../components/ui";
 import JourneyCard, { NewJourneyCard } from "./JourneyCard";
 import { journeysShortSummary, journeysSummary } from "./journeyLabels";
 import { listJourneys } from "./journeyService";
@@ -163,14 +163,21 @@ export default function JourneysPage() {
         </div>
 
         {error && !journeys ? (
-          <div role="alert" className="flex flex-col items-start gap-3 rounded-[24px] bg-white p-5">
-            <p className="m-0 text-[15px] text-ink-2">We couldn't load your journeys. {error}</p>
-            <Button size="sm" onClick={load}>
-              Try again
-            </Button>
-          </div>
+          <LoadError what="your journeys" onRetry={load} />
         ) : !journeys ? (
           <ListSkeleton />
+        ) : all.length === 0 && !query ? (
+          <EmptyState
+            title="No journeys yet"
+            className="rounded-[24px] bg-white"
+            action={
+              <Button size="sm" to="/journeys/new">
+                Create a journey
+              </Button>
+            }
+          >
+            Every meaningful change starts with a decision. Create your first journey.
+          </EmptyState>
         ) : (
           <ul className="m-0 grid list-none grid-cols-1 gap-4 p-0 md:grid-cols-[repeat(auto-fill,minmax(340px,1fr))] md:gap-6">
             {shown.map((journey) => (

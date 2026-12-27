@@ -1,7 +1,7 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { Bell, MessageSquare, Plus, Search } from "lucide-react";
 import SunLogo from "../brand/SunLogo";
-import { initials } from "../ui/Avatar";
+import Avatar from "../ui/Avatar";
 import { useCreate } from "./CreateMenu";
 import IconLinkButton from "./IconLinkButton";
 import { TOP_NAV } from "./navItems";
@@ -56,9 +56,9 @@ export default function TopNav({ user, counts = {} }) {
           <Link
             to="/profile"
             aria-label="Your profile"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-navy text-[13px] font-bold text-cream no-underline"
+            className="flex h-10 w-10 flex-none items-center justify-center rounded-full no-underline"
           >
-            {user ? initials(user.name) : ""}
+            {user && <Avatar name={user.name} photoId={user.photo_id} />}
           </Link>
           <button
             type="button"

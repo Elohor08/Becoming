@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.deps import CurrentUser
 from app.routers.journeys import add_goal, milestone_out
+from app.routers.uploads import remove_evidence_of
 from app.services.activity import record
 from app.services.days import Today, iso, today_in
 from app.services.owned import get_owned
@@ -192,6 +193,7 @@ async def complete_goal(goal_id: str, data: GoalComplete, user: CurrentUser, tod
 async def delete_goal(goal_id: str, user: CurrentUser, request: Request):
     db = request.app.state.db
     goal = await get_owned(db.goals, goal_id, user, "goal")
+    await remove_evidence_of(db, [m async for m in db.milestones.find({"goal_id": goal["_id"], "owner_id": user["_id"]})])
     await db.milestones.delete_many({"goal_id": goal["_id"], "owner_id": user["_id"]})
     await db.tasks.update_many({"goal_id": goal["_id"], "owner_id": user["_id"]}, {"$set": {"goal_id": None}})
     await db.goals.delete_many({"_id": goal["_id"]})

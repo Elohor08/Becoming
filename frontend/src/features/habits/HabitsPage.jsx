@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import { useCreate } from "../../components/layout/CreateMenu";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Skeleton, useToast } from "../../components/ui";
+import { Button, LoadError, Skeleton, useToast } from "../../components/ui";
 import { localToday, parseDay } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { HabitList, MonthGrid, WeekGrid } from "./HabitGrids";
@@ -252,17 +252,7 @@ export default function HabitsPage() {
         </div>
 
         {error && !grid ? (
-          <div
-            role="alert"
-            className="mx-4 my-4 flex flex-col items-start gap-3 rounded-dialog bg-white p-5 md:mx-0"
-          >
-            <p className="m-0 text-[15px] text-ink-2">
-              We couldn't load your habits. {error}
-            </p>
-            <Button size="sm" onClick={load}>
-              Try again
-            </Button>
-          </div>
+          <LoadError what="your habits" onRetry={load} className="mx-4 my-4 md:mx-0" />
         ) : !grid ? (
           <PageSkeleton />
         ) : empty ? (
@@ -273,11 +263,11 @@ export default function HabitsPage() {
               No habits yet
             </h2>
             <p className="m-0 text-[15px] text-ink-2">
-              Pick one small thing you'd like to do regularly. You can always
-              add more.
+              Small actions can lead to meaningful change. Create your first
+              habit.
             </p>
             <Button size="sm" onClick={() => openCreate("habit")}>
-              Add your first habit
+              Create a habit
             </Button>
           </div>
         ) : (

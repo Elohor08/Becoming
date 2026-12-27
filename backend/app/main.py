@@ -20,6 +20,7 @@ from app.routers.weekly_goals import router as weekly_goals_router
 from app.routers.profile import router as profile_router
 from app.routers.settings import router as settings_router
 from app.routers.timeline import router as timeline_router
+from app.routers.uploads import router as uploads_router
 from app.routers.vision import router as vision_router
 
 app = FastAPI(
@@ -44,6 +45,7 @@ app.include_router(profile_router)
 app.include_router(timeline_router)
 app.include_router(settings_router)
 app.include_router(vision_router)
+app.include_router(uploads_router)
 
 app.add_middleware(
     CORSMiddleware,

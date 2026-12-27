@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { ExternalLink, Flag, Lock, MapPin, Pencil } from "lucide-react";
 import { identityHeading } from "../../lib/identity";
-import Landscape, { journeyStops } from "../../components/brand/Landscape";
-import { Button, initials } from "../../components/ui";
+import { journeyStops } from "../../components/brand/Landscape";
+import JourneyLandscape from "../journeys/JourneyLandscape";
+import { EvidenceChips } from "../goals/Evidence";
+import { Avatar, Button } from "../../components/ui";
 import { categoryLabel } from "../../lib/categories";
 import { longDate } from "../../lib/dates";
 import { countStops, stopBadge } from "../journeys/journeyLabels";
@@ -30,7 +32,7 @@ function JourneyTile({ journey, linkable }) {
   const body = (
     <>
       <div className="relative">
-        <Landscape variant={journey.scene} path stops={stops} className="h-[110px]" />
+        <JourneyLandscape coverId={journey.cover_id} variant={journey.scene} path stops={stops} className="h-[110px]" />
         <span className="absolute left-3 top-2.5 rounded-[14px] bg-white/[.92] px-2.5 py-1 text-xs font-bold text-navy">{stopBadge(journey)}</span>
       </div>
       <span className="block px-3.5 pb-3.5 pt-3 font-display text-[15px] font-bold leading-snug text-navy">{journey.title}</span>
@@ -56,15 +58,15 @@ export default function ProfileView({ profile, desktop, actions = null, children
     <div className="mx-auto flex max-w-content flex-col md:px-8 md:pb-16 md:pt-6">
       <section aria-label="Profile" className="relative">
         <div className="overflow-hidden md:rounded-hero">
-          <Landscape variant={profile.cover_colour} path className="h-[190px] md:h-[260px]" />
+          <JourneyLandscape coverId={profile.cover_id} variant={profile.cover_colour} path={!profile.cover_id} className="h-[190px] md:h-[260px]" />
         </div>
         <div className="relative px-4 md:px-8">
-          <span
-            aria-hidden="true"
-            className="-mt-[66px] flex h-[124px] w-[124px] items-center justify-center rounded-full border-[5px] border-cream bg-navy font-display text-[40px] font-extrabold text-cream md:-mt-[78px] md:h-[150px] md:w-[150px] md:text-[48px]"
-          >
-            {initials(profile.name)}
-          </span>
+          <Avatar
+            name={profile.name}
+            photoId={profile.photo_id}
+            size="lg"
+            className="-mt-[66px] !h-[124px] !w-[124px] border-[5px] border-cream font-display !text-[40px] font-extrabold md:-mt-[78px] md:!h-[150px] md:!w-[150px] md:!text-[48px]"
+          />
           {actions && <div className="mt-3 flex flex-wrap gap-2 md:absolute md:right-8 md:top-[104px] md:mt-0">{actions}</div>}
           <h1 className="mb-0 mt-3 font-display text-[30px] font-extrabold leading-tight tracking-[-0.025em] text-navy md:text-[42px]">{profile.name}</h1>
           {(profile.headline || profile.bio) && (
@@ -140,6 +142,7 @@ export default function ProfileView({ profile, desktop, actions = null, children
                       <span className="text-meta text-ink-3">
                         {stop.journey_title} · {longDate(stop.date)}
                       </span>
+                      <EvidenceChips files={stop.evidence} className="mt-1" />
                     </span>
                   </li>
                 ))}

@@ -18,6 +18,7 @@ from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.services.activity import record
 from app.services.days import Today, iso
+from app.routers.uploads import evidence_out, owned_upload, remove_evidence_of, remove_upload_id
 from app.services.owned import get_owned
 from app.services.progress import goal_status, ordered, progress_by_journey, stops_for, summary
 
@@ -85,6 +86,8 @@ class JourneyDetailsInput(JourneyInput):
     why: str | None = Field(default=None, max_length=1000)
     status: Status = "active"
     scene: Literal["sunrise", "day", "dusk", "night"] | None = None
+    # An uploaded cover picture (purpose "journey_cover"); shown instead of the scene.
+    cover_upload_id: str | None = None
     start_date: str | None = None
     target_date: str | None = None
     identity_id: str | None = None
@@ -145,6 +148,7 @@ def journey_out(doc: dict) -> dict:
         "aspiration": doc.get("aspiration"),
         "identity_id": str(doc["identity_id"]) if doc.get("identity_id") else None,
         "scene": doc.get("scene", "sunrise"),
+        "cover_id": str(doc["cover_upload_id"]) if doc.get("cover_upload_id") else None,
         "visibility": doc.get("visibility", "private"),
         "status": doc.get("status", "active"),
         "completed_on": doc.get("completed_on"),
@@ -157,6 +161,11 @@ async def _identity_id(db, identity_id: str | None, user: dict):
         return None
     identity = await get_owned(db.identities, identity_id, user, "identity")
     return identity["_id"]
+
+
+async def _cover_id(db, upload_id: str | None, user: dict):
+    doc = await owned_upload(db, upload_id, user, "journey_cover")
+    return doc["_id"] if doc else None
 
 
 async def create_journey_for(db, user: dict, data: JourneyInput, today: date | None = None) -> dict:
@@ -176,6 +185,7 @@ async def create_journey_for(db, user: dict, data: JourneyInput, today: date | N
         "target_date": details.target_date if details else None,
         "identity_id": await _identity_id(db, details.identity_id, user) if details else None,
         "scene": (details.scene if details and details.scene else None) or SCENES[existing % len(SCENES)],
+        "cover_upload_id": (await _cover_id(db, details.cover_upload_id, user)) if details else None,
         # Journeys are private unless the owner changes it (BACKEND.md).
         "visibility": details.visibility if details else "private",
         "status": status_value,
@@ -234,6 +244,7 @@ def milestone_out(doc: dict) -> dict:
         "completed_on": doc.get("completed_on"),
         "done": doc.get("completed_on") is not None,
         "on_timeline": doc.get("on_timeline", False),
+        "evidence": evidence_out(doc),
         # The private note goes only to its owner, and only on the milestone itself.
         "note": doc.get("note"),
     }
@@ -326,8 +337,11 @@ async def update_journey(journey_id: str, data: JourneyDetailsInput, user: Curre
         "target_month": data.target_date[:7] if data.target_date else data.target_month,
         "identity_id": await _identity_id(db, data.identity_id, user),
         "scene": data.scene or journey.get("scene", "sunrise"),
+        "cover_upload_id": await _cover_id(db, data.cover_upload_id, user),
         "visibility": data.visibility,
     }
+    if journey.get("cover_upload_id") and journey["cover_upload_id"] != changes["cover_upload_id"]:
+        await remove_upload_id(db, journey["cover_upload_id"], user["_id"])  # The old picture goes.
     if data.status == "completed" and journey.get("status") != "completed":
         changes["completed_on"] = iso(today)
         await record(db, user["_id"], "journey_completed", journey_id=journey["_id"])
@@ -346,6 +360,8 @@ async def delete_journey(journey_id: str, user: CurrentUser, request: Request):
     just no longer linked to it."""
     db = request.app.state.db
     journey = await get_owned(db.journeys, journey_id, user, "journey")
+    await remove_evidence_of(db, [m async for m in db.milestones.find({"journey_id": journey["_id"], "owner_id": user["_id"]})])
+    await remove_upload_id(db, journey.get("cover_upload_id"), user["_id"])
     await db.milestones.delete_many({"journey_id": journey["_id"], "owner_id": user["_id"]})
     await db.goals.delete_many({"journey_id": journey["_id"], "owner_id": user["_id"]})
     await db.habits.update_many({"journey_id": journey["_id"], "owner_id": user["_id"]}, {"$set": {"journey_id": None}})

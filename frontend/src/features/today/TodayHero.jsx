@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { MessageSquare } from "lucide-react";
 import Landscape, { PATH_POINTS } from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
-import { initials } from "../../components/ui/Avatar";
+import Avatar from "../../components/ui/Avatar";
 import { greeting, numberWord } from "../../lib/dates";
 
 /** The sky follows the member's clock: sunrise in the morning, day, then dusk. */
@@ -29,7 +29,7 @@ function progressLine(done, total) {
   return `${numberWord(done)} ${done === 1 ? "step" : "steps"} done already today.`;
 }
 
-export default function TodayHero({ name, dateLabel, statement, done = 0, total = 0 }) {
+export default function TodayHero({ name, photoId, dateLabel, statement, done = 0, total = 0 }) {
   const firstName = (name || "").split(" ")[0];
   const title = `${greeting()}${firstName ? `, ${firstName}` : ""}.`;
   const scene = sceneFor();
@@ -53,9 +53,9 @@ export default function TodayHero({ name, dateLabel, statement, done = 0, total 
           <Link
             to="/profile"
             aria-label="Your profile"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-[13px] font-bold text-cream no-underline"
+            className="flex h-10 w-10 items-center justify-center rounded-full no-underline"
           >
-            {initials(name || "")}
+            <Avatar name={name || ""} photoId={photoId} />
           </Link>
         </div>
       </div>

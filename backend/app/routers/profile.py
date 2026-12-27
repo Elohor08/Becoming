@@ -14,6 +14,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.categories import check_categories
 from app.deps import CurrentUser
+from app.routers.uploads import evidence_out, owned_upload, remove_upload_id
 from app.services.owned import object_id
 from app.services.progress import progress_by_journey
 from app.usernames import is_taken, normalise, username_problem
@@ -54,6 +55,8 @@ class ProfileInput(BaseModel):
     interests: list[str] = Field(default_factory=list, max_length=10)
     links: Links = Field(default_factory=Links)
     cover_colour: Literal["sunrise", "day", "dusk", "night"] = "sunrise"
+    # An uploaded cover (purpose "cover"); shown instead of the scene.
+    cover_upload_id: str | None = None
     featured_journey_ids: list[str] = Field(default_factory=list, max_length=MAX_FEATURED)
     sections: dict[str, bool] = Field(default_factory=dict)
     visibility: Literal["public", "private"] = "public"
@@ -107,6 +110,8 @@ def own_profile(user: dict, profile: dict) -> dict:
         "interests": profile.get("interests", []),
         "links": {key: (profile.get("links") or {}).get(key) for key in ("website", "github", "linkedin")},
         "cover_colour": profile.get("cover_colour", "sunrise"),
+        "cover_id": str(profile["cover_upload_id"]) if profile.get("cover_upload_id") else None,
+        "photo_id": str(user["photo_id"]) if user.get("photo_id") else None,
         "featured_journey_ids": [str(j) for j in profile.get("featured_journey_ids", [])],
         "sections": _sections(profile),
         "visibility": profile.get("visibility", "public"),
@@ -148,6 +153,9 @@ async def save_my_profile(data: ProfileInput, user: CurrentUser, request: Reques
             raise HTTPException(status_code=422, detail=f"“{journey['title']}” is private. Make it public to feature it.")
         featured.append(oid)
 
+    cover = await owned_upload(db, data.cover_upload_id, user, "cover")
+    old_profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
+
     try:
         await db.users.update_one({"_id": user["_id"]}, {"$set": user_changes})
     except DuplicateKeyError:
@@ -162,14 +170,35 @@ async def save_my_profile(data: ProfileInput, user: CurrentUser, request: Reques
         "interests": data.interests,
         "links": data.links.model_dump(),
         "cover_colour": data.cover_colour,
+        "cover_upload_id": cover["_id"] if cover else None,
         "featured_journey_ids": featured,
         "sections": {**_sections({}), **data.sections},
         "visibility": data.visibility,
         "updated_at": datetime.now(timezone.utc),
     }
     await db.profiles.update_one({"user_id": user["_id"]}, {"$set": changes, "$setOnInsert": {"user_id": user["_id"]}}, upsert=True)
+    if old_profile.get("cover_upload_id") and old_profile["cover_upload_id"] != changes["cover_upload_id"]:
+        await remove_upload_id(db, old_profile["cover_upload_id"], user["_id"])  # The old cover goes.
     profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
     return own_profile(user, profile)
+
+
+class PhotoInput(BaseModel):
+    upload_id: str | None = None
+
+
+@router.put("/me/photo")
+async def set_photo(data: PhotoInput, user: CurrentUser, request: Request):
+    """Sets (or with no upload_id, removes) the profile photo. The browser
+    crops it to a square before uploading; the old photo is deleted."""
+    db = request.app.state.db
+    photo = await owned_upload(db, data.upload_id, user, "photo")
+    new_id = photo["_id"] if photo else None
+    old_id = user.get("photo_id")
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"photo_id": new_id}})
+    if old_id and old_id != new_id:
+        await remove_upload_id(db, old_id, user["_id"])
+    return {"photo_id": str(new_id) if new_id else None}
 
 
 async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
@@ -196,6 +225,7 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
                 "title": j["title"],
                 "category": j["category"],
                 "scene": j.get("scene", "sunrise"),
+                "cover_id": str(j["cover_upload_id"]) if j.get("cover_upload_id") else None,
                 "status": j.get("status", "active"),
                 "featured": j["_id"] in featured_ids,
                 "stops_reached": stops.get("stops_reached", 0),
@@ -214,7 +244,15 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
             if m.get("on_timeline", True) is False:
                 continue
             # Titles and dates only. The "What did it take?" note stays private.
-            stops_reached.append({"id": str(m["_id"]), "title": m["title"], "date": m["completed_on"], "journey_title": titles[m["journey_id"]]})
+            stops_reached.append(
+                {
+                    "id": str(m["_id"]),
+                    "title": m["title"],
+                    "date": m["completed_on"],
+                    "journey_title": titles[m["journey_id"]],
+                    "evidence": evidence_out(m),
+                }
+            )
             if len(stops_reached) >= MAX_STOPS:
                 break
 
@@ -229,6 +267,8 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool) -> dict:
         "joined": owner["created_at"],
         "interests": profile.get("interests", []),
         "cover_colour": profile.get("cover_colour", "sunrise"),
+        "cover_id": str(profile["cover_upload_id"]) if profile.get("cover_upload_id") else None,
+        "photo_id": str(owner["photo_id"]) if owner.get("photo_id") else None,
         "statement": profile.get("statement") if sections["becoming"] and profile.get("statement_public", True) else None,
         "journeys": journey_cards if sections["journeys"] else [],
         "stops_reached": stops_reached if sections["milestones"] else [],

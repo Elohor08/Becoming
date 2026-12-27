@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronRight, Download, Flag, Flame, Lock, Route, SlidersHorizontal, Target, Trophy } from "lucide-react";
+import { BookOpen, ChevronRight, Download, Flag, Flame, Lock, Paperclip, Route, SlidersHorizontal, Target, Trophy } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Checkbox, Dialog, EmptyState, Select, Skeleton } from "../../components/ui";
+import { Button, Checkbox, Dialog, EmptyState, LoadError, Select, Skeleton } from "../../components/ui";
 import { CATEGORIES } from "../../lib/categories";
 import { longDate, monthLabel, shortDate } from "../../lib/dates";
 import { downloadFile } from "../../lib/download";
 import useIsDesktop from "../../lib/useIsDesktop";
+import { EvidenceChips } from "../goals/Evidence";
 import { getTimeline } from "./timelineService";
 
 /**
  * design/screens/07-timeline-profile-settings/Timeline.html, TimelineM.html,
- * TimelineDetail.html and TimelineDetailM.html. Public updates and evidence
- * files come with Community and file storage.
+ * TimelineDetail.html and TimelineDetailM.html. Milestone evidence opens from
+ * the detail view. Public updates come with Community.
  */
 const CARD = "rounded-dialog border border-edge bg-white shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 
@@ -137,6 +138,12 @@ function TimelineRow({ item, last, onOpen, desktop }) {
         </span>
         <h3 className="mb-0 mt-0.5 text-[15px] font-semibold leading-snug text-navy">{item.title}</h3>
         {item.detail && <p className="mb-0 mt-0.5 line-clamp-2 text-meta leading-normal text-ink-2">{item.detail}</p>}
+        {item.evidence?.length > 0 && (
+          <span className="mt-1 inline-flex items-center gap-1 text-xs text-ink-3">
+            <Paperclip size={12} strokeWidth={1.8} aria-hidden="true" />
+            {item.evidence.length === 1 ? "1 piece of evidence" : `${item.evidence.length} pieces of evidence`}
+          </span>
+        )}
       </button>
     </li>
   );
@@ -257,11 +264,7 @@ export default function TimelinePage() {
           </div>
         )}
 
-        {error && (
-          <p role="alert" className="m-0 rounded-field bg-danger-tint px-3 py-2 text-sm text-danger">
-            {error}
-          </p>
-        )}
+        {error && <LoadError what="your timeline" onRetry={() => setFilters((current) => ({ ...current }))} />}
 
         {data ? (
           desktop ? (
@@ -372,6 +375,12 @@ export default function TimelinePage() {
               </span>
             </div>
             {open.detail && <p className="m-0 whitespace-pre-line text-sm leading-relaxed text-ink-2">{open.detail}</p>}
+            {open.evidence?.length > 0 && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-ink-2">Evidence</span>
+                <EvidenceChips files={open.evidence} />
+              </div>
+            )}
             <span className="text-xs text-ink-3">{open.private ? <OnlyYou /> : "Part of a public journey"}</span>
           </div>
         )}

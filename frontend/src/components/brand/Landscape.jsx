@@ -107,6 +107,9 @@ function Stop({ x, y, state, pathColor }) {
  * Height comes from `className` (e.g. "h-[220px] md:h-[330px]"), so it can be
  * responsive. The scene is anchored to the bottom and crops at the sides,
  * like the designs (preserveAspectRatio "xMidYMax slice").
+ *
+ * `photo` (an image address) replaces the drawn sky and hills with an
+ * uploaded cover, darkened a little so the path and stops stay readable.
  */
 export default function Landscape({
   variant = "sunrise",
@@ -114,8 +117,10 @@ export default function Landscape({
   stops = DEFAULT_STOPS,
   className = "h-[330px]",
   title,
+  photo,
 }) {
-  const scene = SCENES[variant] ?? SCENES.sunrise;
+  const scene = photo ? { ...SCENES.night, path: "#FFFFFF" } : SCENES[variant] ?? SCENES.sunrise;
+  const dark = Boolean(photo) || variant === "night";
   const gradientId = `sky-${useId().replace(/:/g, "")}`;
   const [back, middle, front] = scene.hills;
 
@@ -134,14 +139,23 @@ export default function Landscape({
           <stop offset="1" stopColor={scene.sky[1]} />
         </linearGradient>
       </defs>
-      <rect width="1200" height="600" fill={`url(#${gradientId})`} />
-      {scene.stars &&
-        STARS.map(([cx, cy, r]) => (
-          <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill="#FFF7EE" opacity=".8" />
-        ))}
-      <circle cx="880" cy={scene.sun.cy} r={scene.sun.r} fill={scene.sun.fill} />
-      <path d="M0 330 C 200 262 380 250 560 300 S 900 360 1200 280 V600 H0Z" fill={back} />
-      <path d="M0 420 C 220 360 420 380 620 430 S 980 470 1200 400 V600 H0Z" fill={middle} />
+      {photo ? (
+        <>
+          <image href={photo} x="0" y="0" width="1200" height="600" preserveAspectRatio="xMidYMid slice" />
+          <rect width="1200" height="600" fill="#14213D" opacity=".28" />
+        </>
+      ) : (
+        <>
+          <rect width="1200" height="600" fill={`url(#${gradientId})`} />
+          {scene.stars &&
+            STARS.map(([cx, cy, r]) => (
+              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r={r} fill="#FFF7EE" opacity=".8" />
+            ))}
+          <circle cx="880" cy={scene.sun.cy} r={scene.sun.r} fill={scene.sun.fill} />
+          <path d="M0 330 C 200 262 380 250 560 300 S 900 360 1200 280 V600 H0Z" fill={back} />
+          <path d="M0 420 C 220 360 420 380 620 430 S 980 470 1200 400 V600 H0Z" fill={middle} />
+        </>
+      )}
       {path && (
         <g>
           <path
@@ -171,7 +185,7 @@ export default function Landscape({
                   fontFamily="Figtree, system-ui, sans-serif"
                   fontSize="15"
                   fontWeight="700"
-                  fill={variant === "night" || stop.state !== "done" ? "#FFFFFF" : "#14213D"}
+                  fill={dark || stop.state !== "done" ? "#FFFFFF" : "#14213D"}
                 >
                   {stop.label}
                 </text>
@@ -179,7 +193,7 @@ export default function Landscape({
           </g>
         </g>
       )}
-      <path d="M0 520 C 260 478 520 494 760 530 S 1060 566 1200 528 V600 H0Z" fill={front} />
+      {!photo && <path d="M0 520 C 260 478 520 494 760 530 S 1060 566 1200 528 V600 H0Z" fill={front} />}
     </svg>
   );
 }

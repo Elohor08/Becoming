@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { ChevronRight, Flag, Globe, Lock, Target, Trash2, X } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Checkbox, Dialog, Input, ProgressSegments, Select, Textarea, useToast } from "../../components/ui";
+import { Button, Checkbox, Dialog, Input, ProgressSegments, Select, Textarea, UploadButton, useToast } from "../../components/ui";
+import JourneyLandscape from "./JourneyLandscape";
 import { CATEGORIES } from "../../lib/categories";
 import { localToday } from "../../lib/dates";
 import {
@@ -21,8 +22,8 @@ import {
 
 /**
  * Create a journey (CreateJourney.html / CreateJourneyM.html), and edit one
- * at /journeys/:id/edit. Covers are the four landscape scenes until image
- * uploads arrive. "Save as draft" is left out: status "Not started" does the
+ * at /journeys/:id/edit. The cover is one of the four landscape scenes or an
+ * uploaded picture. "Save as draft" is left out: status "Not started" does the
  * same job. "With Becoming AI" waits for Becoming AI.
  */
 const EMPTY = {
@@ -31,6 +32,7 @@ const EMPTY = {
   category: "",
   status: "active",
   scene: "sunrise",
+  cover_id: null,
   why: "",
   identity_id: "",
   aspiration: "",
@@ -42,6 +44,8 @@ const EMPTY = {
 const SECTION = "flex flex-col gap-3.5 border-y border-line bg-white px-4 py-3.5 md:rounded-dialog md:border md:border-edge md:p-5 md:shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 const NEW_IDENTITY = "__new";
 
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
 function Section({ title, intro, children }) {
   return (
     <section className={SECTION} aria-label={title}>
@@ -52,7 +56,7 @@ function Section({ title, intro, children }) {
   );
 }
 
-function CoverPicker({ value, onChange }) {
+function CoverPicker({ value, coverId, onChange, onCover }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-medium text-navy" id="cover-label">
@@ -64,16 +68,33 @@ function CoverPicker({ value, onChange }) {
             key={scene.value}
             type="button"
             role="radio"
-            aria-checked={value === scene.value}
+            aria-checked={!coverId && value === scene.value}
             aria-label={`Cover: ${scene.label}`}
             onClick={() => onChange(scene.value)}
             className={`h-7 w-10 overflow-hidden rounded-[12px] ${
-              value === scene.value ? "outline outline-2 outline-offset-1 outline-navy" : "outline outline-1 outline-field"
+              !coverId && value === scene.value ? "outline outline-2 outline-offset-1 outline-navy" : "outline outline-1 outline-field"
             }`}
           >
             <Landscape variant={scene.value} className="h-7" />
           </button>
         ))}
+        {coverId && (
+          <span className="relative h-7 w-10 overflow-hidden rounded-[12px] outline outline-2 outline-offset-1 outline-navy" role="img" aria-label="Cover: your picture (chosen)">
+            <JourneyLandscape coverId={coverId} className="h-7" />
+          </span>
+        )}
+        <UploadButton
+          purpose="journey_cover"
+          onUploaded={(upload) => onCover(upload.id)}
+          className="h-7 rounded-[12px] border border-field bg-white px-2.5 text-xs text-navy hover:bg-hover disabled:opacity-60"
+        >
+          {coverId ? "Change picture" : "Upload image"}
+        </UploadButton>
+        {coverId && (
+          <button type="button" onClick={() => onCover(null)} className="h-7 rounded-[12px] px-2 text-xs text-ink-3 hover:bg-hover hover:text-navy">
+            Remove picture
+          </button>
+        )}
       </div>
     </div>
   );
@@ -148,7 +169,7 @@ function Preview({ form, milestoneCount }) {
   return (
     <section aria-label="Preview" className="flex flex-col gap-2.5 rounded-dialog border border-edge bg-white p-3 shadow-[0_6px_22px_rgba(20,33,61,.05)]">
       <div className="h-16 overflow-hidden rounded-[12px]">
-        <Landscape variant={form.scene} path stops={[]} className="h-16" />
+        <JourneyLandscape coverId={form.cover_id} variant={form.scene} path stops={[]} className="h-16" />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-meta text-navy">
@@ -181,6 +202,7 @@ export default function JourneyFormPage() {
 
   const [form, setForm] = useState({ ...EMPTY, start_date: localToday(), aspiration: params.get("aspiration") ?? "" });
   const [goals, setGoals] = useState([]);
+  const [parts, setParts] = useState({ goals: 0, milestones: 0 });
   const [habitIds, setHabitIds] = useState([]);
   const [habits, setHabits] = useState([]);
   const [identities, setIdentities] = useState([]);
@@ -207,6 +229,7 @@ export default function JourneyFormPage() {
           category: journey.category,
           status: journey.status,
           scene: journey.scene,
+          cover_id: journey.cover_id ?? null,
           why: journey.why ?? "",
           identity_id: journey.identity_id ?? "",
           aspiration: journey.aspiration ?? "",
@@ -215,6 +238,7 @@ export default function JourneyFormPage() {
           target_month: journey.target_month,
           visibility: journey.visibility,
         });
+        setParts({ goals: journey.goals?.length ?? 0, milestones: journey.stops_total ?? 0, visibility: journey.visibility });
         setLoaded(true);
       })
       .catch((err) => setErrors({ form: err.status === 404 ? "We couldn't find that journey." : err.message }));
@@ -277,6 +301,7 @@ export default function JourneyFormPage() {
       why: form.why || null,
       status: form.status,
       scene: form.scene,
+      cover_upload_id: form.cover_id || null,
       identity_id: form.identity_id || null,
       aspiration: form.aspiration || null,
       start_date: form.start_date || null,
@@ -287,7 +312,14 @@ export default function JourneyFormPage() {
     try {
       if (editing) {
         await updateJourney(id, fields);
-        toast.show("Journey saved.");
+        const moved = parts.visibility && parts.visibility !== form.visibility;
+        toast.show(
+          !moved
+            ? "Journey saved."
+            : form.visibility === "private"
+              ? "Journey is now private. Hidden from your profile."
+              : "Journey is now public. It shows on your profile.",
+        );
         navigate(`/journeys/${id}`);
       } else {
         const journey = await createJourney({
@@ -378,7 +410,12 @@ export default function JourneyFormPage() {
                     ))}
                   </Select>
                 </div>
-                <CoverPicker value={form.scene} onChange={(scene) => setForm((current) => ({ ...current, scene }))} />
+                <CoverPicker
+                  value={form.scene}
+                  coverId={form.cover_id}
+                  onChange={(scene) => setForm((current) => ({ ...current, scene, cover_id: null }))}
+                  onCover={(cover_id) => setForm((current) => ({ ...current, cover_id }))}
+                />
                 <Textarea
                   id="journey-why"
                   label="Why this matters to you"
@@ -578,7 +615,7 @@ export default function JourneyFormPage() {
         onClose={() => setConfirmDelete(false)}
         size="sm"
         title="Delete this journey?"
-        description={`"${form.title}" and its goals and milestones will be gone for good. Habits and tasks stay.`}
+        description={`"${form.title}", its ${plural(parts.goals, "goal")} and ${plural(parts.milestones, "milestone")} will be deleted, with their timeline entries and evidence. Habits and tasks stay. This can't be undone.`}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setConfirmDelete(false)} className="!h-11 flex-1 md:!h-10 md:flex-none">

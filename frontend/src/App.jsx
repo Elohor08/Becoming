@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import AppShell from "./components/layout/AppShell";
 import { ToastProvider } from "./components/ui";
+import OfflineBanner from "./components/layout/OfflineBanner";
 import { AccountProvider } from "./features/auth/AccountContext";
 import AccountGate from "./features/auth/AccountGate";
 import ForgotPasswordPage from "./features/auth/ForgotPasswordPage";
@@ -53,6 +54,7 @@ export default function App() {
     <BrowserRouter>
       <AccountProvider>
         <ToastProvider>
+          <OfflineBanner />
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/organisations" element={<OrganisationsPage />} />

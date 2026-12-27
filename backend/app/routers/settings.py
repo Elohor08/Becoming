@@ -50,6 +50,7 @@ OWNED = [
     ("month_notes", "owner_id"),
     ("vision_boards", "owner_id"),
     ("vision_images", "owner_id"),
+    ("uploads", "owner_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -148,7 +149,11 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
     db = request.app.state.db
     # Photos are stored in Cloudinary too: take them away first.
     photos = [d["public_id"] async for d in db.vision_images.find({"owner_id": user["_id"]})]
-    await asyncio.gather(*(media.destroy(public_id) for public_id in photos))
+    files = [(d["public_id"], d.get("resource", "image")) async for d in db.uploads.find({"owner_id": user["_id"]})]
+    await asyncio.gather(
+        *(media.destroy(public_id) for public_id in photos),
+        *(media.destroy(public_id, resource) for public_id, resource in files),
+    )
     await asyncio.gather(
         *(db[name].delete_many({field: user["_id"]}) for name, field in OWNED),
         db.auth_tokens.delete_many({"user_id": user["_id"]}),

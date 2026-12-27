@@ -305,7 +305,7 @@ export default function TasksPage() {
       ) : status === "done" ? (
         <p className="m-0 px-4 py-6 text-center text-sm text-ink-3">Nothing finished yet. Ticked tasks land here.</p>
       ) : (
-        <EmptyState title="Nothing to do" description="Add a task above, or link one to a journey so it shows up on Today." />
+        <EmptyState title="Nothing to do">Add a task above, or link one to a journey so it shows up on Today.</EmptyState>
       )
     ) : null;
 

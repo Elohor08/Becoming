@@ -248,7 +248,7 @@ export default function VisionReviewPage() {
         onLinked={(saved, journey) => {
           merge(saved);
           setTurning(null);
-          toast.show(`"${journey.title}" created and linked.`);
+          toast.show("Journey created from your aspiration.", { action: { label: "Open", onClick: () => navigate(`/journeys/${journey.id}`) } });
         }}
       />
     </>

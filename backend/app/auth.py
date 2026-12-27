@@ -81,6 +81,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     email_verified: bool = False
     onboarded: bool = False
+    photo_id: str | None = None
     model_config = ConfigDict(extra="ignore")
 
 
@@ -106,6 +107,7 @@ def public_user(user: dict) -> dict:
         "email": user["email"],
         "email_verified": bool(user.get("email_verified")),
         "onboarded": user.get("onboarded_at") is not None,
+        "photo_id": str(user["photo_id"]) if user.get("photo_id") else None,
     }
 
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Eye, Globe, Lock, Plus } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Skeleton, useToast } from "../../components/ui";
+import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
 import { CATEGORIES, categoryLabel } from "../../lib/categories";
 import { updatedAgo } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -100,10 +100,15 @@ export default function VisionBoardsPage() {
   const [creating, setCreating] = useState(false);
   const [defaultPublic, setDefaultPublic] = useState(false);
 
-  useEffect(() => {
+  const load = () => {
+    setError("");
     listBoards()
       .then(setData)
       .catch((err) => setError(err.message));
+  };
+
+  useEffect(() => {
+    load();
     getSettings()
       .then((s) => setDefaultPublic(Boolean(s.privacy.boards_public)))
       .catch(() => {});
@@ -164,10 +169,20 @@ export default function VisionBoardsPage() {
           </section>
         )}
 
-        {error && (
-          <p role="alert" className="m-4 rounded-field bg-danger-tint px-3 py-2 text-sm text-danger md:m-0">
-            {error}
-          </p>
+        {error && !data && <LoadError what="your vision boards" onRetry={load} className="m-4 md:m-0" />}
+
+        {data && data.boards.length === 0 && (
+          <EmptyState
+            title="No vision board yet"
+            className="m-4 rounded-dialog bg-white md:m-0"
+            action={
+              <Button size="sm" onClick={() => setCreating(true)}>
+                Start a vision board
+              </Button>
+            }
+          >
+            Picture the future you want to create. Start building your vision board.
+          </EmptyState>
         )}
 
         {!data && !error && (
@@ -178,12 +193,12 @@ export default function VisionBoardsPage() {
           </div>
         )}
 
-        {data && (
+        {data && data.boards.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-3 md:items-start md:gap-3">
             {data.boards.map((board) => (
               <BoardCard key={board.id} board={board} desktop={desktop} />
             ))}
-            {(desktop || data.boards.length === 0) && (
+            {desktop && (
               <button
                 type="button"
                 onClick={() => setCreating(true)}

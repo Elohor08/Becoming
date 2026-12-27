@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, ChevronRight, Lock, Plus, Route, Search, X } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Skeleton } from "../../components/ui";
+import { Button, LoadError, Skeleton } from "../../components/ui";
 import { localToday, parseDay } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { listEntries } from "./journalService";
@@ -90,13 +90,18 @@ export default function JournalPage() {
   const [searching, setSearching] = useState(false);
   const [promptIndex, setPromptIndex] = useState(() => promptIndexFor(today));
 
-  useEffect(() => {
+  const load = () => {
+    setError("");
     listEntries()
       .then((entries) => {
         setAll(entries);
         setError("");
       })
       .catch((err) => setError(err.message));
+  };
+
+  useEffect(() => {
+    load();
   }, []);
 
   // Searching asks the server, which reads whole entries, not just excerpts.
@@ -151,8 +156,13 @@ export default function JournalPage() {
         <p className="m-0 text-sm text-ink-3">No entries match. Try another word or tag.</p>
       ) : (
         <>
-          <p className="m-0 font-display text-lg font-bold text-navy">Your journal is empty</p>
-          <p className="mx-auto mb-0 mt-1 max-w-sm text-sm text-ink-2">Write a few lines tonight. Only you will ever read them.</p>
+          <p className="m-0 font-display text-lg font-bold text-navy">No journal entries yet</p>
+          <p className="mx-auto mb-0 mt-1 max-w-sm text-sm text-ink-2">
+            Your thoughts, lessons, and experiences are part of your journey. Start documenting them. Only you will ever read them.
+          </p>
+          <Button size="sm" to="/journal/new" className="mt-4">
+            Write your first entry
+          </Button>
         </>
       )}
     </div>
@@ -160,11 +170,15 @@ export default function JournalPage() {
     <Groups entries={entries} desktop={desktop} />
   );
 
-  const errorNote = error && (
-    <p role="alert" className="m-0 rounded-field bg-danger-tint px-3 py-2 text-sm text-danger">
-      {error}
-    </p>
-  );
+  const errorNote =
+    error &&
+    (all ? (
+      <p role="alert" className="m-0 rounded-field bg-danger-tint px-3 py-2 text-sm text-danger">
+        {error}
+      </p>
+    ) : (
+      <LoadError what="your journal" onRetry={load} />
+    ));
 
   if (!desktop) {
     return (

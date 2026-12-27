@@ -337,7 +337,7 @@ export default function SettingsPage() {
         <div className="flex flex-col gap-2 pb-8">
           <div className="bg-white px-4">
             <div className="flex items-center gap-3 border-b border-divider py-3.5">
-              <Avatar name={user?.name} size="lg" />
+              <Avatar name={user?.name} photoId={user?.photo_id} size="lg" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[15px] font-semibold text-navy">{user?.name}</span>
                 <span className="truncate text-meta text-ink-3">{user?.email}</span>

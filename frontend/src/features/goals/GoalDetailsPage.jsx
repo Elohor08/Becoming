@@ -9,11 +9,13 @@ import { GoalStatusPill } from "../journeys/JourneyDetailsPage";
 import AddMilestoneDialog from "./AddMilestoneDialog";
 import CreateGoalDialog from "./CreateGoalDialog";
 import MilestoneDialog from "./MilestoneDialog";
+import MilestoneComplete from "./MilestoneComplete";
+import { EvidenceChips } from "./Evidence";
 import { completeGoal, deleteGoal, getGoal, setTaskDone } from "./goalService";
 
 /**
  * Goal details. Desktop: GoalDetails.html. Phone: GoalDetailsM.html.
- * Evidence waits for file storage; "Ask Becoming AI" for Becoming AI.
+ * "Ask Becoming AI" waits for Becoming AI.
  * "Add task" and "Delete goal" are small additions so the page is complete.
  */
 const CARD = "border-y border-line bg-white md:rounded-dialog md:border md:border-edge md:shadow-[0_6px_22px_rgba(20,33,61,.05)]";
@@ -88,6 +90,7 @@ export default function GoalDetailsPage() {
   const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null); // "edit" | "add" | "delete" | milestone object
   const [busy, setBusy] = useState(false);
+  const [celebrating, setCelebrating] = useState(null);
 
   const load = useCallback(async () => {
     try {
@@ -268,6 +271,7 @@ export default function GoalDetailsPage() {
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className={`text-sm ${milestone.done ? "text-ink-3" : "font-medium text-navy"}`}>{milestone.title}</span>
                         {milestone.description && <span className="text-xs text-ink-3">{milestone.description}</span>}
+                        <EvidenceChips files={milestone.evidence} className="mt-1" />
                       </div>
                       <span className="flex-none text-xs text-ink-3">{milestoneDate(milestone)}</span>
                     </div>
@@ -374,8 +378,16 @@ export default function GoalDetailsPage() {
         milestone={typeof dialog === "object" ? dialog : null}
         goalTitle={goal.title}
         onClose={close}
-        onSaved={() => saved("Milestone saved.")}
+        onSaved={(result) => {
+          const wasDone = typeof dialog === "object" && dialog?.done;
+          if (result?.done && !wasDone) {
+            setDialog(null);
+            setCelebrating(result);
+            load();
+          } else saved("Milestone saved.");
+        }}
       />
+      <MilestoneComplete milestone={celebrating} onClose={() => setCelebrating(null)} />
       <Dialog
         open={dialog === "delete"}
         onClose={close}

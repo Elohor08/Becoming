@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Globe, Lock, Plus } from "lucide-react";
-import Landscape, { journeyStops } from "../../components/brand/Landscape";
+import { journeyStops } from "../../components/brand/Landscape";
+import JourneyLandscape from "./JourneyLandscape";
 import { STATUS_STYLE, cardDetail, countStops, stopBadge, visionLine } from "./journeyLabels";
 
 const BADGE = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[14px] px-2.5 py-1 text-xs font-bold";
@@ -30,7 +31,7 @@ export default function JourneyCard({ journey }) {
       className="flex h-full flex-col overflow-hidden rounded-[24px] bg-white text-ink no-underline shadow-[0_10px_30px_rgba(20,33,61,.07)] transition-transform hover:-translate-y-0.5"
     >
       <div className="relative">
-        <Landscape variant={journey.scene} path stops={stops} className="h-[140px] md:h-[170px]" />
+        <JourneyLandscape coverId={journey.cover_id} variant={journey.scene} path stops={stops} className="h-[140px] md:h-[170px]" />
         <span className="absolute left-3.5 top-3">
           <span className={`${BADGE} bg-white/[.92] text-navy`}>{stopBadge(journey)}</span>
         </span>

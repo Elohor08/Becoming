@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import Landscape, { journeyStops } from "../../components/brand/Landscape";
+import { journeyStops } from "../../components/brand/Landscape";
+import JourneyLandscape from "../journeys/JourneyLandscape";
 import { categoryLabel } from "../../lib/categories";
 import { monthLabel, nearDate } from "../../lib/dates";
 import { countStops, stopBadge } from "../journeys/journeyLabels";
@@ -22,7 +23,7 @@ function JourneyCard({ journey }) {
       className="flex flex-col overflow-hidden rounded-[24px] bg-white text-ink no-underline shadow-[0_10px_30px_rgba(20,33,61,.08)] transition-transform hover:-translate-y-0.5"
     >
       <div className="relative">
-        <Landscape variant={journey.scene} path stops={stops} className="h-[150px]" />
+        <JourneyLandscape coverId={journey.cover_id} variant={journey.scene} path stops={stops} className="h-[150px]" />
         <span className="absolute left-3.5 top-3 rounded-[14px] bg-white/[.92] px-2.5 py-1 text-xs font-bold text-navy">{stopBadge(journey)}</span>
       </div>
       <div className="flex flex-col gap-1 px-[18px] py-4">

@@ -3,7 +3,8 @@
 Completing one records the date, an optional private note ("What did it
 take?") and whether it goes on the member's Becoming Timeline. The note is
 private content: it is never copied into activity events or shown to others.
-Evidence files arrive when file storage is set up.
+Evidence (pictures or documents, up to five) is attached when completing it;
+see routers/uploads.py for who can see those files.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -13,6 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.deps import CurrentUser
 from app.routers.journeys import milestone_out
+from app.routers.uploads import MAX_EVIDENCE, evidence_entry, owned_upload, remove_evidence_of, remove_upload_id
 from app.services.activity import record
 from app.services.days import Today, iso
 from app.services.owned import get_owned
@@ -63,6 +65,8 @@ class MilestoneStatus(BaseModel):
     completed_on: str | None = None
     note: str | None = Field(default=None, max_length=1000)
     on_timeline: bool = False
+    # Uploads with purpose "evidence". Leave out to keep what's attached.
+    evidence_ids: list[str] | None = Field(default=None, max_length=MAX_EVIDENCE)
 
     @field_validator("completed_on")
     @classmethod
@@ -115,6 +119,14 @@ async def set_status(milestone_id: str, data: MilestoneStatus, user: CurrentUser
         if when > iso(today + timedelta(days=1)):
             raise HTTPException(status_code=422, detail="You can't complete a milestone in the future.")
         changes = {"completed_on": when, "note": data.note, "on_timeline": data.on_timeline}
+        if data.evidence_ids is not None:
+            files = [await owned_upload(db, raw, user, "evidence") for raw in dict.fromkeys(data.evidence_ids)]
+            kept = {f["_id"] for f in files}
+            for old in milestone.get("evidence_ids", []):
+                if old not in kept:
+                    await remove_upload_id(db, old, user["_id"])  # Taken off: the file goes too.
+            changes["evidence_ids"] = [f["_id"] for f in files]
+            changes["evidence"] = [evidence_entry(f) for f in files]
         if not milestone.get("completed_on"):
             await record(
                 db, user["_id"], "milestone_completed",
@@ -132,5 +144,6 @@ async def set_status(milestone_id: str, data: MilestoneStatus, user: CurrentUser
 async def delete_milestone(milestone_id: str, user: CurrentUser, request: Request):
     db = request.app.state.db
     milestone = await get_owned(db.milestones, milestone_id, user, "milestone")
+    await remove_evidence_of(db, [milestone])
     await db.milestones.delete_many({"_id": milestone["_id"]})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

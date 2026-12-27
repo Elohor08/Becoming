@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useCreate } from "../../components/layout/CreateMenu";
-import { Button, useToast } from "../../components/ui";
+import { LoadError, useToast } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import JourneyCards from "./JourneyCards";
 import TodayHero from "./TodayHero";
@@ -76,6 +76,7 @@ export default function TodayPage() {
     <div className="mx-auto flex max-w-content flex-col md:gap-7 md:px-8 md:pb-16 md:pt-6">
       <TodayHero
         name={data?.name ?? user?.name}
+        photoId={user?.photo_id}
         dateLabel={data?.date_label ?? localDateLabel()}
         statement={data?.statement}
         done={doneCount}
@@ -84,12 +85,7 @@ export default function TodayPage() {
 
       <div className="flex flex-col gap-3.5 px-4 py-[18px] md:gap-7 md:p-0">
         {error && !data ? (
-          <div role="alert" className="flex flex-col items-start gap-3 rounded-[24px] bg-white p-5">
-            <p className="m-0 text-[15px] text-ink-2">We couldn't load today. {error}</p>
-            <Button size="sm" onClick={load}>
-              Try again
-            </Button>
-          </div>
+          <LoadError what="today" onRetry={load} />
         ) : (
           <>
             <div className="flex flex-col gap-3.5 md:flex-row md:flex-wrap md:items-start md:gap-7">

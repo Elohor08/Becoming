@@ -2,17 +2,22 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { Button, Checkbox, Dialog, Input, Select, Textarea } from "../../components/ui";
 import { localToday } from "../../lib/dates";
+import { deleteFile } from "../../services/files";
+import { EvidenceField } from "./Evidence";
 import { setMilestoneStatus } from "./goalService";
 
 /**
  * Complete a milestone (MilestoneDialog.html / MilestoneDialogM.html).
- * Evidence uploads join once file storage is set up; "Share as a public
- * update" waits for the community.
+ * Evidence files upload as they are picked and stay attached when you save;
+ * cancelling deletes any you just added. "Share as a public update" waits
+ * for the community.
  */
 export default function MilestoneDialog({ open, onClose, onSaved, milestone, goalTitle }) {
   const [form, setForm] = useState({ completed: "yes", completed_on: "", note: "", on_timeline: true });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [uploading, setUploading] = useState([]);
 
   useEffect(() => {
     if (!open || !milestone) return;
@@ -22,11 +27,19 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
       note: milestone.note ?? "",
       on_timeline: milestone.done ? milestone.on_timeline : true,
     });
+    setFiles((milestone.evidence ?? []).map((file) => ({ ...file, fresh: false })));
+    setUploading([]);
     setErrors({});
   }, [open, milestone]);
 
   const set = (field) => (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   const completed = form.completed === "yes";
+
+  function cancel() {
+    // Files added in this dialog but not saved would otherwise linger.
+    files.filter((file) => file.fresh).forEach((file) => deleteFile(file.id).catch(() => {}));
+    onClose();
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
@@ -43,6 +56,7 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
         completed_on: completed ? form.completed_on || null : null,
         note: completed ? form.note || null : null,
         on_timeline: completed && form.on_timeline,
+        ...(completed ? { evidence_ids: files.map((file) => file.id) } : {}),
       });
       onSaved?.(saved);
     } catch (error) {
@@ -55,15 +69,15 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={cancel}
       eyebrow={goalTitle ? `Goal: ${goalTitle}` : undefined}
       title="Complete milestone"
       footer={
         <>
-          <Button variant="secondary" size="sm" onClick={onClose} className="!h-11 flex-1 md:!h-10 md:flex-none">
+          <Button variant="secondary" size="sm" onClick={cancel} className="!h-11 flex-1 md:!h-10 md:flex-none">
             Cancel
           </Button>
-          <Button type="submit" form="milestone-form" variant="accent" size="sm" disabled={saving} className="!h-11 flex-[2] md:!h-10 md:flex-none">
+          <Button type="submit" form="milestone-form" variant="accent" size="sm" disabled={saving || uploading.length > 0} className="!h-11 flex-[2] md:!h-10 md:flex-none">
             <Check size={16} strokeWidth={2.2} aria-hidden="true" />
             {saving ? "Saving…" : "Save milestone"}
           </Button>
@@ -95,6 +109,7 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
         </div>
         {completed && (
           <>
+            <EvidenceField files={files} onChange={setFiles} uploading={uploading} setUploading={setUploading} />
             <Textarea
               id="milestone-note"
               label="What did it take? (optional)"

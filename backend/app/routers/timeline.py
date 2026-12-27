@@ -20,6 +20,7 @@ from fastapi import APIRouter, Query, Request
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.habits import scheduled_on, week_start, weekly_target
+from app.routers.uploads import evidence_out
 from app.services.days import Today, iso, today_in
 from app.services.owned import object_id
 
@@ -111,6 +112,7 @@ async def build_items(db, user: dict, today: date) -> tuple[list[dict], dict]:
                     "date": m["completed_on"],
                     "title": m["title"],
                     "goal_id": str(m["goal_id"]),
+                    "evidence": evidence_out(m),
                     "private": journey.get("visibility", "private") != "public",
                     **journey_bits(m["journey_id"]),
                 }
@@ -175,7 +177,7 @@ async def build_items(db, user: dict, today: date) -> tuple[list[dict], dict]:
         "days": (today - date.fromisoformat(started_on)).days + 1,
         "milestones": sum(1 for item in items if item["type"] == "milestone"),
         "journeys_completed": sum(1 for item in items if item["type"] == "journey_completed"),
-        "evidence": 0,  # Evidence files arrive with file uploads.
+        "evidence": sum(len(item.get("evidence", [])) for item in items),
     }
     return items, {"started_on": started_on, "counts": counts}
 

@@ -392,7 +392,9 @@ export default function VisionEditorPage() {
         onLinked={(saved, journey) => {
           afterServerItem(saved);
           setTurning(false);
-          toast.show(`"${journey.title}" created and linked.`);
+          toast.show("Journey created from your aspiration.", {
+            action: { label: "Open", onClick: async () => (await ensureSaved(), navigate(`/journeys/${journey.id}`)) },
+          });
         }}
       />
       <LinkJourneyDialog

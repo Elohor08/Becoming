@@ -1,3 +1,5 @@
+import { useFileUrl } from "../../services/files";
+
 const TONES = {
   navy: "bg-navy text-cream",
   forest: "bg-[#2F4A3E] text-white",
@@ -15,8 +17,14 @@ export function initials(name = "") {
   return ((parts[0][0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-/** Round avatar with initials (or an image). `square` gives a 16px-radius tile, used for circles. */
-export default function Avatar({ name = "", src, size = "md", tone = "navy", square = false, ring = false, className = "" }) {
+/**
+ * Round avatar with initials, or a photo: `src` for an ordinary address,
+ * `photoId` for a member's private profile photo (loaded with the sign-in
+ * token; initials show until it arrives). `square` gives a 16px-radius tile.
+ */
+export default function Avatar({ name = "", src, photoId, size = "md", tone = "navy", square = false, ring = false, className = "" }) {
+  const photo = useFileUrl(photoId, "thumb");
+  if (!src && photo) src = photo;
   const shape = square ? "rounded-2xl" : "rounded-full";
   const classes = `inline-flex flex-none items-center justify-center overflow-hidden font-bold ${shape} ${SIZES[size]} ${TONES[tone]} ${
     ring ? "border-2 border-white" : ""

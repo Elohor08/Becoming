@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Ban, Flag, Pencil } from "lucide-react";
+import { Ban, Flag, Handshake, Pencil } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Dialog, Skeleton, useToast } from "../../components/ui";
 import OptionsMenu from "../safety/OptionsMenu";
@@ -11,6 +11,8 @@ import ProfileView from "./ProfileView";
 import { FollowButton } from "../community/People";
 import MessageButton from "../messages/MessageButton";
 import { getPublicProfile } from "./profileService";
+import InvitePartnerDialog from "../community/connections/InvitePartnerDialog";
+import { canInvite } from "../community/connections/partnerService";
 
 /** /u/:username — someone's public profile (Profile.html, ProfileM.html). */
 export default function PublicProfilePage() {
@@ -21,7 +23,18 @@ export default function PublicProfilePage() {
   const [reporting, setReporting] = useState(null);
   const [blocking, setBlocking] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [partner, setPartner] = useState(null);
+  const [inviting, setInviting] = useState(false);
   const navigate = useNavigate();
+
+  /** Accountability partner options for the ⋯ menu, by where you two stand. */
+  function partnerItems() {
+    if (!partner) return [];
+    if (partner.state === "open") return [{ label: "Invite as accountability partner", icon: Handshake, onSelect: () => setInviting(true) }];
+    if (partner.state === "partners") return [{ label: "View partnership", icon: Handshake, onSelect: () => navigate(`/community/connections/partners/${partner.partnership_id}`) }];
+    if (partner.state === "invited_you") return [{ label: "Answer partner invitation", icon: Handshake, onSelect: () => navigate("/community/connections") }];
+    return [];
+  }
   const toast = useToast();
 
   async function block() {
@@ -42,6 +55,10 @@ export default function PublicProfilePage() {
     getPublicProfile(username)
       .then(setProfile)
       .catch((err) => setError(err));
+    setPartner(null);
+    canInvite(username)
+      .then(setPartner)
+      .catch(() => setPartner(null));
   }, [username]);
 
   return (
@@ -80,6 +97,7 @@ export default function PublicProfilePage() {
                 <OptionsMenu
                   label={`More options for ${profile.name}`}
                   items={[
+                    ...partnerItems(),
                     { label: "Report", icon: Flag, onSelect: () => setReporting({ type: "member", id: profile.username, name: profile.name }) },
                     { label: `Block ${profile.name.split(" ")[0]}`, icon: Ban, danger: true, onSelect: () => setBlocking(true) },
                   ]}
@@ -90,6 +108,11 @@ export default function PublicProfilePage() {
         />
       )}
       <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+      <InvitePartnerDialog
+        person={inviting ? profile : null}
+        onClose={() => setInviting(false)}
+        onSent={() => setPartner({ state: "invited", partnership_id: null })}
+      />
       <Dialog
         open={blocking}
         onClose={() => setBlocking(false)}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Check, Heart, MessageSquare, Shield, UserCheck, UserPlus, Users } from "lucide-react";
+import { Bell, Check, Handshake, Heart, MessageSquare, Shield, UserCheck, UserPlus, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, EmptyState, LoadError, Skeleton } from "../../components/ui";
+import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
+import { acceptPartner, declinePartner } from "../community/connections/partnerService";
 import { CARD } from "../community/CommunityLayout";
 import { getNotifications, markAllRead, markRead } from "./notificationService";
 import { useUnread } from "./UnreadContext";
@@ -25,6 +26,9 @@ const LOOK = {
   role_changed: { icon: Shield, tone: "bg-[#F6E6C8] text-[#6E4210]" },
   mod_action: { icon: Shield, tone: "bg-sand text-ink-2" },
   content_removed: { icon: Shield, tone: "bg-sand text-ink-2" },
+  partner_invite: { icon: Handshake, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
+  partner_accepted: { icon: Handshake, tone: "bg-progress-tint text-progress" },
+  partner_checkin: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
 };
 
 const ROLE = { admin: "an admin", moderator: "a moderator", member: "a member" };
@@ -90,6 +94,17 @@ function Message({ n }) {
           {n.reason ? `. Reason: ${sentenceEnd(n.reason)}` : "."}
         </>
       );
+    case "partner_invite":
+      return (
+        <>
+          {who} invited you to be accountability partners{n.snippet ? " for " : ""}
+          {n.snippet && <B>{n.snippet}</B>}
+        </>
+      );
+    case "partner_accepted":
+      return <>{who} accepted your accountability partner invitation</>;
+    case "partner_checkin":
+      return <>{who} wrote a check-in{quote}</>;
     default:
       return <>Something new happened.</>;
   }
@@ -109,7 +124,35 @@ function when(timestamp, now = new Date()) {
   return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
 }
 
-function Row({ n, onOpen }) {
+function PartnerAnswer({ n, onChanged }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  async function answer(yes) {
+    setBusy(true);
+    try {
+      if (yes) await acceptPartner(n.partnership.id);
+      else await declinePartner(n.partnership.id);
+      toast.show(yes ? `You and ${n.actor.name.split(" ")[0]} are now accountability partners.` : "Invitation declined. They won't be told.");
+      onChanged();
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className={`flex gap-2 px-4 pb-3.5 pl-[68px] ${n.read ? "bg-white" : "bg-[#F5FAF7]"}`}>
+      <Button size="sm" onClick={() => answer(true)} disabled={busy}>
+        Accept
+      </Button>
+      <Button size="sm" variant="secondary" onClick={() => answer(false)} disabled={busy}>
+        Decline
+      </Button>
+    </div>
+  );
+}
+
+function Row({ n, onOpen, onChanged }) {
   const look = LOOK[n.kind] ?? { icon: Bell, tone: "bg-sand text-ink-2" };
   const Icon = look.icon;
   const inner = (
@@ -121,7 +164,7 @@ function Row({ n, onOpen }) {
         <span className="break-words text-sm leading-snug text-navy">
           <Message n={n} />
         </span>
-        {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">Note from the moderators: {n.note}</span>}
+        {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">{n.kind === "partner_invite" ? `“${n.note}”` : `Note from the moderators: ${n.note}`}</span>}
         <time dateTime={n.created_at} className="text-xs text-ink-3">
           {when(n.created_at)}
         </time>
@@ -141,6 +184,7 @@ function Row({ n, onOpen }) {
           {inner}
         </button>
       )}
+      {n.kind === "partner_invite" && n.partnership?.status === "pending" && <PartnerAnswer n={n} onChanged={onChanged} />}
     </li>
   );
 }
@@ -268,7 +312,7 @@ export default function NotificationsPage() {
                 <h2 className="m-0 border-b border-divider bg-[#FFF7EE] px-4 py-2 text-xs font-semibold text-ink-2">{g.label}</h2>
                 <ul className="m-0 list-none p-0">
                   {g.items.map((n) => (
-                    <Row key={n.id} n={n} onOpen={open} />
+                    <Row key={n.id} n={n} onOpen={open} onChanged={() => { setAttempt((a) => a + 1); refresh(); }} />
                   ))}
                 </ul>
               </div>

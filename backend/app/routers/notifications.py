@@ -23,6 +23,10 @@ def _link(n: dict, actor: dict | None) -> str | None:
     circle = str(n["circle_id"]) if n.get("circle_id") else None
     if n.get("post_id") and kind in ("post_encouraged", "comment_encouraged", "post_reply", "comment_reply"):
         return f"/community/posts/{n['post_id']}"
+    if kind == "partner_invite":
+        return "/community/connections"
+    if kind in ("partner_accepted", "partner_checkin") and n.get("partnership_id"):
+        return f"/community/connections/partners/{n['partnership_id']}"
     if kind == "new_follower":
         return f"/u/{actor['username']}" if actor and actor.get("username") else None
     if kind == "join_request" and circle:
@@ -45,6 +49,8 @@ async def list_notifications(request: Request, user: CurrentUser, tab: Literal["
     circle_ids = list({n["circle_id"] for n in items if n.get("circle_id")})
     cards = await person_cards(db, actor_ids, user["_id"])
     circles = {c["_id"]: c["name"] async for c in db.circles.find({"_id": {"$in": circle_ids}})} if circle_ids else {}
+    partnership_ids = list({n["partnership_id"] for n in items if n.get("partnership_id")})
+    partnerships = {p["_id"]: p["status"] async for p in db.partnerships.find({"_id": {"$in": partnership_ids}})} if partnership_ids else {}
 
     out = []
     for n in items:
@@ -69,6 +75,7 @@ async def list_notifications(request: Request, user: CurrentUser, tab: Literal["
                 "role": n.get("role"),
                 "removed": n.get("removed"),
                 "link": _link(n, actor),
+                "partnership": {"id": str(n["partnership_id"]), "status": partnerships.get(n["partnership_id"], "ended")} if n.get("partnership_id") else None,
                 "created_at": _utc(n["created_at"]),
             }
         )

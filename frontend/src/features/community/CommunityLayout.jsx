@@ -29,7 +29,10 @@ const TITLES = {
   },
   "/community/challenges": { title: "Challenges" },
   "/community/discussions": { title: "Discussions", intro: "Conversations in your Growth Circles, most recently active first." },
-  "/community/connections": { title: "Connections" },
+  "/community/connections": {
+    title: "Connections",
+    intro: "People pursuing similar goals. Accountability is always voluntary, and you choose what to share.",
+  },
   "/community/saved": { title: "Saved posts", intro: "Posts you saved to come back to. Only you can see this list." },
 };
 

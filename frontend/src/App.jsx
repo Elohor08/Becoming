@@ -42,6 +42,8 @@ import DiscussionPage from "./features/community/DiscussionPage";
 import CirclesPage from "./features/community/circles/CirclesPage";
 import CircleDetailsPage from "./features/community/circles/CircleDetailsPage";
 import CircleFormPage from "./features/community/circles/CircleFormPage";
+import ConnectionsPage from "./features/community/connections/ConnectionsPage";
+import PartnerPage from "./features/community/connections/PartnerPage";
 import ManageLayout from "./features/community/manage/ManageLayout";
 import MembersPage from "./features/community/manage/MembersPage";
 import RequestsPage from "./features/community/manage/RequestsPage";
@@ -131,7 +133,8 @@ export default function App() {
                 <Route path="saved" element={<SavedPage />} />
                 <Route path="circles" element={<CirclesPage />} />
                 <Route path="discussions" element={<DiscussionsPage />} />
-                {["challenges", "connections"].map((section) => (
+                <Route path="connections" element={<ConnectionsPage />} />
+                {["challenges"].map((section) => (
                   <Route key={section} path={section} element={<ComingSoon section={section} />} />
                 ))}
               </Route>
@@ -145,6 +148,7 @@ export default function App() {
                 <Route path="moderation" element={<ModerationPage />} />
               </Route>
               <Route path="/community/posts/:id" element={<DiscussionPage />} />
+              <Route path="/community/connections/partners/:id" element={<PartnerPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:id" element={<MessagesPage />} />

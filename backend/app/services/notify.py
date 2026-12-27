@@ -27,8 +27,11 @@ KINDS = {
     "role_changed": ("circles", "circles"),
     "mod_action": (None, "circles"),
     "content_removed": (None, "circles"),
+    "partner_invite": ("accountability", "people"),
+    "partner_accepted": ("accountability", "people"),
+    "partner_checkin": ("accountability", "people"),
 }
-GROUPED = {"post_encouraged", "comment_encouraged", "join_request"}
+GROUPED = {"post_encouraged", "comment_encouraged", "join_request", "partner_checkin"}
 MAX_ACTORS = 5
 SNIPPET = 90
 

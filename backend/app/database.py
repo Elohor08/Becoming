@@ -99,6 +99,12 @@ async def create_indexes(db) -> None:
     await db.messages.create_index([("conversation_id", ASCENDING), ("created_at", DESCENDING)])
     await db.messages.create_index([("sender_id", ASCENDING), ("created_at", DESCENDING)])
     await db.messages.create_index("upload_id", sparse=True)
+    # Step 12: accountability partners.
+    await db.partnerships.create_index([("user_ids", ASCENDING), ("status", ASCENDING)])
+    await db.partnerships.create_index([("inviter_id", ASCENDING), ("status", ASCENDING)])
+    await db.partner_checkins.create_index([("partnership_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.partner_checkins.create_index([("author_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.notifications.create_index("partnership_id", sparse=True)
 
 
 @asynccontextmanager

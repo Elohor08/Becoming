@@ -279,7 +279,19 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool, viewer_id=
         "followers": await db.follows.count_documents({"followee_id": owner["_id"]}),
         "following_count": await db.follows.count_documents({"follower_id": owner["_id"]}),
         "is_following": bool(viewer_id and await db.follows.find_one({"follower_id": viewer_id, "followee_id": owner["_id"]})),
+        "shared_circles": await _shared_circles(db, owner["_id"], viewer_id) if viewer_id and not is_owner else [],
     }
+
+
+async def _shared_circles(db, owner_id, viewer_id) -> list[dict]:
+    """Circles you both belong to ("You both belong to …"). Only circles the
+    viewer is in, so nothing private is revealed."""
+    live = {"$in": ["active", "muted"]}
+    theirs = {m["circle_id"] async for m in db.circle_members.find({"user_id": owner_id, "status": live})}
+    if not theirs:
+        return []
+    both = [m["circle_id"] async for m in db.circle_members.find({"user_id": viewer_id, "status": live, "circle_id": {"$in": list(theirs)}})]
+    return [{"id": str(c["_id"]), "name": c["name"]} async for c in db.circles.find({"_id": {"$in": both}})] if both else []
 
 
 @router.get("/u/{username}")

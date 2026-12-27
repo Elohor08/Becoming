@@ -5,7 +5,10 @@ Who sees a post:
 - Anyone signed in, for a public post, while the author's profile is public.
   When an author makes their profile private, their posts disappear from
   the community until they make it public again.
-(Posts shared to a Growth Circle arrive with circles in Step 9.)
+- Members of the circle, for a post shared to a Growth Circle. Circle posts
+  never appear anywhere outside the circle.
+
+A check-in is a circle post marked with the week it belongs to.
 
 A post can carry one picture, one link, and a connected journey, which must
 be one of the author's public journeys. Sharing a completed milestone makes a
@@ -24,6 +27,8 @@ from pymongo.errors import DuplicateKeyError
 
 from app.deps import CurrentUser
 from app.routers.uploads import owned_upload, remove_upload_id
+from app.services.circle_access import is_member, load_circle, membership, require_can_post
+from app.services.days import Today, iso
 from app.services.owned import object_id
 from app.services.people import person_cards, visible_users
 from app.services.progress import progress_by_journey
@@ -41,6 +46,10 @@ class PostInput(BaseModel):
     image_upload_id: str | None = None
     journey_id: str | None = None
     milestone_id: str | None = None
+    # Share to a Growth Circle instead of publicly.
+    circle_id: str | None = None
+    # A weekly check-in (circle posts only).
+    checkin: bool = False
 
     @field_validator("body")
     @classmethod
@@ -68,6 +77,8 @@ class PostInput(BaseModel):
 async def can_see_post(db, post: dict, viewer: dict) -> bool:
     if post["author_id"] == viewer["_id"]:
         return True
+    if post.get("circle_id"):
+        return is_member(await membership(db, post["circle_id"], viewer["_id"]))
     if post.get("visibility") != "public":
         return False
     return post["author_id"] in await visible_users(db, [post["author_id"]])
@@ -80,25 +91,62 @@ async def get_visible_post(db, post_id: str, viewer: dict) -> dict:
     return post
 
 
-async def posts_out(db, posts: list[dict], viewer: dict) -> list[dict]:
-    """Posts as pages show them, with a handful of queries however many."""
+async def visible_posts(db, posts: list[dict], viewer: dict) -> list[dict]:
+    """The posts the viewer may see, keeping their order (see can_see_post)."""
+    from app.services.circle_access import my_circle_ids
+
+    mine, shown = await asyncio.gather(
+        my_circle_ids(db, viewer["_id"]),
+        visible_users(db, [p["author_id"] for p in posts if not p.get("circle_id")], viewer["_id"]),
+    )
+    out = []
+    for post in posts:
+        if post["author_id"] == viewer["_id"]:
+            out.append(post)
+        elif post.get("circle_id"):
+            if post["circle_id"] in mine:
+                out.append(post)
+        elif post.get("visibility") == "public" and post["author_id"] in shown:
+            out.append(post)
+    return out
+
+
+def _utc(value: datetime) -> datetime:
+    """Marked as UTC so browsers show the right local time."""
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = False) -> list[dict]:
+    """Posts as pages show them, with a handful of queries however many.
+    With top_replies, each post carries its most encouraged reply."""
     if not posts:
         return []
     ids = [p["_id"] for p in posts]
     journey_ids = list({p["journey_id"] for p in posts if p.get("journey_id")})
     milestone_ids = [p["milestone_id"] for p in posts if p.get("milestone_id")]
+    circle_ids = list({p["circle_id"] for p in posts if p.get("circle_id")})
+    replied = [p["_id"] for p in posts if p.get("reply_count")] if top_replies else []
 
     async def docs(collection, flt, wanted):
         return [d async for d in collection.find(flt)] if wanted else []
 
     # Independent lookups run together: each is a trip to the database.
-    authors, reactions, saves, journey_docs, milestone_docs = await asyncio.gather(
+    authors, reactions, saves, journey_docs, milestone_docs, circle_docs, reply_docs = await asyncio.gather(
         person_cards(db, [p["author_id"] for p in posts], viewer["_id"]),
         docs(db.reactions, {"post_id": {"$in": ids}, "user_id": viewer["_id"]}, True),
         docs(db.saved_posts, {"post_id": {"$in": ids}, "user_id": viewer["_id"]}, True),
         docs(db.journeys, {"_id": {"$in": journey_ids}, "visibility": "public"}, journey_ids),
         docs(db.milestones, {"_id": {"$in": milestone_ids}, "completed_on": {"$ne": None}}, milestone_ids),
+        docs(db.circles, {"_id": {"$in": circle_ids}}, circle_ids),
+        docs(db.comments, {"post_id": {"$in": replied}, "parent_id": None, "deleted": {"$ne": True}, "encourage_count": {"$gte": 1}}, replied),
     )
+    circles = {c["_id"]: c for c in circle_docs}
+    best: dict = {}
+    for reply in reply_docs:
+        current = best.get(reply["post_id"])
+        if not current or reply.get("encourage_count", 0) > current.get("encourage_count", 0):
+            best[reply["post_id"]] = reply
+    reply_authors = await person_cards(db, [r["author_id"] for r in best.values()], viewer["_id"]) if best else {}
     encouraged = {r["post_id"] for r in reactions}
     saved = {s["post_id"] for s in saves}
     journeys = {j["_id"]: j for j in journey_docs}
@@ -126,6 +174,8 @@ async def posts_out(db, posts: list[dict], viewer: dict) -> list[dict]:
                 "stops_total": stops.get("stops_total", 0),
             }
         milestone = milestones.get(post.get("milestone_id"))
+        circle = circles.get(post.get("circle_id"))
+        top = best.get(post["_id"])
         out.append(
             {
                 "id": str(post["_id"]),
@@ -143,17 +193,28 @@ async def posts_out(db, posts: list[dict], viewer: dict) -> list[dict]:
                 "encouraged": post["_id"] in encouraged,
                 "saved": post["_id"] in saved,
                 "is_mine": post["author_id"] == viewer["_id"],
-                # Marked as UTC so browsers show the right local time.
-                "created_at": post["created_at"] if post["created_at"].tzinfo else post["created_at"].replace(tzinfo=timezone.utc),
+                "circle": {"id": str(circle["_id"]), "name": circle["name"], "colour": circle.get("colour", "blue")} if circle else None,
+                "checkin": bool(post.get("checkin_week")),
+                "reply_count": post.get("reply_count", 0),
+                "top_reply": {"author": reply_authors.get(top["author_id"], {}).get("name"), "body": top["body"]} if top and top["author_id"] in reply_authors else None,
+                "created_at": _utc(post["created_at"]),
             }
         )
     return out
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
-async def create_post(data: PostInput, user: CurrentUser, request: Request):
+async def create_post(data: PostInput, user: CurrentUser, today: Today, request: Request):
     db = request.app.state.db
     now = datetime.now(timezone.utc)
+    circle = None
+    if data.circle_id:
+        circle, member = await load_circle(db, data.circle_id, user)
+        require_can_post(member)
+    elif data.checkin:
+        raise HTTPException(status_code=422, detail="Check-ins belong to a Growth Circle.")
+    if data.checkin and not circle.get("weekly_checkins"):
+        raise HTTPException(status_code=422, detail="This circle doesn't hold weekly check-ins.")
     recent = await db.posts.count_documents({"author_id": user["_id"], "created_at": {"$gte": now - timedelta(hours=1)}})
     if recent >= MAX_POSTS_PER_HOUR:
         raise HTTPException(status_code=429, detail="You've posted a lot this hour. Take a breather and try again later.")
@@ -190,10 +251,15 @@ async def create_post(data: PostInput, user: CurrentUser, request: Request):
         "image_upload_id": image["_id"] if image else None,
         "journey_id": journey["_id"] if journey else None,
         "milestone_id": milestone["_id"] if milestone else None,
-        "category": journey["category"] if journey else None,
-        "visibility": "public",
+        "category": journey["category"] if journey else (circle["category"] if circle else None),
+        "visibility": "circle" if circle else "public",
+        "circle_id": circle["_id"] if circle else None,
+        # Weeks start on Monday, in the member's own time zone.
+        "checkin_week": iso(today - timedelta(days=today.weekday())) if data.checkin else None,
         "encourage_count": 0,
+        "reply_count": 0,
         "created_at": now,
+        "last_activity_at": now,
     }
     doc["_id"] = (await db.posts.insert_one(doc)).inserted_id
     return (await posts_out(db, [doc], user))[0]
@@ -205,8 +271,7 @@ async def saved_posts(user: CurrentUser, request: Request):
     saves = [s async for s in db.saved_posts.find({"user_id": user["_id"]}).sort("created_at", -1).limit(100)]
     found = {p["_id"]: p async for p in db.posts.find({"_id": {"$in": [s["post_id"] for s in saves]}})} if saves else {}
     posts = [found[s["post_id"]] for s in saves if s["post_id"] in found]
-    shown = await visible_users(db, [p["author_id"] for p in posts], user["_id"])
-    return await posts_out(db, [p for p in posts if p["author_id"] in shown and (p.get("visibility") == "public" or p["author_id"] == user["_id"])], user)
+    return await posts_out(db, await visible_posts(db, posts, user), user)
 
 
 @router.get("/{post_id}")
@@ -217,7 +282,11 @@ async def get_post(post_id: str, user: CurrentUser, request: Request):
 
 
 async def remove_post(db, post: dict) -> None:
-    """Deletes a post with its reactions, saves and picture."""
+    """Deletes a post with its replies, reactions, saves and picture."""
+    reply_ids = [c["_id"] async for c in db.comments.find({"post_id": post["_id"]})]
+    if reply_ids:
+        await db.comment_reactions.delete_many({"comment_id": {"$in": reply_ids}})
+        await db.comments.delete_many({"post_id": post["_id"]})
     await db.reactions.delete_many({"post_id": post["_id"]})
     await db.saved_posts.delete_many({"post_id": post["_id"]})
     await db.posts.delete_many({"_id": post["_id"]})

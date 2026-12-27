@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { Bell, Bookmark, Flag, House, Link2, MessageSquare, Search, Users } from "lucide-react";
+import { Bell, Bookmark, Flag, House, Link2, MessageSquare, Plus, Search, Users } from "lucide-react";
 import IconLinkButton from "../../components/layout/IconLinkButton";
-import { Avatar } from "../../components/ui";
+import { Avatar, Button } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 
 /**
@@ -21,9 +21,13 @@ export const SECTIONS = [
 const TITLES = {
   "/community": { title: "Community" },
   "/community/explore": { title: "Explore", intro: "Find people by what you're interested in, or by the exact journey you're on." },
-  "/community/circles": { title: "Growth Circles" },
+  "/community/circles": {
+    title: "Growth Circles",
+    intro: "Focused communities for shared interests and journeys.",
+    action: { to: "/community/circles/new", label: "Create a circle" },
+  },
   "/community/challenges": { title: "Challenges" },
-  "/community/discussions": { title: "Discussions" },
+  "/community/discussions": { title: "Discussions", intro: "Conversations in your Growth Circles, most recently active first." },
   "/community/connections": { title: "Connections" },
   "/community/saved": { title: "Saved posts", intro: "Posts you saved to come back to. Only you can see this list." },
 };
@@ -94,9 +98,17 @@ export default function CommunityLayout() {
     <>
       <PhoneHeader title={heading.title} />
       <div className="mx-auto w-full max-w-[1176px] md:px-6 md:pb-16 md:pt-8">
-        <div className="hidden md:block">
-          <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">{heading.title}</h1>
-          {heading.intro && <p className="mb-0 mt-1.5 text-sm text-ink-2">{heading.intro}</p>}
+        <div className="hidden items-end justify-between gap-3 md:flex">
+          <div>
+            <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">{heading.title}</h1>
+            {heading.intro && <p className="mb-0 mt-1.5 text-sm text-ink-2">{heading.intro}</p>}
+          </div>
+          {heading.action && (
+            <Button to={heading.action.to} size="sm">
+              <Plus size={16} strokeWidth={2} aria-hidden="true" />
+              {heading.action.label}
+            </Button>
+          )}
         </div>
         <div className="md:mt-5 md:grid md:grid-cols-[218px_minmax(0,1fr)] md:items-start md:gap-[18px]">
           <div className="hidden md:block">

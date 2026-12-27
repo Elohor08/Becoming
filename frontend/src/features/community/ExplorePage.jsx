@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ChevronRight, Search, X } from "lucide-react";
 import { EmptyState, LoadError, Select, Skeleton } from "../../components/ui";
 import { CATEGORIES, categoryLabel } from "../../lib/categories";
@@ -29,6 +29,7 @@ const SHORT = {
 
 const colour = (key) => CATEGORIES.find((c) => c.key === key)?.color ?? "#5B6478";
 const people = (n) => `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;
+const circleCount = (n) => (n ? ` · ${n.toLocaleString()} ${n === 1 ? "circle" : "circles"}` : "");
 
 function Dot({ category }) {
   return <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ background: colour(category) }} aria-hidden="true" />;
@@ -195,11 +196,11 @@ export default function ExplorePage() {
             ) : (
               <ul className="m-0 list-none border-t border-divider p-0">
                 {data.topics.map((t) => (
-                  <li key={t.key} className="border-b border-divider last:border-b-0">
+                  <li key={t.key} className="flex items-center border-b border-divider last:border-b-0 hover:bg-hover">
                     <button
                       type="button"
                       onClick={() => go({ tab: "people", topic: t.key, interest: "", q: "" })}
-                      className="flex w-full items-center gap-3 px-4 py-3.5 text-left hover:bg-hover md:px-5"
+                      className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left md:px-5"
                     >
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="flex items-center gap-2 text-sm font-semibold text-navy">
@@ -207,12 +208,25 @@ export default function ExplorePage() {
                           {t.label}
                         </span>
                         {t.yours && <span className="pl-4 text-xs text-coral">You: {t.yours}</span>}
-                        <span className="pl-4 text-xs text-ink-3 md:hidden">{people(t.people)}</span>
+                        <span className="pl-4 text-xs text-ink-3 md:hidden">
+                          {people(t.people)}
+                          {circleCount(t.circles)}
+                        </span>
                       </span>
-                      <span className="hidden w-48 text-[13px] text-ink-2 md:block">{t.people.toLocaleString()} on this journey</span>
+                      <span className="hidden w-56 text-[13px] text-ink-2 md:block">
+                        {t.people.toLocaleString()} on this journey{circleCount(t.circles)}
+                      </span>
                       <span className="hidden h-9 items-center rounded-full border border-field px-3.5 text-[13px] font-semibold text-navy md:inline-flex">View people</span>
                       <ChevronRight size={18} strokeWidth={1.8} aria-hidden="true" className="text-ink-3 md:hidden" />
                     </button>
+                    {t.circles > 0 && (
+                      <Link
+                        to={`/community/circles?topic=${t.key}`}
+                        className="mr-5 hidden h-9 items-center whitespace-nowrap rounded-full border border-field bg-white px-3.5 text-[13px] font-semibold text-navy no-underline hover:bg-hover md:inline-flex"
+                      >
+                        View circles
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -238,7 +252,10 @@ export default function ExplorePage() {
                       <Dot category={i.key} />
                       {SHORT[i.key]}
                     </span>
-                    <span className="text-xs text-ink-3">{people(i.people)}</span>
+                    <span className="text-xs text-ink-3">
+                      {people(i.people)}
+                      {circleCount(i.circles)}
+                    </span>
                   </button>
                 </li>
               ))}

@@ -55,10 +55,15 @@ OWNED = [
     ("reactions", "user_id"),
     ("saved_posts", "user_id"),
     ("follows", "follower_id"),
+    ("comment_reactions", "user_id"),
+    ("circle_members", "user_id"),
+    ("join_requests", "user_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
 ]
+# Downloaded too, but deleted with more care (see delete_account).
+EXPORT_ONLY = [("comments", "author_id"), ("circles", "owner_id")]
 # Never included in the download: secrets and security records.
 HIDDEN_FIELDS = {"password_hash", "token_version", "username_lower"}
 
@@ -121,6 +126,45 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
     return await settings_out(db, user)
 
 
+async def _leave_community(db, user: dict) -> None:
+    """Circles and replies, before everything else goes."""
+    from app.routers.circles import remove_circle
+    from app.routers.comments import remove_comment
+    from app.services.circle_access import recount_members
+
+    # Circles this member owns pass to the longest-serving admin, then
+    # moderator, then member. A circle with nobody else in it is deleted.
+    rank = {"admin": 0, "moderator": 1, "member": 2}
+    async for circle in db.circles.find({"owner_id": user["_id"]}):
+        others = [m async for m in db.circle_members.find({"circle_id": circle["_id"], "user_id": {"$ne": user["_id"]}, "status": {"$in": ["active", "muted"]}})]
+        if not others:
+            await remove_circle(db, circle)
+            continue
+        heir = min(others, key=lambda m: (rank.get(m["role"], 3), m["joined_at"]))
+        await db.circle_members.update_one({"_id": heir["_id"]}, {"$set": {"role": "owner", "status": "active"}})
+        await db.circles.update_one({"_id": circle["_id"]}, {"$set": {"owner_id": heir["user_id"]}})
+    joined = [m["circle_id"] async for m in db.circle_members.find({"user_id": user["_id"]})]
+    await db.circle_members.delete_many({"user_id": user["_id"]})
+    for circle_id in joined:
+        await recount_members(db, circle_id)
+
+    # Replies on this member's own posts go with the posts.
+    own_posts = [p["_id"] async for p in db.posts.find({"author_id": user["_id"]})]
+    if own_posts:
+        replies = [c["_id"] async for c in db.comments.find({"post_id": {"$in": own_posts}})]
+        await db.comment_reactions.delete_many({"comment_id": {"$in": replies}})
+        await db.comments.delete_many({"post_id": {"$in": own_posts}})
+    # Their replies elsewhere: removed, or blanked where others answered them.
+    async for comment in db.comments.find({"author_id": user["_id"], "deleted": {"$ne": True}}):
+        await remove_comment(db, comment)
+    # Encouragements they gave to replies come off the counts.
+    encouraged = [r["comment_id"] async for r in db.comment_reactions.find({"user_id": user["_id"]})]
+    await db.comment_reactions.delete_many({"user_id": user["_id"]})
+    for comment_id in set(encouraged):
+        count = await db.comment_reactions.count_documents({"comment_id": comment_id})
+        await db.comments.update_one({"_id": comment_id}, {"$set": {"encourage_count": count}})
+
+
 def _plain(value):
     """Database values as JSON: ids as text, dates as ISO strings."""
     if isinstance(value, ObjectId):
@@ -139,7 +183,7 @@ async def export_data(user: CurrentUser, request: Request):
     """Everything you've put into Becoming, as one JSON file."""
     db = request.app.state.db
     data = {"exported_at": datetime.now(timezone.utc).isoformat(), "account": _plain(user)}
-    for name, field in OWNED:
+    for name, field in OWNED + EXPORT_ONLY:
         data[name] = [_plain(doc) async for doc in db[name].find({field: user["_id"]})]
     return data
 
@@ -151,6 +195,7 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
     if not password_hasher.verify(data.password, user["password_hash"]):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
     db = request.app.state.db
+    await _leave_community(db, user)
     # Photos are stored in Cloudinary too: take them away first.
     photos = [d["public_id"] async for d in db.vision_images.find({"owner_id": user["_id"]})]
     files = [(d["public_id"], d.get("resource", "image")) async for d in db.uploads.find({"owner_id": user["_id"]})]

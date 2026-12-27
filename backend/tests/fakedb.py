@@ -16,6 +16,9 @@ UNIQUE = {
     "follows": [("follower_id", "followee_id")],
     "reactions": [("post_id", "user_id")],
     "saved_posts": [("user_id", "post_id")],
+    "circles": ["name_lower"],
+    "circle_members": [("circle_id", "user_id")],
+    "comment_reactions": [("comment_id", "user_id")],
 }
 
 

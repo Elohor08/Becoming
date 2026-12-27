@@ -37,6 +37,11 @@ import ComingSoon from "./features/community/ComingSoon";
 import ExplorePage from "./features/community/ExplorePage";
 import FeedPage from "./features/community/FeedPage";
 import SavedPage from "./features/community/SavedPage";
+import DiscussionsPage from "./features/community/DiscussionsPage";
+import DiscussionPage from "./features/community/DiscussionPage";
+import CirclesPage from "./features/community/circles/CirclesPage";
+import CircleDetailsPage from "./features/community/circles/CircleDetailsPage";
+import CircleFormPage from "./features/community/circles/CircleFormPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
@@ -120,10 +125,16 @@ export default function App() {
                 <Route index element={<FeedPage />} />
                 <Route path="explore" element={<ExplorePage />} />
                 <Route path="saved" element={<SavedPage />} />
-                {["circles", "discussions", "challenges", "connections"].map((section) => (
+                <Route path="circles" element={<CirclesPage />} />
+                <Route path="discussions" element={<DiscussionsPage />} />
+                {["challenges", "connections"].map((section) => (
                   <Route key={section} path={section} element={<ComingSoon section={section} />} />
                 ))}
               </Route>
+              <Route path="/community/circles/new" element={<CircleFormPage />} />
+              <Route path="/community/circles/:id" element={<CircleDetailsPage />} />
+              <Route path="/community/circles/:id/edit" element={<CircleFormPage />} />
+              <Route path="/community/posts/:id" element={<DiscussionPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

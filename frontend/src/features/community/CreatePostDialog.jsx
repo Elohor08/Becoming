@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Flag, Globe, Image as ImageIcon, Link2, Route, X } from "lucide-react";
-import { Avatar, Button, Chip, Dialog, Input, Select, Textarea, UploadButton, useToast } from "../../components/ui";
+import { Flag, Globe, Image as ImageIcon, Link2, Route, Users, X } from "lucide-react";
+import { Avatar, Button, Checkbox, Chip, Dialog, Input, Select, Textarea, UploadButton, useToast } from "../../components/ui";
 import { deleteFile, useFileUrl } from "../../services/files";
 import { useAccount } from "../auth/AccountContext";
 import { listJourneys } from "../profile/profileService";
-import { createPost } from "./communityService";
+import { createPost, getCircles } from "./communityService";
 import { POST_TYPES } from "./postTypes";
 
 const PROMPTS = {
@@ -35,11 +35,13 @@ function Preview({ id, onRemove }) {
 }
 
 /**
- * CreatePost.html / CreatePostM.html. Posts are public for now; sharing to
- * a Growth Circle comes with circles. Pass `milestone` ({ id, title,
- * journey_title }) to share a completed milestone as a win.
+ * CreatePost.html / CreatePostM.html. A post goes to everyone, or to one of
+ * your Growth Circles (only its members see it). Pass `circle` ({ id, name,
+ * weekly_checkins }) to post into a circle, and `checkin` to start as the
+ * weekly check-in. Pass `milestone` ({ id, title, journey_title }) to share
+ * a completed milestone as a win.
  */
-export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null }) {
+export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null, circle = null, checkin = false }) {
   const { user } = useAccount();
   const toast = useToast();
   const [type, setType] = useState(initialType);
@@ -52,6 +54,9 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
   const [showJourney, setShowJourney] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [circles, setCircles] = useState(circle ? [circle] : []);
+  const [circleId, setCircleId] = useState(circle?.id ?? "");
+  const [isCheckin, setIsCheckin] = useState(checkin);
 
   useEffect(() => {
     if (!open) return;
@@ -63,11 +68,18 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     setJourneyId("");
     setShowJourney(false);
     setError("");
+    setCircleId(circle?.id ?? "");
+    setIsCheckin(Boolean(checkin && circle?.weekly_checkins));
     setJourneys(null);
+    if (!milestone) {
+      getCircles({ tab: "mine" })
+        .then((data) => setCircles(data.circles.length || !circle ? data.circles : [circle]))
+        .catch(() => setCircles(circle ? [circle] : []));
+    }
     listJourneys()
       .then((list) => setJourneys(list.filter((j) => j.visibility === "public")))
       .catch(() => setJourneys([]));
-  }, [open, initialType, milestone]);
+  }, [open, initialType, milestone, circle, checkin]);
 
   function close() {
     if (image) deleteFile(image.id).catch(() => {}); // Not posted: the picture goes.
@@ -90,10 +102,12 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
         image_upload_id: image?.id ?? null,
         journey_id: milestone ? null : journeyId || null,
         milestone_id: milestone?.id ?? null,
+        circle_id: circleId || null,
+        checkin: Boolean(circleId && isCheckin && chosenCircle?.weekly_checkins),
       });
       setImage(null);
       onPosted?.(post);
-      toast.show("Posted. Anyone on Becoming can see it.");
+      toast.show(circleId ? `Posted to ${chosenCircle?.name ?? "your circle"}. Only its members can see it.` : "Posted. Anyone on Becoming can see it.");
       onClose();
     } catch (err) {
       setError(err.message);
@@ -103,18 +117,20 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
   }
 
   const chosenJourney = journeys?.find((j) => j.id === journeyId);
+  const chosenCircle = circles.find((c) => c.id === circleId);
+  const audience = chosenCircle ? `Only members of ${chosenCircle.name} can see this` : "Anyone on Becoming can see this";
   const tool = "inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-hover disabled:opacity-50";
 
   return (
     <Dialog
       open={open}
       onClose={close}
-      title={milestone ? "Share your milestone" : "Create post"}
+      title={milestone ? "Share your milestone" : isCheckin && chosenCircle ? "Weekly check-in" : "Create post"}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
-            <Globe size={13} strokeWidth={1.8} aria-hidden="true" />
-            Anyone on Becoming can see this
+            {chosenCircle ? <Users size={13} strokeWidth={1.8} aria-hidden="true" /> : <Globe size={13} strokeWidth={1.8} aria-hidden="true" />}
+            {audience}
           </span>
           <Button type="submit" form="create-post" size="sm" disabled={saving}>
             {saving ? "Posting…" : "Post"}
@@ -125,11 +141,35 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
       <form id="create-post" onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
         <div className="flex items-center gap-3">
           <Avatar name={user?.name} photoId={user?.photo_id} tone="forest" />
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-[15px] font-semibold text-navy">{user?.name}</span>
-            <span className="text-xs text-ink-3">Public · posting to the community</span>
+            {milestone || circles.length === 0 ? (
+              <span className="text-xs text-ink-3">Public · posting to the community</span>
+            ) : (
+              <label className="flex items-center gap-1.5 text-xs text-ink-3">
+                Post to
+                <select
+                  value={circleId}
+                  onChange={(event) => (setCircleId(event.target.value), setIsCheckin(false))}
+                  className="h-8 max-w-[220px] rounded-full border border-field bg-white px-2 text-xs font-medium text-navy"
+                >
+                  <option value="">Everyone (public)</option>
+                  {circles.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
+
+        {chosenCircle?.weekly_checkins && (
+          <Checkbox checked={isCheckin} onChange={(event) => setIsCheckin(event.target.checked)}>
+            This is my weekly check-in
+          </Checkbox>
+        )}
 
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-2 p-0 text-[13px] font-medium text-navy">What kind of post is this?</legend>
@@ -148,7 +188,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
           maxLength={2000}
           value={body}
           onChange={(event) => setBody(event.target.value)}
-          placeholder={PROMPTS[type]}
+          placeholder={isCheckin && chosenCircle ? "What did you ship this week, and what's next?" : PROMPTS[type]}
           error={error || undefined}
         />
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ExternalLink, Flag, Heart, MoreHorizontal, Route, Trash2 } from "lucide-react";
+import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, MoreHorizontal, Route, Trash2 } from "lucide-react";
 import { Avatar, Button, Dialog, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useFileUrl } from "../../services/files";
@@ -89,7 +89,7 @@ function PostMenu({ onDelete }) {
  * One post (CommunityFeed.html). Encourage and Save update straight away
  * and undo themselves if the server says no.
  */
-export default function PostCard({ post: initial, onRemoved }) {
+export default function PostCard({ post: initial, onRemoved, onReply, showCircle = true }) {
   const toast = useToast();
   const [post, setPost] = useState(initial);
   const [confirming, setConfirming] = useState(false);
@@ -98,6 +98,16 @@ export default function PostCard({ post: initial, onRemoved }) {
   const author = post.author;
   const profileLink = author.username ? `/u/${author.username}` : null;
   const subtitle = [author.headline ? identityHeading(author.headline) : null, author.following ? "Followed by you" : null].filter(Boolean).join(" · ");
+  const discussion = `/community/posts/${post.id}`;
+  const replies = post.reply_count ?? 0;
+  const circleLink = showCircle && post.circle && (
+    <>
+      {subtitle && " · "}
+      <Link to={`/community/circles/${post.circle.id}`} className="text-ink-3 no-underline hover:underline">
+        {post.circle.name}
+      </Link>
+    </>
+  );
 
   useEffect(() => setPost(initial), [initial]);
 
@@ -164,11 +174,13 @@ export default function PostCard({ post: initial, onRemoved }) {
             {name}
             <span className="text-xs leading-snug text-ink-3">
               {subtitle}
-              {subtitle && <span className="md:hidden"> · </span>}
+              {circleLink}
+              {(subtitle || circleLink) && <span className="md:hidden"> · </span>}
               <span className="md:hidden">{postTime(post.created_at)}</span>
             </span>
             <span className="hidden text-xs text-ink-3 md:block">
               <time dateTime={post.created_at}>{postTime(post.created_at)}</time>
+              {post.checkin && " · Weekly check-in"}
             </span>
           </div>
           {post.is_mine && <PostMenu onDelete={() => setConfirming(true)} />}
@@ -189,7 +201,24 @@ export default function PostCard({ post: initial, onRemoved }) {
         )}
         {post.image_id && <PostImage id={post.image_id} />}
         <AttachedJourney post={post} />
-        {post.encourage_count > 0 && <p className="mb-0 mt-3 text-xs text-ink-3">Encouraged by {post.encourage_count}</p>}
+        {post.top_reply && (
+          <Link to={discussion} className="mt-3 block rounded-[14px] bg-cream px-3.5 py-2.5 no-underline hover:bg-hover">
+            <span className="block text-xs text-ink-3">
+              <span className="font-semibold text-navy">{post.top_reply.author}</span> · Top reply
+            </span>
+            <span className="mt-0.5 line-clamp-2 block text-sm text-navy">{post.top_reply.body}</span>
+          </Link>
+        )}
+        {(post.encourage_count > 0 || replies > 0) && (
+          <p className="mb-0 mt-3 flex text-xs text-ink-3">
+            {post.encourage_count > 0 && <span>Encouraged by {post.encourage_count}</span>}
+            {replies > 0 && (
+              <Link to={discussion} className="ml-auto text-ink-3 no-underline hover:underline">
+                {replies} {replies === 1 ? "reply" : "replies"}
+              </Link>
+            )}
+          </p>
+        )}
       </div>
 
       <div className="flex border-t border-divider px-2 py-1">
@@ -202,6 +231,17 @@ export default function PostCard({ post: initial, onRemoved }) {
           <Heart size={15} strokeWidth={1.8} aria-hidden="true" fill={post.encouraged ? "currentColor" : "none"} />
           {post.encouraged ? "Encouraged" : "Encourage"}
         </button>
+        {onReply ? (
+          <button type="button" onClick={onReply} className="flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-hover">
+            <MessageSquare size={15} strokeWidth={1.8} aria-hidden="true" />
+            Reply
+          </button>
+        ) : (
+          <Link to={discussion} className="flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy no-underline hover:bg-hover">
+            <MessageSquare size={15} strokeWidth={1.8} aria-hidden="true" />
+            Reply
+          </Link>
+        )}
         <button
           type="button"
           onClick={toggleSave}

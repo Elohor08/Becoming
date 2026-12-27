@@ -20,6 +20,7 @@ from fastapi import APIRouter, Query, Request
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.posts import posts_out
+from app.services.circle_access import banned_circle_ids, my_circle_ids
 from app.services.people import discoverable, following_ids, hidden_from_discovery, profiles_of, visible_users
 from app.topics import TOPICS, topics_of
 
@@ -44,23 +45,24 @@ async def my_categories(db, user: dict) -> set:
 @router.get("/feed")
 async def feed(request: Request, user: CurrentUser, view: Literal["relevant", "following", "circles"] = "relevant"):
     db = request.app.state.db
-    if view == "circles":
-        return {"view": view, "posts": []}  # Growth Circles arrive in the next step.
-
     since = datetime.now(timezone.utc) - WINDOW
-    followed, mine = await asyncio.gather(following_ids(db, user["_id"]), my_categories(db, user))
-    if view == "following":
+    followed, mine, circles = await asyncio.gather(following_ids(db, user["_id"]), my_categories(db, user), my_circle_ids(db, user["_id"]))
+    if view == "circles":
+        flt = {"circle_id": {"$in": list(circles)}, "created_at": {"$gte": since}}
+    elif view == "following":
         flt = {"author_id": {"$in": list(followed | {user["_id"]})}, "created_at": {"$gte": since}}
     else:
         flt = {"created_at": {"$gte": since}}
     candidates = [p async for p in db.posts.find(flt).sort("created_at", -1).limit(CANDIDATES)]
-    candidates = [p for p in candidates if p.get("visibility") == "public" or p["author_id"] == user["_id"]]
+    # Circle posts reach members only; public posts follow the author's profile.
+    in_circles = [p for p in candidates if p.get("circle_id") and p["circle_id"] in circles]
+    public = [p for p in candidates if not p.get("circle_id") and (p.get("visibility") == "public" or p["author_id"] == user["_id"])]
 
-    authors = [p["author_id"] for p in candidates]
-    shown = await visible_users(db, authors, user["_id"])
+    shown = await visible_users(db, [p["author_id"] for p in public], user["_id"])
     # Someone who asked not to be suggested only reaches you if you follow them.
     hidden = await hidden_from_discovery(db, [a for a in shown if a not in followed and a != user["_id"]])
-    posts = [p for p in candidates if p["author_id"] in shown and p["author_id"] not in hidden]
+    keep = {p["_id"] for p in in_circles} | {p["_id"] for p in public if p["author_id"] in shown and p["author_id"] not in hidden}
+    posts = [p for p in candidates if p["_id"] in keep]
 
     if view == "relevant":
         author_profiles = await profiles_of(db, [p["author_id"] for p in posts])
@@ -70,6 +72,8 @@ async def feed(request: Request, user: CurrentUser, view: Literal["relevant", "f
             weight = 1.0
             if post["author_id"] in followed or post["author_id"] == user["_id"]:
                 weight += 3
+            if post.get("circle_id"):
+                weight += 3  # From one of your circles.
             if post.get("category") in mine:
                 weight += 2
             elif mine & set((author_profiles.get(post["author_id"]) or {}).get("interests", [])):
@@ -79,6 +83,17 @@ async def feed(request: Request, user: CurrentUser, view: Literal["relevant", "f
 
         posts.sort(key=score, reverse=True)
     return {"view": view, "posts": await posts_out(db, posts[:MAX_FEED], user)}
+
+
+@router.get("/discussions")
+async def discussions(request: Request, user: CurrentUser):
+    """Conversations in your circles, most recently active first."""
+    db = request.app.state.db
+    circles = await my_circle_ids(db, user["_id"])
+    if not circles:
+        return {"posts": [], "has_circles": False}
+    posts = [p async for p in db.posts.find({"circle_id": {"$in": list(circles)}}).sort("last_activity_at", -1).limit(MAX_FEED)]
+    return {"posts": await posts_out(db, posts, user), "has_circles": True}
 
 
 @router.get("/explore")
@@ -100,15 +115,29 @@ async def explore(request: Request, user: CurrentUser, category: str | None = Qu
     everyone = set().union(*by_interest.values(), *by_topic.values())
     allowed = set(await discoverable(db, list(everyone), user["_id"]))
 
+    banned = await banned_circle_ids(db, user["_id"])
+    circles_by_interest: dict = {}
+    circles_by_topic: dict = {}
+    async for c in db.circles.find({}).limit(5000):
+        if c["_id"] in banned:
+            continue
+        circles_by_interest[c["category"]] = circles_by_interest.get(c["category"], 0) + 1
+        for key in c.get("topic_keys", []):
+            circles_by_topic[key] = circles_by_topic.get(key, 0) + 1
+
     mine: dict = {}
     async for j in db.journeys.find({"owner_id": user["_id"]}):
         for key in topics_of(j["title"]):
             mine.setdefault(key, j["title"])
 
     return {
-        "interests": [{"key": key, "people": len(ids & allowed)} for key, ids in by_interest.items() if not category or key == category],
+        "interests": [
+            {"key": key, "people": len(ids & allowed), "circles": circles_by_interest.get(key, 0)}
+            for key, ids in by_interest.items()
+            if not category or key == category
+        ],
         "topics": [
-            {"key": t["key"], "label": t["label"], "category": t["category"], "people": len(by_topic[t["key"]] & allowed), "yours": mine.get(t["key"])}
+            {"key": t["key"], "label": t["label"], "category": t["category"], "people": len(by_topic[t["key"]] & allowed), "circles": circles_by_topic.get(t["key"], 0), "yours": mine.get(t["key"])}
             for t in TOPICS
             if not category or t["category"] == category
         ],

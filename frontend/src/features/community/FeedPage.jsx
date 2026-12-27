@@ -91,7 +91,7 @@ function SuggestedPeople() {
 function Empty({ view }) {
   if (view === "circles") {
     return (
-      <EmptyState title="Growth Circles are coming next">
+      <EmptyState title="Nothing from your circles yet" action={<Button to="/community/circles" variant="secondary" size="sm">Find a Growth Circle</Button>}>
         Posts from the circles you join will show here.
       </EmptyState>
     );

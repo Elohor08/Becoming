@@ -89,6 +89,19 @@ export default function ProfileView({ profile, desktop, actions = null, children
               </span>
             ))}
           </p>
+          {profile.shared_circles?.length > 0 && (
+            <p className="mb-0 mt-1.5 text-meta text-ink-3">
+              You both belong to{" "}
+              {profile.shared_circles.map((circle, index) => (
+                <span key={circle.id}>
+                  {index > 0 && (index === profile.shared_circles.length - 1 ? " and " : ", ")}
+                  <Link to={`/community/circles/${circle.id}`} className="font-semibold text-navy no-underline hover:underline">
+                    {circle.name}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          )}
           {profile.visibility === "private" && profile.is_owner && (
             <p className="mb-0 mt-2 inline-flex items-center gap-1.5 rounded-full bg-sand px-3 py-1 text-xs font-semibold text-ink-2">
               <Lock size={12} strokeWidth={2} aria-hidden="true" />

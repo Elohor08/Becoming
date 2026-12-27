@@ -25,6 +25,8 @@ from app.routers.vision import router as vision_router
 from app.routers.follows import router as follows_router
 from app.routers.posts import router as posts_router
 from app.routers.community import router as community_router
+from app.routers.circles import router as circles_router
+from app.routers.comments import router as comments_router
 
 app = FastAPI(
     title="Becoming API",
@@ -52,6 +54,8 @@ app.include_router(uploads_router)
 app.include_router(follows_router)
 app.include_router(posts_router)
 app.include_router(community_router)
+app.include_router(circles_router)
+app.include_router(comments_router)
 
 app.add_middleware(
     CORSMiddleware,

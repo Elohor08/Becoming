@@ -1,0 +1,284 @@
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { Bell, Check, Heart, MessageSquare, Shield, UserCheck, UserPlus, Users } from "lucide-react";
+import PhoneBackBar from "../../components/layout/PhoneBackBar";
+import { Button, EmptyState, LoadError, Skeleton } from "../../components/ui";
+import { CARD } from "../community/CommunityLayout";
+import { getNotifications, markAllRead, markRead } from "./notificationService";
+import { useUnread } from "./UnreadContext";
+
+const TABS = [
+  { id: "all", label: "All" },
+  { id: "circles", label: "Circles" },
+  { id: "people", label: "People" },
+];
+
+// Icon and its colours, by kind (Notifications.html).
+const LOOK = {
+  post_encouraged: { icon: Heart, tone: "bg-[#FBEDE6] text-[#C2410C]" },
+  comment_encouraged: { icon: Heart, tone: "bg-[#FBEDE6] text-[#C2410C]" },
+  post_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  comment_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  new_follower: { icon: Users, tone: "bg-[#FBEFE3] text-navy" },
+  join_request: { icon: UserPlus, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
+  request_approved: { icon: UserCheck, tone: "bg-progress-tint text-progress" },
+  role_changed: { icon: Shield, tone: "bg-[#F6E6C8] text-[#6E4210]" },
+  mod_action: { icon: Shield, tone: "bg-sand text-ink-2" },
+  content_removed: { icon: Shield, tone: "bg-sand text-ink-2" },
+};
+
+const ROLE = { admin: "an admin", moderator: "a moderator", member: "a member" };
+const ACTION = {
+  warn: "sent you a warning",
+  mute: "muted you",
+  unmute: "unmuted you",
+  remove: "removed you from",
+  ban: "removed you from",
+};
+
+const sentenceEnd = (text) => (/[.!?]$/.test(text) ? text : `${text}.`);
+
+function B({ children }) {
+  return <strong className="font-semibold">{children}</strong>;
+}
+
+/** The sentence for one notification. Names come first, in bold. */
+function Message({ n }) {
+  const who = n.actor ? (
+    <>
+      <B>{n.actor.name}</B>
+      {n.others > 0 && ` and ${n.others} ${n.others === 1 ? "other" : "others"}`}
+    </>
+  ) : null;
+  const quote = n.snippet ? `: “${n.snippet}”` : "";
+  const circle = n.circle ? <B>{n.circle.name}</B> : "a circle";
+  switch (n.kind) {
+    case "post_encouraged":
+      return <>{who} encouraged your post{quote}</>;
+    case "comment_encouraged":
+      return <>{who} encouraged your reply{quote}</>;
+    case "post_reply":
+      return n.circle ? <>{who} replied in {n.circle.name}{quote}</> : <>{who} replied to your post{quote}</>;
+    case "comment_reply":
+      return <>{who} replied to you{quote}</>;
+    case "new_follower":
+      return <>{who} started following you</>;
+    case "join_request":
+      return <>{who} asked to join {circle}</>;
+    case "request_approved":
+      return <>You&rsquo;re in. Your request to join {circle} was approved</>;
+    case "role_changed":
+      return <>You&rsquo;re now {ROLE[n.role] ?? "a member"} of {circle}</>;
+    case "mod_action": {
+      const what = ACTION[n.action] ?? "took action on your account in";
+      const where = n.action === "remove" || n.action === "ban" ? <> {circle}</> : <> in {circle}</>;
+      const time = n.action === "mute" && n.days ? ` for ${n.days} ${n.days === 1 ? "day" : "days"}` : "";
+      return (
+        <>
+          A moderator {what}
+          {where}
+          {time}.{n.reason && ` Reason: ${sentenceEnd(n.reason)}`}
+          {n.action === "mute" && " You can still read and encourage."}
+          {n.action === "ban" && " You can't rejoin this circle."}
+        </>
+      );
+    }
+    case "content_removed":
+      return (
+        <>
+          A moderator removed your {n.removed === "comment" ? "reply" : "post"} in {circle}
+          {n.reason ? `. Reason: ${sentenceEnd(n.reason)}` : "."}
+        </>
+      );
+    default:
+      return <>Something new happened.</>;
+  }
+}
+
+function when(timestamp, now = new Date()) {
+  const date = new Date(timestamp);
+  const minutes = Math.round((now - date) / 60000);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const sameDay = date.toDateString() === now.toDateString();
+  if (sameDay) return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) return "Yesterday";
+  if (now - date < 6 * 86400000) return date.toLocaleDateString(undefined, { weekday: "short" });
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function Row({ n, onOpen }) {
+  const look = LOOK[n.kind] ?? { icon: Bell, tone: "bg-sand text-ink-2" };
+  const Icon = look.icon;
+  const inner = (
+    <>
+      <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full ${look.tone}`} aria-hidden="true">
+        <Icon size={16} strokeWidth={1.8} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="break-words text-sm leading-snug text-navy">
+          <Message n={n} />
+        </span>
+        {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">Note from the moderators: {n.note}</span>}
+        <time dateTime={n.created_at} className="text-xs text-ink-3">
+          {when(n.created_at)}
+        </time>
+      </span>
+      {!n.read && <span className="mt-1.5 h-2 w-2 flex-none rounded-full bg-coral" aria-label="Unread" />}
+    </>
+  );
+  const classes = `flex w-full items-start gap-3 px-4 py-3.5 text-left no-underline hover:bg-hover ${n.read ? "bg-white" : "bg-[#F5FAF7]"}`;
+  return (
+    <li className="border-b border-divider last:border-b-0">
+      {n.link ? (
+        <Link to={n.link} onClick={() => onOpen(n)} className={classes}>
+          {inner}
+        </Link>
+      ) : (
+        <button type="button" onClick={() => onOpen(n)} className={classes}>
+          {inner}
+        </button>
+      )}
+    </li>
+  );
+}
+
+function groupByDay(items) {
+  const today = new Date().toDateString();
+  const groups = [
+    { label: "Today", items: [] },
+    { label: "Earlier", items: [] },
+  ];
+  for (const n of items) groups[new Date(n.created_at).toDateString() === today ? 0 : 1].items.push(n);
+  return groups.filter((g) => g.items.length);
+}
+
+/** /notifications — Notifications.html and NotificationsM.html. */
+export default function NotificationsPage() {
+  const navigate = useNavigate();
+  const { refresh, setCount } = useUnread();
+  const [tab, setTab] = useState("all");
+  const [items, setItems] = useState(null);
+  const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    setItems(null);
+    setError(null);
+    getNotifications(tab)
+      .then((list) => live && setItems(list))
+      .catch((err) => live && setError(err));
+    return () => {
+      live = false;
+    };
+  }, [tab, attempt]);
+
+  function open(n) {
+    if (n.read) return;
+    setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+    markRead(n.id)
+      .then(refresh)
+      .catch(() => {});
+  }
+
+  async function readAll() {
+    setItems((list) => list?.map((x) => ({ ...x, read: true })));
+    setCount(0);
+    try {
+      await markAllRead();
+    } catch {
+      refresh();
+    }
+  }
+
+  const anyUnread = items?.some((n) => !n.read);
+  const markButton = (
+    <button
+      type="button"
+      onClick={readAll}
+      disabled={!anyUnread}
+      aria-label="Mark all as read"
+      className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover disabled:opacity-40"
+    >
+      <Check size={20} strokeWidth={1.8} aria-hidden="true" />
+    </button>
+  );
+
+  return (
+    <>
+      <PhoneBackBar title="Notifications" fallback="/home" action={markButton} />
+      <div className="mx-auto flex max-w-[742px] flex-col gap-4 pb-10 md:px-4 md:pb-16 md:pt-6">
+        <div className="hidden items-center justify-between md:flex">
+          <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">Notifications</h1>
+          <Button variant="secondary" size="sm" onClick={() => navigate("/settings?section=notifications")}>
+            <Bell size={15} strokeWidth={1.8} aria-hidden="true" />
+            Notification settings
+          </Button>
+        </div>
+
+        <section className={`overflow-hidden md:rounded-card ${CARD} !rounded-none md:!rounded-card`} aria-label="Notifications">
+          <div className="flex items-center gap-2 border-b border-divider bg-cream px-4 py-3 md:bg-white">
+            <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Show">
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                  className={`h-8 flex-none rounded-full px-3 text-xs ${tab === t.id ? "bg-navy font-semibold text-white" : "border border-field bg-white text-navy hover:bg-hover"}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={readAll} disabled={!anyUnread} className="ml-auto hidden rounded-full px-3 py-1.5 text-[13px] text-navy hover:bg-hover disabled:text-ink-3 md:block">
+              Mark all as read
+            </button>
+          </div>
+
+          {error ? (
+            <LoadError what="your notifications" onRetry={() => setAttempt((n) => n + 1)} />
+          ) : !items ? (
+            <div className="flex flex-col gap-4 p-4" aria-hidden="true">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="flex gap-3">
+                  <Skeleton className="h-10 w-10" rounded="rounded-full" />
+                  <div className="flex flex-1 flex-col gap-2">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-20" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <EmptyState title={tab === "all" ? "You're all caught up" : "Nothing here yet"}>
+              {tab === "circles"
+                ? "News from your Growth Circles shows here: requests, approvals and replies."
+                : tab === "people"
+                  ? "When someone follows you, encourages your progress or replies, you'll see it here."
+                  : "Encouragements, replies, new followers and circle news will show up here."}
+            </EmptyState>
+          ) : (
+            groupByDay(items).map((g) => (
+              <div key={g.label}>
+                <h2 className="m-0 border-b border-divider bg-[#FFF7EE] px-4 py-2 text-xs font-semibold text-ink-2">{g.label}</h2>
+                <ul className="m-0 list-none p-0">
+                  {g.items.map((n) => (
+                    <Row key={n.id} n={n} onOpen={open} />
+                  ))}
+                </ul>
+              </div>
+            ))
+          )}
+        </section>
+        <p className="m-0 px-4 text-xs text-ink-3 md:px-1">
+          Choose what reaches you in <Link to="/settings?section=notifications" className="text-navy">Settings → Notifications</Link>. Notifications are kept for 90 days.
+        </p>
+      </div>
+    </>
+  );
+}

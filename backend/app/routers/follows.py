@@ -5,16 +5,20 @@
 - Search and suggestions also leave out anyone who turned off "Let people
   discover me" in Settings.
 - Following is one-way and needs no approval, as the design shows.
+- Blocking (services/blocks.py) ends follows both ways and hides each person
+  from the other.
 """
 
 import re
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pymongo.errors import DuplicateKeyError
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
+from app.services.blocks import is_blocked
+from app.services.notify import notify
 from app.services.people import discoverable, find_member, following_ids, is_public, person_cards, profiles_of, visible_users
 from app.topics import TOPIC_KEYS, topic_pattern
 
@@ -29,6 +33,8 @@ async def _visible_member(db, username: str, viewer: dict) -> dict:
     if not member:
         raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
     if member["_id"] != viewer["_id"]:
+        if await is_blocked(db, member["_id"], viewer["_id"]):
+            raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
         profile = await db.profiles.find_one({"user_id": member["_id"]})
         if not is_public(member, profile):
             raise HTTPException(status_code=403, detail="This profile is private.")
@@ -55,9 +61,61 @@ async def follow(username: str, user: CurrentUser, request: Request):
         raise HTTPException(status_code=422, detail="You can't follow yourself.")
     try:
         await db.follows.insert_one({"follower_id": user["_id"], "followee_id": member["_id"], "created_at": datetime.now(timezone.utc)})
+        await notify(db, member["_id"], "new_follower", user["_id"])
     except DuplicateKeyError:
         pass  # Already following: nothing to do.
     return await _state(db, member, user)
+
+
+# Blocking
+
+
+@router.get("/blocked")
+async def blocked_list(user: CurrentUser, request: Request):
+    """Settings → Blocked users: the people you blocked."""
+    db = request.app.state.db
+    rows = [b async for b in db.blocks.find({"blocker_id": user["_id"]}).sort("created_at", -1)]
+    users = {u["_id"]: u async for u in db.users.find({"_id": {"$in": [r["blocked_id"] for r in rows]}})}
+    return [
+        {
+            "username": users[r["blocked_id"]].get("username"),
+            "name": users[r["blocked_id"]]["name"],
+            "photo_id": str(users[r["blocked_id"]]["photo_id"]) if users[r["blocked_id"]].get("photo_id") else None,
+            "blocked_at": r["created_at"],
+        }
+        for r in rows
+        if r["blocked_id"] in users and users[r["blocked_id"]].get("username")
+    ]
+
+
+@router.post("/{username}/block", status_code=status.HTTP_204_NO_CONTENT)
+async def block(username: str, user: CurrentUser, request: Request):
+    db = request.app.state.db
+    member = await find_member(db, username)
+    if not member:
+        raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
+    if member["_id"] == user["_id"]:
+        raise HTTPException(status_code=422, detail="You can't block yourself.")
+    try:
+        await db.blocks.insert_one({"blocker_id": user["_id"], "blocked_id": member["_id"], "created_at": datetime.now(timezone.utc)})
+    except DuplicateKeyError:
+        pass
+    # Follows end both ways, and their notifications to you go.
+    await db.follows.delete_many({"$or": [
+        {"follower_id": user["_id"], "followee_id": member["_id"]},
+        {"follower_id": member["_id"], "followee_id": user["_id"]},
+    ]})
+    await db.notifications.delete_many({"user_id": user["_id"], "actor_ids": member["_id"]})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete("/{username}/block", status_code=status.HTTP_204_NO_CONTENT)
+async def unblock(username: str, user: CurrentUser, request: Request):
+    db = request.app.state.db
+    member = await find_member(db, username)
+    if member:
+        await db.blocks.delete_many({"blocker_id": user["_id"], "blocked_id": member["_id"]})
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.delete("/{username}/follow")

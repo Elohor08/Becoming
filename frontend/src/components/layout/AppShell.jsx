@@ -1,5 +1,6 @@
 import { Outlet, useLocation } from "react-router-dom";
 import { useAccount } from "../../features/auth/AccountContext";
+import { UnreadProvider, useUnread } from "../../features/notifications/UnreadContext";
 import BottomNav from "./BottomNav";
 import { CreateProvider } from "./CreateMenu";
 import PhoneTopBar from "./PhoneTopBar";
@@ -7,16 +8,24 @@ import TopNav from "./TopNav";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
- * navigation on phone. Unread counts stay at 0 (badges hidden) until the
- * messages and notifications APIs exist.
+ * navigation on phone. The messages count stays at 0 until messages exist.
  */
 export default function AppShell() {
+  return (
+    <UnreadProvider>
+      <Shell />
+    </UnreadProvider>
+  );
+}
+
+function Shell() {
   const { user } = useAccount();
-  const counts = { messages: 0, notifications: 0 };
+  const { count } = useUnread();
+  const counts = { messages: 0, notifications: count };
   // Some pages draw their own phone header: on the landscape (Today, journeys)
   // or a back button (journey forms, goals).
   const { pathname } = useLocation();
-  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|timeline|settings|vision|community)/.test(pathname);
+  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|timeline|settings|vision|community|notifications)/.test(pathname);
   // The journal editor puts its formatting bar where the bottom navigation sits.
   const hideBottomNav = /^\/journal\/.+/.test(pathname);
 

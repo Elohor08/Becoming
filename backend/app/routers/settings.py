@@ -58,6 +58,9 @@ OWNED = [
     ("comment_reactions", "user_id"),
     ("circle_members", "user_id"),
     ("join_requests", "user_id"),
+    ("notifications", "user_id"),
+    ("blocks", "blocker_id"),
+    ("reports", "reporter_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -210,6 +213,8 @@ async def delete_account(data: DeleteInput, user: CurrentUser, request: Request)
     await asyncio.gather(
         *(db[name].delete_many({field: user["_id"]}) for name, field in OWNED),
         db.follows.delete_many({"followee_id": user["_id"]}),
+        db.blocks.delete_many({"blocked_id": user["_id"]}),
+        db.reports.delete_many({"target_user_id": user["_id"]}),
         db.reactions.delete_many({"post_id": {"$in": own_posts}}),
         db.saved_posts.delete_many({"post_id": {"$in": own_posts}}),
         db.auth_tokens.delete_many({"user_id": user["_id"]}),

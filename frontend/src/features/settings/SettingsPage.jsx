@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Bell, ChevronRight, Download, Shield, Users } from "lucide-react";
+import { Ban, Bell, ChevronRight, Download, Shield, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Avatar, Button, Dialog, Input, Skeleton, Switch, useToast } from "../../components/ui";
 import { downloadFile } from "../../lib/download";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { getToken, setToken } from "../../services/session";
 import { useAccount } from "../auth/AccountContext";
+import { getBlocked, unblockPerson } from "../safety/safetyService";
 import { changePassword, deleteAccount, exportData, getSettings, saveSettings } from "./settingsService";
 
 /**
  * design/screens/07-timeline-profile-settings/Settings.html and SettingsM.html.
- * Accountability and Blocked users come with Community. Changing your email
+ * Accountability comes with partners (Phase 3). Changing your email
  * needs its own verification step and follows separately.
  */
 const CARD = "rounded-dialog border border-edge bg-white p-5 shadow-[0_6px_22px_rgba(20,33,61,.05)]";
@@ -20,8 +21,51 @@ const SECTIONS = [
   { key: "account", label: "Account", icon: Users },
   { key: "privacy", label: "Privacy and visibility", icon: Shield },
   { key: "notifications", label: "Notifications", icon: Bell },
+  { key: "blocked", label: "Blocked users", icon: Ban },
   { key: "data", label: "Your data", icon: Download },
 ];
+
+/** Settings → Blocked users. */
+function BlockedSection() {
+  const toast = useToast();
+  const [people, setPeople] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    getBlocked()
+      .then(setPeople)
+      .catch(() => setFailed(true));
+  }, []);
+
+  async function unblock(person) {
+    try {
+      await unblockPerson(person.username);
+      setPeople((list) => list.filter((p) => p.username !== person.username));
+      toast.show(`${person.name} is unblocked. They won't be told.`);
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    }
+  }
+
+  if (failed) return <p className="m-0 text-sm text-danger">We couldn't load the people you blocked. Refresh to try again.</p>;
+  if (!people) return <Skeleton className="h-12 w-full" />;
+  if (!people.length) return <p className="m-0 text-sm text-ink-2">You haven't blocked anyone. To block someone, open their profile and choose Block from the menu.</p>;
+  return (
+    <ul className="m-0 list-none divide-y divide-divider p-0">
+      {people.map((person) => (
+        <li key={person.username} className="flex items-center gap-3 py-3">
+          <Avatar name={person.name} photoId={person.photo_id} size="sm" tone="amber" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-sm font-semibold text-navy">{person.name}</span>
+            <span className="truncate text-xs text-ink-3">@{person.username}</span>
+          </span>
+          <Button variant="secondary" size="sm" onClick={() => unblock(person)}>
+            Unblock
+          </Button>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const PRIVACY = [
   { key: "public_profile", label: "Public profile", short: "Public profile", description: "Turn off to hide your profile and remove you from community discovery." },
@@ -256,6 +300,7 @@ const SECTION_COPY = {
   account: { title: "Account", description: "Your sign-in details." },
   privacy: { title: "Privacy and visibility", description: "Defaults for new things you create. You can change each item individually." },
   notifications: { title: "Notifications", description: "Useful, never overwhelming. Choose what reaches you." },
+  blocked: { title: "Blocked users", description: "People you blocked can't see your profile, posts or replies, and you won't see theirs. They aren't told." },
   data: { title: "Your data", description: "Take a copy of everything you've put into Becoming." },
 };
 
@@ -270,6 +315,13 @@ export default function SettingsPage() {
   const [active, setActive] = useState("privacy");
   const saveTimer = useRef(null);
   const section = params.get("section");
+
+  // Desktop: ?section=notifications scrolls to that section once it's there.
+  useEffect(() => {
+    if (!desktop || !settings || !section) return;
+    setActive(section);
+    document.getElementById(`settings-${section}`)?.scrollIntoView({ block: "start" });
+  }, [desktop, settings, section]);
 
   useEffect(() => {
     getSettings()
@@ -296,6 +348,7 @@ export default function SettingsPage() {
     if (key === "account") return <AccountSection settings={settings} />;
     if (key === "privacy") return <PrivacySection settings={settings} update={update} compact={compact} />;
     if (key === "notifications") return <NotificationsSection settings={settings} update={update} />;
+    if (key === "blocked") return <BlockedSection />;
     return <DataSection />;
   };
 
@@ -375,6 +428,7 @@ export default function SettingsPage() {
   }
 
   const jump = (key) => {
+    if (section) setParams({}, { replace: true });
     setActive(key);
     document.getElementById(`settings-${key}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -405,7 +459,7 @@ export default function SettingsPage() {
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {!settings
             ? loading
-            : ["privacy", "notifications", "account", "data"].map((key) => (
+            : ["privacy", "notifications", "blocked", "account", "data"].map((key) => (
                 <section key={key} id={`settings-${key}`} className={`flex scroll-mt-6 flex-col gap-3 ${CARD}`}>
                   <SectionHead title={SECTION_COPY[key].title} description={SECTION_COPY[key].description} />
                   {body(key)}

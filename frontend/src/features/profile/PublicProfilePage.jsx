@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { Pencil } from "lucide-react";
+import { useNavigate, useParams } from "react-router-dom";
+import { Ban, Flag, Pencil } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Button, Skeleton } from "../../components/ui";
+import { Button, Dialog, Skeleton, useToast } from "../../components/ui";
+import OptionsMenu from "../safety/OptionsMenu";
+import ReportDialog from "../safety/ReportDialog";
+import { blockPerson } from "../safety/safetyService";
 import useIsDesktop from "../../lib/useIsDesktop";
 import ProfileView from "./ProfileView";
 import { FollowButton } from "../community/People";
@@ -14,6 +17,23 @@ export default function PublicProfilePage() {
   const desktop = useIsDesktop();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState(null);
+  const [reporting, setReporting] = useState(null);
+  const [blocking, setBlocking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  async function block() {
+    setBusy(true);
+    try {
+      await blockPerson(profile.username);
+      toast.show(`${profile.name} is blocked. You can undo this in Settings → Blocked users.`);
+      navigate("/community", { replace: true });
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     setProfile(null);
@@ -49,15 +69,42 @@ export default function PublicProfilePage() {
                 Edit profile
               </Button>
             ) : (
-              <FollowButton
-                username={profile.username}
-                following={profile.is_following}
-                onChange={(result) => setProfile((current) => ({ ...current, followers: result.followers, is_following: result.following }))}
-              />
+              <div className="flex items-center gap-1.5">
+                <FollowButton
+                  username={profile.username}
+                  following={profile.is_following}
+                  onChange={(result) => setProfile((current) => ({ ...current, followers: result.followers, is_following: result.following }))}
+                />
+                <OptionsMenu
+                  label={`More options for ${profile.name}`}
+                  items={[
+                    { label: "Report", icon: Flag, onSelect: () => setReporting({ type: "member", id: profile.username, name: profile.name }) },
+                    { label: `Block ${profile.name.split(" ")[0]}`, icon: Ban, danger: true, onSelect: () => setBlocking(true) },
+                  ]}
+                />
+              </div>
             )
           }
         />
       )}
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+      <Dialog
+        open={blocking}
+        onClose={() => setBlocking(false)}
+        size="sm"
+        title={`Block ${profile?.name ?? "this person"}?`}
+        description="You won't see each other's profiles, posts or replies, and any follows between you end. They won't be told. You can unblock them in Settings."
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setBlocking(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={block} disabled={busy}>
+              {busy ? "Blocking…" : "Block"}
+            </Button>
+          </div>
+        }
+      />
     </>
   );
 }

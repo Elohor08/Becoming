@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, MoreHorizontal, Route, Trash2 } from "lucide-react";
-import { Avatar, Button, Dialog, useToast } from "../../components/ui";
+import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Route, ShieldAlert, Trash2 } from "lucide-react";
+import { Avatar, Button, Dialog, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useFileUrl } from "../../services/files";
+import OptionsMenu from "../safety/OptionsMenu";
+import ReportDialog from "../safety/ReportDialog";
+import { removeContent } from "../safety/safetyService";
 import { deletePost, setEncouraged, setSaved } from "./communityService";
 import { postTime, postType } from "./postTypes";
 
@@ -44,56 +47,18 @@ function AttachedJourney({ post }) {
   );
 }
 
-function PostMenu({ onDelete }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => {
-    if (!open) return undefined;
-    const close = (event) => !ref.current?.contains(event.target) && setOpen(false);
-    const escape = (event) => event.key === "Escape" && setOpen(false);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
-  return (
-    <div ref={ref} className="relative">
-      <button
-        type="button"
-        aria-label="Post options"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-ink-2 hover:bg-hover"
-      >
-        <MoreHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
-      </button>
-      {open && (
-        <div className="absolute right-0 top-10 z-10 w-44 rounded-[14px] border border-line bg-white p-1 shadow-[0_12px_30px_rgba(20,33,61,.12)]">
-          <button
-            type="button"
-            onClick={() => (setOpen(false), onDelete())}
-            className="flex w-full items-center gap-2 rounded-[10px] px-3 py-2 text-left text-sm text-danger hover:bg-hover"
-          >
-            <Trash2 size={15} strokeWidth={1.8} aria-hidden="true" />
-            Delete post
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
 /**
  * One post (CommunityFeed.html). Encourage and Save update straight away
  * and undo themselves if the server says no.
  */
-export default function PostCard({ post: initial, onRemoved, onReply, showCircle = true }) {
+export default function PostCard({ post: initial, onRemoved, onReply, showCircle = true, canModerate = false }) {
   const toast = useToast();
   const [post, setPost] = useState(initial);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [reporting, setReporting] = useState(null);
+  const [moderating, setModerating] = useState(false);
+  const [modReason, setModReason] = useState("");
   const type = postType(post.type);
   const author = post.author;
   const profileLink = author.username ? `/u/${author.username}` : null;
@@ -134,6 +99,20 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
     } catch (error) {
       setPost((current) => ({ ...current, saved: !on }));
       toast.show(error.message, { tone: "error" });
+    }
+  }
+
+  async function moderate() {
+    setDeleting(true);
+    try {
+      await removeContent(post.circle.id, { target_type: "post", target_id: post.id, reason: modReason.trim() || null });
+      setModerating(false);
+      toast.show("Post removed. The author has been told why.");
+      onRemoved?.(post.id, "deleted");
+    } catch (error) {
+      toast.show(error.message, { tone: "error" });
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -183,7 +162,14 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
               {post.checkin && " · Weekly check-in"}
             </span>
           </div>
-          {post.is_mine && <PostMenu onDelete={() => setConfirming(true)} />}
+          <OptionsMenu
+            label="Post options"
+            items={[
+              post.is_mine && { label: "Delete post", icon: Trash2, danger: true, onSelect: () => setConfirming(true) },
+              !post.is_mine && { label: "Report post", icon: Flag, onSelect: () => setReporting({ type: "post", id: post.id, inCircle: Boolean(post.circle) }) },
+              !post.is_mine && canModerate && post.circle && { label: "Remove post", icon: ShieldAlert, danger: true, onSelect: () => (setModReason(""), setModerating(true)) },
+            ]}
+          />
         </header>
 
         <span className={`mt-2.5 inline-flex rounded-lg px-[7px] py-0.5 text-[11px] font-semibold ${type.chip}`}>{type.label}</span>
@@ -253,6 +239,26 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
         </button>
       </div>
 
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+      <Dialog
+        open={moderating}
+        onClose={() => setModerating(false)}
+        size="sm"
+        title="Remove this post?"
+        description={`It's removed from ${post.circle?.name ?? "the circle"} for everyone. ${author.name} is told why, but not who reported it. A copy stays in Removed content.`}
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setModerating(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={moderate} disabled={deleting}>
+              {deleting ? "Removing…" : "Remove post"}
+            </Button>
+          </div>
+        }
+      >
+        <Textarea label="Reason (shown to the author)" rows={2} maxLength={200} value={modReason} onChange={(e) => setModReason(e.target.value)} placeholder="For example, Breaks rule 3: no selling" />
+      </Dialog>
       <Dialog
         open={confirming}
         onClose={() => setConfirming(false)}

@@ -30,6 +30,8 @@ from app.routers.uploads import owned_upload, remove_upload_id
 from app.services.circle_access import is_member, load_circle, membership, require_can_post
 from app.services.days import Today, iso
 from app.services.owned import object_id
+from app.services.blocks import blocked_ids, is_blocked
+from app.services.notify import notify, snippet, take_back
 from app.services.people import person_cards, visible_users
 from app.services.progress import progress_by_journey
 
@@ -77,11 +79,13 @@ class PostInput(BaseModel):
 async def can_see_post(db, post: dict, viewer: dict) -> bool:
     if post["author_id"] == viewer["_id"]:
         return True
+    if await is_blocked(db, post["author_id"], viewer["_id"]):
+        return False
     if post.get("circle_id"):
         return is_member(await membership(db, post["circle_id"], viewer["_id"]))
     if post.get("visibility") != "public":
         return False
-    return post["author_id"] in await visible_users(db, [post["author_id"]])
+    return post["author_id"] in await visible_users(db, [post["author_id"]], viewer["_id"])
 
 
 async def get_visible_post(db, post_id: str, viewer: dict) -> dict:
@@ -95,16 +99,17 @@ async def visible_posts(db, posts: list[dict], viewer: dict) -> list[dict]:
     """The posts the viewer may see, keeping their order (see can_see_post)."""
     from app.services.circle_access import my_circle_ids
 
-    mine, shown = await asyncio.gather(
+    mine, shown, blocked = await asyncio.gather(
         my_circle_ids(db, viewer["_id"]),
         visible_users(db, [p["author_id"] for p in posts if not p.get("circle_id")], viewer["_id"]),
+        blocked_ids(db, viewer["_id"]),
     )
     out = []
     for post in posts:
         if post["author_id"] == viewer["_id"]:
             out.append(post)
         elif post.get("circle_id"):
-            if post["circle_id"] in mine:
+            if post["circle_id"] in mine and post["author_id"] not in blocked:
                 out.append(post)
         elif post.get("visibility") == "public" and post["author_id"] in shown:
             out.append(post)
@@ -131,7 +136,7 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
         return [d async for d in collection.find(flt)] if wanted else []
 
     # Independent lookups run together: each is a trip to the database.
-    authors, reactions, saves, journey_docs, milestone_docs, circle_docs, reply_docs = await asyncio.gather(
+    authors, reactions, saves, journey_docs, milestone_docs, circle_docs, reply_docs, blocked = await asyncio.gather(
         person_cards(db, [p["author_id"] for p in posts], viewer["_id"]),
         docs(db.reactions, {"post_id": {"$in": ids}, "user_id": viewer["_id"]}, True),
         docs(db.saved_posts, {"post_id": {"$in": ids}, "user_id": viewer["_id"]}, True),
@@ -139,7 +144,9 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
         docs(db.milestones, {"_id": {"$in": milestone_ids}, "completed_on": {"$ne": None}}, milestone_ids),
         docs(db.circles, {"_id": {"$in": circle_ids}}, circle_ids),
         docs(db.comments, {"post_id": {"$in": replied}, "parent_id": None, "deleted": {"$ne": True}, "encourage_count": {"$gte": 1}}, replied),
+        blocked_ids(db, viewer["_id"]),
     )
+    reply_docs = [r for r in reply_docs if r["author_id"] not in blocked]
     circles = {c["_id"]: c for c in circle_docs}
     best: dict = {}
     for reply in reply_docs:
@@ -283,6 +290,7 @@ async def get_post(post_id: str, user: CurrentUser, request: Request):
 
 async def remove_post(db, post: dict) -> None:
     """Deletes a post with its replies, reactions, saves and picture."""
+    await db.notifications.delete_many({"post_id": post["_id"]})
     reply_ids = [c["_id"] async for c in db.comments.find({"post_id": post["_id"]})]
     if reply_ids:
         await db.comment_reactions.delete_many({"comment_id": {"$in": reply_ids}})
@@ -313,6 +321,10 @@ async def encourage(post_id: str, user: CurrentUser, request: Request):
     post = await get_visible_post(db, post_id, user)
     try:
         await db.reactions.insert_one({"post_id": post["_id"], "user_id": user["_id"], "kind": "encourage", "created_at": datetime.now(timezone.utc)})
+        await notify(
+            db, post["author_id"], "post_encouraged", user["_id"], group=post["_id"],
+            post_id=post["_id"], circle_id=post.get("circle_id"), snippet=snippet(post["body"]),
+        )
     except DuplicateKeyError:
         pass
     count = await _count(db, post["_id"])
@@ -325,6 +337,7 @@ async def unencourage(post_id: str, user: CurrentUser, request: Request):
     db = request.app.state.db
     post = await get_visible_post(db, post_id, user)
     await db.reactions.delete_many({"post_id": post["_id"], "user_id": user["_id"]})
+    await take_back(db, post["author_id"], "post_encouraged", user["_id"], post["_id"])
     count = await _count(db, post["_id"])
     await db.posts.update_one({"_id": post["_id"]}, {"$set": {"encourage_count": count}})
     return {"encouraged": False, "encourage_count": count}

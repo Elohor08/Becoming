@@ -19,6 +19,7 @@ UNIQUE = {
     "circles": ["name_lower"],
     "circle_members": [("circle_id", "user_id")],
     "comment_reactions": [("comment_id", "user_id")],
+    "blocks": [("blocker_id", "blocked_id")],
 }
 
 
@@ -91,6 +92,7 @@ class Result:
     def __init__(self, inserted_id=None, modified=0):
         self.inserted_id = inserted_id
         self.modified_count = modified
+        self.matched_count = modified
         self.deleted_count = modified
 
 

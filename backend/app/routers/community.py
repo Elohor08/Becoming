@@ -21,6 +21,7 @@ from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.posts import posts_out
 from app.services.circle_access import banned_circle_ids, my_circle_ids
+from app.services.blocks import blocked_ids
 from app.services.people import discoverable, following_ids, hidden_from_discovery, profiles_of, visible_users
 from app.topics import TOPICS, topics_of
 
@@ -55,7 +56,8 @@ async def feed(request: Request, user: CurrentUser, view: Literal["relevant", "f
         flt = {"created_at": {"$gte": since}}
     candidates = [p async for p in db.posts.find(flt).sort("created_at", -1).limit(CANDIDATES)]
     # Circle posts reach members only; public posts follow the author's profile.
-    in_circles = [p for p in candidates if p.get("circle_id") and p["circle_id"] in circles]
+    blocked = await blocked_ids(db, user["_id"])
+    in_circles = [p for p in candidates if p.get("circle_id") and p["circle_id"] in circles and p["author_id"] not in blocked]
     public = [p for p in candidates if not p.get("circle_id") and (p.get("visibility") == "public" or p["author_id"] == user["_id"])]
 
     shown = await visible_users(db, [p["author_id"] for p in public], user["_id"])
@@ -92,7 +94,10 @@ async def discussions(request: Request, user: CurrentUser):
     circles = await my_circle_ids(db, user["_id"])
     if not circles:
         return {"posts": [], "has_circles": False}
-    posts = [p async for p in db.posts.find({"circle_id": {"$in": list(circles)}}).sort("last_activity_at", -1).limit(MAX_FEED)]
+    blocked = await blocked_ids(db, user["_id"])
+    posts = [
+        p async for p in db.posts.find({"circle_id": {"$in": list(circles)}}).sort("last_activity_at", -1).limit(MAX_FEED) if p["author_id"] not in blocked
+    ]
     return {"posts": await posts_out(db, posts, user), "has_circles": True}
 
 

@@ -9,6 +9,7 @@ already follow stay reachable through their profile either way.
 
 import asyncio
 
+from app.services.blocks import blocked_ids
 from app.usernames import normalise
 
 
@@ -31,13 +32,21 @@ def is_public(user: dict | None, profile: dict | None) -> bool:
 
 async def visible_users(db, user_ids, viewer_id=None) -> set:
     """The ids in user_ids whose profiles others may see. The viewer always
-    sees themselves."""
+    sees themselves, and never sees anyone they blocked or who blocked them."""
     ids = list(dict.fromkeys(user_ids))
     if not ids:
         return set()
-    users, profiles = await asyncio.gather(_all(db.users.find({"_id": {"$in": ids}})), profiles_of(db, ids))
+    users, profiles, blocked = await asyncio.gather(
+        _all(db.users.find({"_id": {"$in": ids}})),
+        profiles_of(db, ids),
+        blocked_ids(db, viewer_id) if viewer_id is not None else _none(),
+    )
     users = {u["_id"]: u for u in users}
-    return {uid for uid in ids if uid == viewer_id or is_public(users.get(uid), profiles.get(uid))}
+    return {uid for uid in ids if uid == viewer_id or (uid not in blocked and is_public(users.get(uid), profiles.get(uid)))}
+
+
+async def _none() -> set:
+    return set()
 
 
 async def hidden_from_discovery(db, user_ids) -> set:
@@ -108,6 +117,6 @@ async def discoverable(db, user_ids, viewer_id) -> list:
     if not ids:
         return []
     ready = {u["_id"] async for u in db.users.find({"_id": {"$in": ids}, "onboarded_at": {"$ne": None}})}
-    shown = await visible_users(db, [i for i in ids if i in ready])
+    shown = await visible_users(db, [i for i in ids if i in ready], viewer_id)
     hidden = await hidden_from_discovery(db, list(shown))
     return [i for i in ids if i in shown and i not in hidden]

@@ -3,6 +3,7 @@ import { Bell, Bookmark, Flag, House, Link2, MessageSquare, Plus, Search, Users 
 import IconLinkButton from "../../components/layout/IconLinkButton";
 import { Avatar, Button } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
+import { useUnread } from "../notifications/UnreadContext";
 
 /**
  * The Community section (CommunityFeed.html, CommunityFeedM.html): a side
@@ -59,13 +60,14 @@ function SideMenu() {
 
 function PhoneHeader({ title }) {
   const { user } = useAccount();
+  const { count } = useUnread();
   return (
     <div className="md:hidden">
       <header className="flex items-center gap-2.5 border-b border-line bg-white px-3 py-2.5">
         <Avatar name={user?.name} photoId={user?.photo_id} size="sm" tone="forest" />
         <h1 className="m-0 flex-1 font-display text-lg font-bold text-navy">{title}</h1>
         <IconLinkButton to="/community/explore" label="Search people" icon={Search} ringClass="border-white" />
-        <IconLinkButton to="/notifications" label="Notifications" icon={Bell} ringClass="border-white" />
+        <IconLinkButton to="/notifications" label="Notifications" count={count} icon={Bell} ringClass="border-white" />
       </header>
       <nav aria-label="Community" className="overflow-x-auto border-b border-line bg-white">
         <ul className="m-0 flex list-none gap-1 px-2 py-0">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronRight, Lock, Plus, Settings, Shield, UserPlus } from "lucide-react";
+import { Check, ChevronRight, Flag, Lock, Plus, Settings, Shield, UserPlus } from "lucide-react";
 import PhoneBackBar from "../../../components/layout/PhoneBackBar";
 import { Avatar, Button, Chip, Dialog, EmptyState, LoadError, Skeleton, useToast } from "../../../components/ui";
 import { identityHeading } from "../../../lib/identity";
@@ -8,6 +8,7 @@ import { useAccount } from "../../auth/AccountContext";
 import { CARD } from "../CommunityLayout";
 import CreatePostDialog from "../CreatePostDialog";
 import PostCard from "../PostCard";
+import ReportDialog from "../../safety/ReportDialog";
 import {
   decideJoinRequest,
   getCheckin,
@@ -119,8 +120,8 @@ function Header({ circle, onJoinChange, onLeave }) {
                   Invite
                 </Button>
               )}
-              {circle.can_manage && (
-                <Button to={`/community/circles/${circle.id}/edit`} size="sm" className="md:flex-none" aria-label="Circle settings">
+              {circle.can_moderate && (
+                <Button to={`/community/circles/${circle.id}/manage/members`} size="sm" className="md:flex-none" aria-label="Manage circle">
                   <Settings size={15} strokeWidth={1.8} aria-hidden="true" />
                   <span className="hidden md:inline">Manage circle</span>
                 </Button>
@@ -163,8 +164,10 @@ function CheckinCard({ circle, summary, onPrepare }) {
 }
 
 function RulesCard({ circle }) {
+  const [reporting, setReporting] = useState(false);
   const mods = circle.moderators;
-  if (!circle.rules.length && !mods.length) return null;
+  const canReport = circle.membership === "member" && !circle.can_moderate;
+  if (!circle.rules.length && !mods.length && !canReport) return null;
   const others = mods.length - 1;
   return (
     <section aria-labelledby="rules-title" className={`flex flex-col gap-3 p-4 ${CARD}`}>
@@ -187,6 +190,13 @@ function RulesCard({ circle }) {
           {others > 0 ? ` and ${others} ${others === 1 ? "other" : "others"}` : ""}
         </p>
       )}
+      {canReport && (
+        <button type="button" onClick={() => setReporting(true)} className="flex items-center gap-2 self-start text-xs font-semibold text-coral hover:underline">
+          <Flag size={14} strokeWidth={1.8} aria-hidden="true" />
+          Report this circle
+        </button>
+      )}
+      <ReportDialog onClose={() => setReporting(false)} target={reporting ? { type: "circle", id: circle.id, circleId: circle.id, name: circle.name } : null} />
     </section>
   );
 }
@@ -343,7 +353,7 @@ function PostList({ circle, tab, version, onOpen, onReplyCount }) {
       ) : (
         <div className="flex flex-col gap-2 md:gap-3">
           {posts.map((post) => (
-            <PostCard key={post.id} post={post} showCircle={false} onRemoved={(id) => (setPosts((list) => list.filter((p) => p.id !== id)), onReplyCount?.())} />
+            <PostCard key={post.id} post={post} showCircle={false} canModerate={circle.can_moderate} onRemoved={(id) => (setPosts((list) => list.filter((p) => p.id !== id)), onReplyCount?.())} />
           ))}
         </div>
       )}

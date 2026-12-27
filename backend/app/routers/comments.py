@@ -18,7 +18,9 @@ from pymongo.errors import DuplicateKeyError
 
 from app.deps import CurrentUser
 from app.routers.posts import _utc, get_visible_post
+from app.services.blocks import blocked_ids
 from app.services.circle_access import membership, require_can_post
+from app.services.notify import notify, snippet, take_back
 from app.services.owned import object_id
 from app.services.people import person_cards
 
@@ -68,7 +70,11 @@ def _out(comment: dict, authors: dict, encouraged: set, viewer: dict, post: dict
 async def list_comments(post_id: str, user: CurrentUser, request: Request):
     db = request.app.state.db
     post = await get_visible_post(db, post_id, user)
-    comments = [c async for c in db.comments.find({"post_id": post["_id"]}).sort("created_at", 1).limit(MAX_REPLIES_SHOWN)]
+    blocked = await blocked_ids(db, user["_id"])
+    # Replies from someone you blocked (or who blocked you) aren't shown, nor the replies under them.
+    comments = [
+        c async for c in db.comments.find({"post_id": post["_id"]}).sort("created_at", 1).limit(MAX_REPLIES_SHOWN) if c["author_id"] not in blocked
+    ]
     ids = [c["_id"] for c in comments]
     authors, mine = await asyncio.gather(
         person_cards(db, [c["author_id"] for c in comments if not c.get("deleted")], user["_id"]),
@@ -104,6 +110,7 @@ async def add_comment(post_id: str, data: CommentInput, user: CurrentUser, reque
     if post.get("circle_id"):
         require_can_post(await membership(db, post["circle_id"], user["_id"]))
     parent_id = None
+    parent = None
     if data.parent_id:
         parent = await db.comments.find_one({"_id": object_id(data.parent_id, "reply"), "post_id": post["_id"]})
         if not parent:
@@ -122,6 +129,12 @@ async def add_comment(post_id: str, data: CommentInput, user: CurrentUser, reque
     doc["_id"] = (await db.comments.insert_one(doc)).inserted_id
     count = await recount_replies(db, post["_id"])
     await db.posts.update_one({"_id": post["_id"]}, {"$set": {"last_activity_at": now}})
+    about = {"post_id": post["_id"], "comment_id": doc["_id"], "circle_id": post.get("circle_id"), "snippet": snippet(data.body)}
+    # The person you answered hears about it; the post's author too, once.
+    if parent and not parent.get("deleted"):
+        await notify(db, parent["author_id"], "comment_reply", user["_id"], **about)
+    if not parent or parent["author_id"] != post["author_id"]:
+        await notify(db, post["author_id"], "post_reply", user["_id"], **about)
     authors = await person_cards(db, [user["_id"]], user["_id"])
     return {**_out(doc, authors, set(), user, post, None), "reply_count": count}
 
@@ -140,6 +153,7 @@ async def remove_comment(db, comment: dict) -> None:
     """Deletes a reply, or blanks it when others replied under it."""
     has_replies = await db.comments.find_one({"parent_id": comment["_id"]})
     await db.comment_reactions.delete_many({"comment_id": comment["_id"]})
+    await db.notifications.delete_many({"comment_id": comment["_id"]})
     if has_replies:
         await db.comments.update_one({"_id": comment["_id"]}, {"$set": {"deleted": True, "body": "", "encourage_count": 0}})
     else:
@@ -173,6 +187,10 @@ async def encourage_comment(comment_id: str, user: CurrentUser, request: Request
     comment = await _visible_comment(db, comment_id, user)
     try:
         await db.comment_reactions.insert_one({"comment_id": comment["_id"], "user_id": user["_id"], "created_at": datetime.now(timezone.utc)})
+        await notify(
+            db, comment["author_id"], "comment_encouraged", user["_id"], group=comment["_id"],
+            post_id=comment["post_id"], comment_id=comment["_id"], circle_id=comment.get("circle_id"), snippet=snippet(comment["body"]),
+        )
     except DuplicateKeyError:
         pass
     return {"encouraged": True, "encourage_count": await _recount(db, comment["_id"])}
@@ -183,4 +201,5 @@ async def unencourage_comment(comment_id: str, user: CurrentUser, request: Reque
     db = request.app.state.db
     comment = await _visible_comment(db, comment_id, user)
     await db.comment_reactions.delete_many({"comment_id": comment["_id"], "user_id": user["_id"]})
+    await take_back(db, comment["author_id"], "comment_encouraged", user["_id"], comment["_id"])
     return {"encouraged": False, "encourage_count": await _recount(db, comment["_id"])}

@@ -17,6 +17,8 @@ from pymongo.errors import DuplicateKeyError
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.posts import posts_out, remove_post
+from app.services.blocks import blocked_ids
+from app.services.notify import notify
 from app.services.circle_access import (
     MANAGERS,
     MODERATORS,
@@ -261,6 +263,7 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         "moderators": [],
         "resource_count": 0,
         "pending_requests": 0,
+        "open_reports": 0,
     }
     if open_overview:
         preview_ids = [m["user_id"] async for m in db.circle_members.find({"circle_id": circle["_id"], "status": {"$in": ["active", "muted"]}}).limit(3)]
@@ -272,6 +275,8 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         out["resource_count"] = await db.posts.count_documents({"circle_id": circle["_id"], "$or": [{"type": "resource"}, {"link": {"$ne": None}}]})
     if role in MODERATORS:
         out["pending_requests"] = await db.join_requests.count_documents({"circle_id": circle["_id"], "status": "pending"})
+        reported = {(r["target_type"], r["target_id"]) async for r in db.reports.find({"circle_id": circle["_id"], "status": "open"})}
+        out["open_reports"] = len(reported)
     return out
 
 
@@ -300,6 +305,9 @@ async def remove_circle(db, circle: dict) -> None:
         await remove_post(db, post)
     await db.circle_members.delete_many({"circle_id": circle["_id"]})
     await db.join_requests.delete_many({"circle_id": circle["_id"]})
+    await db.notifications.delete_many({"circle_id": circle["_id"]})
+    await db.reports.delete_many({"circle_id": circle["_id"]})
+    await db.moderation_actions.delete_many({"circle_id": circle["_id"]})
     await db.circles.delete_many({"_id": circle["_id"]})
 
 
@@ -341,6 +349,8 @@ async def join(circle_id: str, data: JoinInput, user: CurrentUser, request: Requ
             raise HTTPException(status_code=422, detail="Answer the circle's question to ask to join.")
         if not await db.join_requests.find_one({"circle_id": circle["_id"], "user_id": user["_id"], "status": "pending"}):
             await db.join_requests.insert_one({"circle_id": circle["_id"], "user_id": user["_id"], "answer": answer, "status": "pending", "created_at": now})
+            async for mod in db.circle_members.find({"circle_id": circle["_id"], "role": {"$in": list(MODERATORS)}, "status": {"$ne": "banned"}}):
+                await notify(db, mod["user_id"], "join_request", user["_id"], group=circle["_id"], circle_id=circle["_id"])
     return await details_out(db, circle, user)
 
 
@@ -396,6 +406,8 @@ async def decide_request(circle_id: str, request_id: str, data: Decision, user: 
     await db.join_requests.update_one(
         {"_id": asked["_id"]}, {"$set": {"status": "approved" if approved else "declined", "decided_at": now, "decided_by": user["_id"]}}
     )
+    if approved:
+        await notify(db, asked["user_id"], "request_approved", None, circle_id=circle["_id"])
     count = await recount_members(db, circle["_id"])
     return {"status": "approved" if approved else "declined", "member_count": count}
 
@@ -432,7 +444,8 @@ async def circle_posts(
         flt["checkin_week"] = {"$ne": None}
     elif tab == "resources":
         flt["$or"] = [{"type": "resource"}, {"link": {"$ne": None}}]
-    posts = [p async for p in db.posts.find(flt).sort("created_at", -1).limit(200)]
+    blocked = await blocked_ids(db, user["_id"])
+    posts = [p async for p in db.posts.find(flt).sort("created_at", -1).limit(200) if p["author_id"] not in blocked]
     if sort == "helpful":
         now = datetime.now(timezone.utc)
 

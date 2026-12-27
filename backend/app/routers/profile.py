@@ -16,6 +16,7 @@ from app.categories import check_categories
 from app.deps import CurrentUser
 from app.routers.uploads import evidence_out, owned_upload, remove_upload_id
 from app.services.owned import object_id
+from app.services.blocks import is_blocked
 from app.services.people import is_public
 from app.services.progress import progress_by_journey
 from app.usernames import is_taken, normalise, username_problem
@@ -302,6 +303,8 @@ async def get_public_profile(username: str, user: CurrentUser, request: Request)
         raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
     profile = await db.profiles.find_one({"user_id": owner["_id"]}) or {}
     is_owner = owner["_id"] == user["_id"]
+    if not is_owner and await is_blocked(db, owner["_id"], user["_id"]):
+        raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
     if not is_owner and not is_public(owner, profile):
         raise HTTPException(status_code=403, detail="This profile is private.")
     return await public_view(db, owner, profile, is_owner, user["_id"])

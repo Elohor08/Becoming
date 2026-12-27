@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronRight, Heart, Trash2 } from "lucide-react";
+import { ChevronRight, Flag, Heart, ShieldAlert, Trash2 } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Avatar, Button, Dialog, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
+import { Avatar, Button, Dialog, EmptyState, LoadError, Skeleton, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useAccount } from "../auth/AccountContext";
+import ReportDialog from "../safety/ReportDialog";
+import { removeContent } from "../safety/safetyService";
 import { CARD } from "./CommunityLayout";
 import PostCard from "./PostCard";
 import { addReply, deleteReply, getCircle, getPost, getReplies, setReplyEncouraged } from "./communityService";
@@ -78,7 +80,7 @@ function ReplyBox({ postId, parentId, placeholder, autoFocus, onSent, onCancel, 
   );
 }
 
-function Reply({ reply, postId, nested, onReplied, onRemove }) {
+function Reply({ reply, postId, nested, onReplied, onRemove, onReport, onModerate, canModerate }) {
   const toast = useToast();
   const [item, setItem] = useState(reply);
   const [replying, setReplying] = useState(false);
@@ -133,10 +135,21 @@ function Reply({ reply, postId, nested, onReplied, onRemove }) {
           <button type="button" onClick={() => setReplying(true)} className={action}>
             Reply
           </button>
-          {item.is_mine && (
+          {item.is_mine ? (
             <button type="button" onClick={() => onRemove(item)} className={`${action} !text-danger`}>
               <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />
               Delete
+            </button>
+          ) : (
+            <button type="button" onClick={() => onReport(item)} className={`${action} text-ink-2`}>
+              <Flag size={13} strokeWidth={1.8} aria-hidden="true" />
+              Report
+            </button>
+          )}
+          {canModerate && !item.is_mine && (
+            <button type="button" onClick={() => onModerate(item)} className={`${action} !text-danger`}>
+              <ShieldAlert size={13} strokeWidth={1.8} aria-hidden="true" />
+              Remove
             </button>
           )}
         </div>
@@ -158,13 +171,7 @@ function Reply({ reply, postId, nested, onReplied, onRemove }) {
   );
 }
 
-function PostedIn({ circleId }) {
-  const [circle, setCircle] = useState(null);
-  useEffect(() => {
-    getCircle(circleId)
-      .then(setCircle)
-      .catch(() => setCircle(null));
-  }, [circleId]);
+function PostedIn({ circle }) {
   if (!circle) return null;
   return (
     <section aria-label="Posted in" className={`flex flex-col gap-2.5 p-4 ${CARD}`}>
@@ -192,6 +199,39 @@ export default function DiscussionPage() {
   const [error, setError] = useState(null);
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [circle, setCircle] = useState(null);
+  const [reporting, setReporting] = useState(null);
+  const [moderating, setModerating] = useState(null);
+  const [modReason, setModReason] = useState("");
+
+  const circleId = post?.circle?.id;
+  useEffect(() => {
+    if (!circleId) return setCircle(null);
+    getCircle(circleId)
+      .then(setCircle)
+      .catch(() => setCircle(null));
+  }, [circleId]);
+  const canModerate = Boolean(circle?.can_moderate);
+
+  async function moderate() {
+    setBusy(true);
+    try {
+      await removeContent(circleId, { target_type: "comment", target_id: moderating.id, reason: modReason.trim() || null });
+      setModerating(null);
+      toast.show("Reply removed. The author has been told why.");
+      const [p] = await Promise.all([getPost(id), loadReplies()]);
+      setPost(p);
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  const replyProps = {
+    onReport: (item) => setReporting({ type: "comment", id: item.id, inCircle: Boolean(circleId) }),
+    onModerate: (item) => (setModReason(""), setModerating(item)),
+    canModerate,
+  };
 
   const loadReplies = useCallback(() => getReplies(id).then(setReplies), [id]);
   const load = useCallback(() => {
@@ -279,6 +319,7 @@ export default function DiscussionPage() {
             <div className="[&>article]:!rounded-none [&>article]:!shadow-none">
               <PostCard
                 post={post}
+                canModerate={canModerate}
                 onReply={() => document.getElementById("reply-box")?.focus()}
                 onRemoved={(_, why) => why === "deleted" && navigate(fallback, { replace: true })}
               />
@@ -288,12 +329,12 @@ export default function DiscussionPage() {
               <ul className="m-0 list-none divide-y divide-divider border-t border-divider p-0" aria-label="Replies">
                 {replies.map((thread) => (
                   <li key={thread.id}>
-                    <Reply reply={thread} postId={post.id} onReplied={replied} onRemove={setRemoving} />
+                    <Reply reply={thread} postId={post.id} onReplied={replied} onRemove={setRemoving} {...replyProps} />
                     {thread.replies.length > 0 && (
                       <ul className="m-0 ml-4 list-none divide-y divide-divider border-t border-divider p-0 pl-4 pr-4 md:ml-12" aria-label={`Replies to ${thread.author?.name ?? "a deleted reply"}`}>
                         {thread.replies.map((reply) => (
                           <li key={reply.id}>
-                            <Reply reply={reply} postId={post.id} nested onReplied={replied} onRemove={setRemoving} />
+                            <Reply reply={reply} postId={post.id} nested onReplied={replied} onRemove={setRemoving} {...replyProps} />
                           </li>
                         ))}
                       </ul>
@@ -307,12 +348,32 @@ export default function DiscussionPage() {
           </div>
           {post.circle && (
             <aside className="flex flex-col gap-3 px-4 md:px-0" aria-label="About this discussion">
-              <PostedIn circleId={post.circle.id} />
+              <PostedIn circle={circle} />
             </aside>
           )}
         </div>
       </div>
 
+      <ReportDialog target={reporting} onClose={() => setReporting(null)} />
+      <Dialog
+        open={Boolean(moderating)}
+        onClose={() => setModerating(null)}
+        size="sm"
+        title="Remove this reply?"
+        description="It's removed for everyone. The author is told why, but not who reported it."
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setModerating(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" size="sm" onClick={moderate} disabled={busy}>
+              {busy ? "Removing…" : "Remove reply"}
+            </Button>
+          </div>
+        }
+      >
+        <Textarea label="Reason (shown to the author)" rows={2} maxLength={200} value={modReason} onChange={(e) => setModReason(e.target.value)} />
+      </Dialog>
       <Dialog
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}

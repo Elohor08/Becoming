@@ -42,13 +42,17 @@ import DiscussionPage from "./features/community/DiscussionPage";
 import CirclesPage from "./features/community/circles/CirclesPage";
 import CircleDetailsPage from "./features/community/circles/CircleDetailsPage";
 import CircleFormPage from "./features/community/circles/CircleFormPage";
+import ManageLayout from "./features/community/manage/ManageLayout";
+import MembersPage from "./features/community/manage/MembersPage";
+import RequestsPage from "./features/community/manage/RequestsPage";
+import ModerationPage from "./features/community/manage/ModerationPage";
+import NotificationsPage from "./features/notifications/NotificationsPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
   ["/companion", "Becoming AI"],
   ["/messages", "Messages"],
-  ["/notifications", "Notifications"],
   ["/search", "Search"],
 ];
 
@@ -134,7 +138,14 @@ export default function App() {
               <Route path="/community/circles/new" element={<CircleFormPage />} />
               <Route path="/community/circles/:id" element={<CircleDetailsPage />} />
               <Route path="/community/circles/:id/edit" element={<CircleFormPage />} />
+              <Route path="/community/circles/:id/manage" element={<ManageLayout />}>
+                <Route index element={<Navigate to="members" replace />} />
+                <Route path="members" element={<MembersPage />} />
+                <Route path="requests" element={<RequestsPage />} />
+                <Route path="moderation" element={<ModerationPage />} />
+              </Route>
               <Route path="/community/posts/:id" element={<DiscussionPage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

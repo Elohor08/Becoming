@@ -9,6 +9,7 @@ import { blockPerson } from "../safety/safetyService";
 import useIsDesktop from "../../lib/useIsDesktop";
 import ProfileView from "./ProfileView";
 import { FollowButton } from "../community/People";
+import MessageButton from "../messages/MessageButton";
 import { getPublicProfile } from "./profileService";
 
 /** /u/:username — someone's public profile (Profile.html, ProfileM.html). */
@@ -70,6 +71,7 @@ export default function PublicProfilePage() {
               </Button>
             ) : (
               <div className="flex items-center gap-1.5">
+                <MessageButton username={profile.username} name={profile.name} />
                 <FollowButton
                   username={profile.username}
                   following={profile.is_following}

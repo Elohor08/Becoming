@@ -7,6 +7,7 @@ your profile" in Edit profile.
 
 import asyncio
 from datetime import date, datetime, timezone
+from typing import Literal
 
 from bson import ObjectId
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -34,7 +35,7 @@ NOTIFICATION_KEYS = [
 DEFAULT_NOTIFICATIONS = {
     key: {"in_app": True, "email": key in ("reminders", "deadlines", "weekly_summary")} for key in NOTIFICATION_KEYS
 }
-DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True}
+DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True, "messages_from": "everyone"}
 
 # Everything a member owns, for "Download your data" and "Delete account".
 OWNED = [
@@ -61,6 +62,8 @@ OWNED = [
     ("notifications", "user_id"),
     ("blocks", "blocker_id"),
     ("reports", "reporter_id"),
+    ("messages", "sender_id"),
+    ("conversation_members", "user_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -82,6 +85,9 @@ class Privacy(BaseModel):
     boards_public: bool = False
     discoverable: bool = True
     partner_requests: bool = True
+    # Who can message me: anyone (strangers arrive as requests), only people
+    # I'm connected with, or only people I follow.
+    messages_from: Literal["everyone", "connected", "following"] = "everyone"
 
 
 class SettingsInput(BaseModel):

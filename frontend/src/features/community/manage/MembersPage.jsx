@@ -5,6 +5,7 @@ import { Avatar, Button, Dialog, EmptyState, LoadError, Select, Skeleton, useToa
 import { identityHeading } from "../../../lib/identity";
 import { CARD } from "../CommunityLayout";
 import { changeRole, getManageMembers } from "../../safety/safetyService";
+import MessageButton from "../../messages/MessageButton";
 import MemberActionDialog, { ACTIONS, actionsFor } from "./MemberActionDialog";
 import { ROLE_LABELS, outranks } from "./ManageLayout";
 
@@ -341,6 +342,7 @@ function MemberPanel({ circle, row, canAct, onRole, onAction, compact = false })
               <Button to={`/u/${row.person.username}`} variant="secondary" size="sm">
                 View profile
               </Button>
+              {!row.person.is_me && <MessageButton key={row.person.username} username={row.person.username} name={row.person.name} />}
             </div>
           )}
         </>

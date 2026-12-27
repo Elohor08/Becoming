@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ban, Bell, ChevronRight, Download, Shield, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
-import { Avatar, Button, Dialog, Input, Skeleton, Switch, useToast } from "../../components/ui";
+import { Avatar, Button, Dialog, Input, Select, Skeleton, Switch, useToast } from "../../components/ui";
 import { downloadFile } from "../../lib/download";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { getToken, setToken } from "../../services/session";
@@ -110,6 +110,18 @@ function PrivacySection({ settings, update, compact }) {
           />
         </div>
       ))}
+      <div className="py-3">
+        <Select
+          label="Who can message me"
+          hint={compact ? undefined : "Anyone else can't start a conversation. People you've already talked with can still reply."}
+          value={settings.privacy.messages_from ?? "everyone"}
+          onChange={(e) => update({ ...settings, privacy: { ...settings.privacy, messages_from: e.target.value } })}
+        >
+          <option value="everyone">Everyone (people I'm not connected with arrive as requests)</option>
+          <option value="connected">People I follow, share a circle with, or partner with</option>
+          <option value="following">Only people I follow</option>
+        </Select>
+      </div>
     </div>
   );
 }

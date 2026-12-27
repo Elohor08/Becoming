@@ -6,6 +6,7 @@ Purposes:
 - "journey_cover": a journey's cover picture.
 - "evidence": a picture or document attached to a completed milestone.
 - "post": the picture on a community post.
+- "message": a picture sent in a private message.
 
 Files are private Cloudinary assets (see services/media.py). The browser
 only ever gets them through GET /api/uploads/{id}/file, which checks who is
@@ -15,7 +16,8 @@ asking each time:
 - anyone signed in, for the cover of a public journey;
 - anyone signed in, for evidence on a completed milestone of a public
   journey that its owner put on their timeline;
-- anyone who can see the post, for a post picture.
+- anyone who can see the post, for a post picture;
+- the other person in the conversation, for a message picture.
 """
 
 import re
@@ -30,7 +32,7 @@ from app.services.owned import object_id
 
 router = APIRouter(prefix="/api/uploads", tags=["Uploads"])
 
-Purpose = Literal["photo", "cover", "journey_cover", "evidence", "post"]
+Purpose = Literal["photo", "cover", "journey_cover", "evidence", "post", "message"]
 MAX_EVIDENCE = 5
 
 
@@ -169,6 +171,11 @@ async def _can_see(db, doc: dict, user: dict) -> bool:
 
         post = await db.posts.find_one({"image_upload_id": doc["_id"]})
         return bool(post) and await can_see_post(db, post, user)
+    if purpose == "message":
+        message = await db.messages.find_one({"upload_id": doc["_id"]})
+        if not message:
+            return False
+        return bool(await db.conversations.find_one({"_id": message["conversation_id"], "member_ids": user["_id"]}))
     return False
 
 

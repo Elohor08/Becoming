@@ -8,7 +8,7 @@ import TopNav from "./TopNav";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
- * navigation on phone. The messages count stays at 0 until messages exist.
+ * navigation on phone.
  */
 export default function AppShell() {
   return (
@@ -20,14 +20,14 @@ export default function AppShell() {
 
 function Shell() {
   const { user } = useAccount();
-  const { count } = useUnread();
-  const counts = { messages: 0, notifications: count };
+  const { count, messages } = useUnread();
+  const counts = { messages, notifications: count };
   // Some pages draw their own phone header: on the landscape (Today, journeys)
   // or a back button (journey forms, goals).
   const { pathname } = useLocation();
-  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|timeline|settings|vision|community|notifications)/.test(pathname);
+  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|timeline|settings|vision|community|notifications|messages)/.test(pathname);
   // The journal editor puts its formatting bar where the bottom navigation sits.
-  const hideBottomNav = /^\/journal\/.+/.test(pathname);
+  const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname);
 
   return (
     <CreateProvider>

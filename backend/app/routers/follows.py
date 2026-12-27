@@ -96,17 +96,21 @@ async def block(username: str, user: CurrentUser, request: Request):
         raise HTTPException(status_code=404, detail="We couldn't find anyone with that username.")
     if member["_id"] == user["_id"]:
         raise HTTPException(status_code=422, detail="You can't block yourself.")
+    await block_member(db, user, member["_id"])
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def block_member(db, user: dict, member_id) -> None:
     try:
-        await db.blocks.insert_one({"blocker_id": user["_id"], "blocked_id": member["_id"], "created_at": datetime.now(timezone.utc)})
+        await db.blocks.insert_one({"blocker_id": user["_id"], "blocked_id": member_id, "created_at": datetime.now(timezone.utc)})
     except DuplicateKeyError:
         pass
     # Follows end both ways, and their notifications to you go.
     await db.follows.delete_many({"$or": [
-        {"follower_id": user["_id"], "followee_id": member["_id"]},
-        {"follower_id": member["_id"], "followee_id": user["_id"]},
+        {"follower_id": user["_id"], "followee_id": member_id},
+        {"follower_id": member_id, "followee_id": user["_id"]},
     ]})
-    await db.notifications.delete_many({"user_id": user["_id"], "actor_ids": member["_id"]})
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    await db.notifications.delete_many({"user_id": user["_id"], "actor_ids": member_id})
 
 
 @router.delete("/{username}/block", status_code=status.HTTP_204_NO_CONTENT)

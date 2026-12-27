@@ -91,6 +91,14 @@ async def create_indexes(db) -> None:
     await db.comment_reactions.create_index([("comment_id", ASCENDING), ("user_id", ASCENDING)], unique=True)
     await db.comment_reactions.create_index("user_id")
     await db.journeys.create_index([("visibility", ASCENDING), ("category", ASCENDING)])
+    # Step 11: private messages.
+    await db.conversations.create_index("key", unique=True)
+    await db.conversations.create_index([("created_by", ASCENDING), ("created_at", DESCENDING)])
+    await db.conversation_members.create_index([("conversation_id", ASCENDING), ("user_id", ASCENDING)], unique=True)
+    await db.conversation_members.create_index([("user_id", ASCENDING), ("last_at", DESCENDING)])
+    await db.messages.create_index([("conversation_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.messages.create_index([("sender_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.messages.create_index("upload_id", sparse=True)
 
 
 @asynccontextmanager

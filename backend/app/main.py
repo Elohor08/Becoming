@@ -30,6 +30,7 @@ from app.routers.comments import router as comments_router
 from app.routers.circle_admin import router as circle_admin_router
 from app.routers.notifications import router as notifications_router
 from app.routers.reports import router as reports_router
+from app.routers.messages import router as messages_router
 
 app = FastAPI(
     title="Becoming API",
@@ -62,6 +63,7 @@ app.include_router(comments_router)
 app.include_router(circle_admin_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
+app.include_router(messages_router)
 
 app.add_middleware(
     CORSMiddleware,

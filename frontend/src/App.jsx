@@ -47,12 +47,12 @@ import MembersPage from "./features/community/manage/MembersPage";
 import RequestsPage from "./features/community/manage/RequestsPage";
 import ModerationPage from "./features/community/manage/ModerationPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
+import MessagesPage from "./features/messages/MessagesPage";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
   ["/companion", "Becoming AI"],
-  ["/messages", "Messages"],
   ["/search", "Search"],
 ];
 
@@ -146,6 +146,8 @@ export default function App() {
               </Route>
               <Route path="/community/posts/:id" element={<DiscussionPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/messages" element={<MessagesPage />} />
+              <Route path="/messages/:id" element={<MessagesPage />} />
               {APP_PAGES.map(([path, title]) => (
                 <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
               ))}

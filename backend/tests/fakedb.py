@@ -20,6 +20,8 @@ UNIQUE = {
     "circle_members": [("circle_id", "user_id")],
     "comment_reactions": [("comment_id", "user_id")],
     "blocks": [("blocker_id", "blocked_id")],
+    "conversations": [("key",)],
+    "conversation_members": [("conversation_id", "user_id")],
 }
 
 

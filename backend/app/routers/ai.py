@@ -21,6 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.config import settings
 from app.deps import CurrentUser
 from app.services import ai
+from app.routers.ai_memory import SECTION_KEYS, remember
 from app.services.ai_context import DEFAULT_PERMISSIONS, PERMISSIONS, build
 from app.services.days import Today, iso
 from app.services.owned import object_id
@@ -63,6 +64,18 @@ REPLY_SCHEMA = {
                     "milestones": {"type": "array", "items": {"type": "string"}},
                 },
                 "required": ["kind", "title", "detail"],
+            },
+        },
+        "remember": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "section": {"type": "string", "enum": SECTION_KEYS},
+                    "text": {"type": "string"},
+                    "told": {"type": "boolean"},
+                },
+                "required": ["section", "text", "told"],
             },
         },
     },
@@ -208,6 +221,7 @@ def message_out(doc: dict) -> dict:
         "based_on": doc.get("based_on", []),
         "suggestions": doc.get("suggestions", []),
         "feedback": doc.get("feedback"),
+        "remembered": doc.get("remembered", []),
         "created_at": doc["created_at"],
     }
 
@@ -405,7 +419,19 @@ Suggestions:
 - For goals you may add a realistic "deadline" (YYYY-MM-DD, after today) and up to 3 short "milestones". For habits, set "frequency" to daily or weekly.
 - Never suggest something they already have.
 
+Remembering:
+{remember_rule}
+
 "title" is a 2 to 5 word name for this conversation."""
+
+REMEMBER_ON = """- In "remember", list up to 3 new things worth remembering about {name}'s growth from their latest message. Usually there are none.
+- section is one of: becoming (who they want to become), priorities, interests, focus (what they're working on now), preferences (how they like guidance or plans), patterns (what helps or gets in their way).
+- text: short, under 100 characters, without their name, like "Wants to become a frontend developer" or "Prefers short, practical steps".
+- told: true only if they said it directly. If it's your own guess, set told to false: it will be shown as an unconfirmed observation.
+- Never remember health, religion, sexuality, politics, family or relationship details, money amounts, or anything sensitive. Don't repeat anything already in the information above."""
+
+REMEMBER_OFF = '- {name} has turned memory off. Leave "remember" empty.'
+
 
 
 def _clean_date(value, today: date) -> str | None:
@@ -451,7 +477,9 @@ def _clean_suggestions(raw, ctx, today: date) -> list[dict]:
 async def _answer(db, user, mine: dict, conversation: dict, messages: list[dict], today: date) -> dict:
     ctx = await build(db, user, mine["permissions"], today)
     name = (user.get("name") or "there").split(" ")[0]
-    system = SYSTEM.format(today=f"{today:%A} {iso(today)}", name=name, context=ctx.text())
+    memory_on = bool(mine["permissions"].get("memory"))
+    rule = (REMEMBER_ON if memory_on else REMEMBER_OFF).format(name=name)
+    system = SYSTEM.format(today=f"{today:%A} {iso(today)}", name=name, context=ctx.text(), remember_rule=rule)
     history = [{"role": m["role"], "text": m["text"]} for m in messages[-HISTORY_SENT:]]
     try:
         result = await ai.generate(system, history, schema=REPLY_SCHEMA)
@@ -471,8 +499,14 @@ async def _answer(db, user, mine: dict, conversation: dict, messages: list[dict]
         if item and item["label"] not in seen:
             seen.add(item["label"])
             based_on.append({"label": item["label"], "kind": item["kind"]})
+    remembered = []
+    if memory_on:
+        origin = {"label": f"You told me in \"{conversation.get('title') or 'a conversation'}\"", "conversation_id": str(conversation["_id"])}
+        added = await remember(db, user["_id"], result.get("remember") or [], origin)
+        remembered = [{"id": str(m["_id"]), "text": m["text"], "source": m["source"]} for m in added]
     now = _now()
     doc = {
+        "remembered": remembered,
         "conversation_id": conversation["_id"],
         "owner_id": user["_id"],
         "role": "assistant",

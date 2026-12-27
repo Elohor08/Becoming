@@ -34,6 +34,7 @@ from app.routers.messages import router as messages_router
 from app.routers.partners import router as partners_router
 from app.routers.challenges import router as challenges_router
 from app.routers.ai import router as ai_router
+from app.routers.ai_memory import router as ai_memory_router
 
 app = FastAPI(
     title="Becoming API",
@@ -70,6 +71,7 @@ app.include_router(messages_router)
 app.include_router(partners_router)
 app.include_router(challenges_router)
 app.include_router(ai_router)
+app.include_router(ai_memory_router)
 
 app.add_middleware(
     CORSMiddleware,

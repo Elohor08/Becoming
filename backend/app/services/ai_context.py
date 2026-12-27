@@ -39,7 +39,7 @@ class Context:
         self.lines: list[str] = []
         self.items: dict[str, dict] = {}  # ref → {"label", "kind", "id"}
         self.journeys: list[dict] = []  # [{"id", "title"}] for the action preview
-        self.counts = {"journeys": 0, "habits": 0, "tasks": 0, "timeline": 0, "circles": 0}
+        self.counts = {"memories": 0, "journeys": 0, "habits": 0, "tasks": 0, "timeline": 0, "circles": 0}
 
     def add(self, ref: str, kind: str, label: str, line: str, object_id=None):
         self.items[ref] = {"label": label, "kind": kind, "id": str(object_id) if object_id else None}
@@ -60,6 +60,8 @@ class Context:
             bits.append("timeline")
         if self.counts["circles"]:
             bits.append("circles")
+        if self.counts["memories"]:
+            bits.append("your memory")
         if not bits:
             return ""
         return bits[0] if len(bits) == 1 else ", ".join(bits[:-1]) + " and " + bits[-1]
@@ -150,6 +152,16 @@ async def build(db, user: dict, permissions: dict, today: date) -> Context:
             ctx.lines.append("Timeline: nothing completed in the last 30 days yet.")
         ctx.counts["timeline"] = 1
 
+    async def _memories(ctx: Context):
+        from app.routers.ai_memory import usable_memories
+
+        source = {"you": "they told you", "activity": "from their activity", "ai": "an observation they confirmed"}
+        memories = (await usable_memories(db, owner))[:40]
+        for index, memory in enumerate(memories, start=1):
+            short = memory["text"] if len(memory["text"]) <= 40 else memory["text"][:38] + "…"
+            ctx.add(f"M{index}", "memory", f"Memory · {short}", f'Memory ({memory["section"]}, {source[memory["source"]]}): {memory["text"]}', memory["_id"])
+        ctx.counts["memories"] = len(memories)
+
     async def _community(ctx: Context):
         circle_ids = [m["circle_id"] async for m in db.circle_members.find({"user_id": owner, "status": {"$in": ["active", "muted"]}})]
         circles = [c async for c in db.circles.find({"_id": {"$in": circle_ids}}).limit(8)]
@@ -157,9 +169,9 @@ async def build(db, user: dict, permissions: dict, today: date) -> Context:
             ctx.add(f"C{index}", "circle", f"Circle · {circle['name']}", f'Member of Growth Circle "{circle["name"]}"', circle["_id"])
         ctx.counts["circles"] = len(circles)
 
-    areas = [name for name in ("journeys", "habits", "timeline", "community") if allowed[name]]
+    areas = ["memories"] + [name for name in ("journeys", "habits", "timeline", "community") if allowed[name]]
     parts = [Context() for _ in areas]
-    readers = {"journeys": _journeys, "habits": _habits, "timeline": _timeline, "community": _community}
+    readers = {"memories": _memories, "journeys": _journeys, "habits": _habits, "timeline": _timeline, "community": _community}
     await asyncio.gather(*(readers[name](part) for name, part in zip(areas, parts)))
     ctx = Context()
     for part in parts:

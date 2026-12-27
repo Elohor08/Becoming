@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Dialog, useToast } from "../../components/ui";
-import { AREAS, deleteAllConversations, turnOffAI, updateAISettings } from "./aiService";
+import { AREAS, clearMemory, deleteAllConversations, turnOffAI, updateAISettings } from "./aiService";
 import { AreaRow, NeverRow, PrivacyNote } from "./IntroPage";
 import { CARD } from "./parts";
 
@@ -23,12 +23,27 @@ function Meter({ label, used, limit }) {
   );
 }
 
+const CONFIRM = {
+  conversations: {
+    title: "Delete all conversations?",
+    description: "Every conversation will be deleted for good. Saved recommendations and anything you've added stay.",
+    button: "Delete",
+  },
+  memory: {
+    title: "Clear all of Becoming AI's memory?",
+    description:
+      "Every memory will be deleted. Your journeys, goals and habits stay exactly as they are. Recommendations will be less personal until it learns again.",
+    button: "Clear memory",
+  },
+  off: { title: "Turn off Becoming AI?", description: "You can turn it on again any time from Companion.", button: "Turn off" },
+};
+
 /** What Becoming AI can see and keep (AISettings.html). */
 export default function AISettingsPage() {
   const { status, reload } = useOutletContext();
   const [permissions, setPermissions] = useState(status.permissions);
   const [keepHistory, setKeepHistory] = useState(status.keep_history);
-  const [confirm, setConfirm] = useState(null); // "conversations" | "off"
+  const [confirm, setConfirm] = useState(null); // "conversations" | "memory" | "off"
   const toast = useToast();
   const navigate = useNavigate();
 
@@ -56,6 +71,9 @@ export default function AISettingsPage() {
         await deleteAllConversations();
         toast.show("All conversations deleted");
         reload();
+      } else if (confirm === "memory") {
+        await clearMemory();
+        toast.show("Memory cleared");
       } else {
         await turnOffAI();
         toast.show("Becoming AI is off");
@@ -95,7 +113,7 @@ export default function AISettingsPage() {
         </section>
 
         <section className={section}>
-          <h2 className="m-0 pb-2 text-[15px] font-semibold text-navy">History</h2>
+          <h2 className="m-0 pb-2 text-[15px] font-semibold text-navy">Memory and history</h2>
           <label className="flex cursor-pointer items-start justify-between gap-4 border-t border-divider py-3.5">
             <span>
               <span className="block text-sm font-medium text-navy">Keep conversation history</span>
@@ -111,6 +129,12 @@ export default function AISettingsPage() {
           <div className="flex flex-wrap gap-2 pt-2">
             <Button variant="secondary" size="sm" className="!text-danger" onClick={() => setConfirm("conversations")}>
               Delete all conversations
+            </Button>
+            <Button variant="secondary" size="sm" className="!text-danger" onClick={() => setConfirm("memory")}>
+              Clear all memory
+            </Button>
+            <Button variant="ghost" size="sm" to="/companion/memory">
+              See what it remembers
             </Button>
           </div>
         </section>
@@ -152,19 +176,15 @@ export default function AISettingsPage() {
         open={Boolean(confirm)}
         onClose={() => setConfirm(null)}
         size="sm"
-        title={confirm === "off" ? "Turn off Becoming AI?" : "Delete all conversations?"}
-        description={
-          confirm === "off"
-            ? "You can turn it on again any time from Companion."
-            : "Every conversation will be deleted for good. Saved recommendations and anything you've added stay."
-        }
+        title={CONFIRM[confirm]?.title}
+        description={CONFIRM[confirm]?.description}
         footer={
           <>
             <Button variant="secondary" onClick={() => setConfirm(null)}>
               Cancel
             </Button>
             <Button variant={confirm === "off" ? "primary" : "danger"} onClick={doConfirm}>
-              {confirm === "off" ? "Turn off" : "Delete"}
+              {CONFIRM[confirm]?.button}
             </Button>
           </>
         }

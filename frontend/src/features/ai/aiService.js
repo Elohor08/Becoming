@@ -28,6 +28,13 @@ export const markAdded = (body) => apiRequest(`${base}/suggestions/added`, json(
 export const getSaved = () => apiRequest(`${base}/saved`);
 export const removeSaved = (id) => apiRequest(`${base}/saved/${id}`, { method: "DELETE" });
 
+export const getMemory = () => apiRequest(`${base}/memory`);
+export const addMemory = (body) => apiRequest(`${base}/memory`, json("POST", body));
+export const updateMemory = (id, body) => apiRequest(`${base}/memory/${id}`, json("PUT", body));
+export const confirmMemory = (id) => apiRequest(`${base}/memory/${id}/confirm`, { method: "POST" });
+export const deleteMemory = (id) => apiRequest(`${base}/memory/${id}`, { method: "DELETE" });
+export const clearMemory = () => apiRequest(`${base}/memory`, { method: "DELETE" });
+
 /** The areas of Becoming the AI may use (AIIntro.html, AISettings.html). */
 export const AREAS = [
   {
@@ -49,6 +56,11 @@ export const AREAS = [
     key: "community",
     label: "Your Growth Circles",
     hint: "To suggest relevant discussions",
+  },
+  {
+    key: "memory",
+    label: "Remember what I tell you",
+    hint: "Builds your Personal Growth Memory, which you can always see and edit",
   },
 ];
 

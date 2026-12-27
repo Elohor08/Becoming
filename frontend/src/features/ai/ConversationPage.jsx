@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useOutletContext, useParams } from "react-router-dom";
 import { ArrowLeft, BellOff, Heart, MoreHorizontal, RotateCcw, Trash2, WifiOff } from "lucide-react";
+import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button, Dialog, LoadError, Skeleton, useToast } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
 import AddDialog from "./AddDialog";
@@ -143,6 +144,15 @@ function Answer({ message, last, busy, onAdd, onSave, onDismiss, onFeedback, onR
                 onDismiss={(sug) => onDismiss(message, sug)}
               />
             ))}
+          </div>
+        )}
+        {message.remembered?.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[12px] bg-ai-wash px-3 py-2 text-xs text-ink-2">
+            <CompanionIcon size={12} strokeWidth={2.2} className="text-ai" />
+            <span>Remembered: {message.remembered.map((m) => (m.source === "ai" ? `${m.text} (unconfirmed)` : m.text)).join(" · ")}</span>
+            <Link to="/companion/memory" className="font-semibold text-coral no-underline hover:underline">
+              Review
+            </Link>
           </div>
         )}
         <div className="mt-2 flex flex-wrap items-center gap-1 text-[13px]">
@@ -483,7 +493,13 @@ export default function ConversationPage() {
             onSend={send}
             disabled={locked || status.usage.left <= 0}
             initial={draft}
-            placeholder={status.usage.left <= 0 ? "You've used today's messages" : isDesktop ? "Ask about your goals, habits or a challenge…" : "Ask Becoming AI…"}
+            placeholder={
+              status.usage.left <= 0
+                ? "You've used today's messages"
+                : isDesktop
+                  ? "Ask about your goals, habits or a challenge…"
+                  : "Ask Becoming AI…"
+            }
           />
           <p className="mb-0 mt-1.5 text-[11px] text-ink-3">{DISCLAIMER}</p>
         </div>

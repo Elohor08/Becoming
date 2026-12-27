@@ -72,6 +72,8 @@ OWNED = [
     ("ai_messages", "owner_id"),
     ("ai_saved", "owner_id"),
     ("ai_usage", "owner_id"),
+    ("ai_memories", "owner_id"),
+    ("ai_memory_forgotten", "owner_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),

@@ -271,8 +271,15 @@ export default function CompanionHome() {
           )}
         </section>
         <Link
-          to="/companion/saved"
+          to="/companion/memory"
           className="mt-2 flex min-h-14 items-center justify-between bg-white px-4 text-[15px] font-semibold text-navy no-underline"
+        >
+          What Becoming AI knows about me
+          <ChevronRight size={16} className="text-ink-2" aria-hidden="true" />
+        </Link>
+        <Link
+          to="/companion/saved"
+          className="mt-px flex min-h-14 items-center justify-between bg-white px-4 text-[15px] font-semibold text-navy no-underline"
         >
           Saved recommendations
           <span className="flex items-center gap-2 text-sm font-normal text-ink-2">

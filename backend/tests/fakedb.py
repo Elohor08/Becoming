@@ -24,6 +24,8 @@ UNIQUE = {
     "challenge_participants": [("challenge_id", "user_id")],
     "challenge_checkins": [("challenge_id", "user_id", "day")],
     "conversation_members": [("conversation_id", "user_id")],
+    "ai_settings": ["user_id"],
+    "ai_usage": [("owner_id", "day")],
 }
 
 

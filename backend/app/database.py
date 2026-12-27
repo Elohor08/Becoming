@@ -115,6 +115,13 @@ async def create_indexes(db) -> None:
     await db.challenge_checkins.create_index([("challenge_id", ASCENDING), ("shared", ASCENDING), ("created_at", DESCENDING)])
     await db.challenge_checkins.create_index([("challenge_id", ASCENDING), ("date", ASCENDING)])
     await db.challenge_checkins.create_index("upload_id", sparse=True)
+    # Step 14: Becoming AI.
+    await db.ai_settings.create_index("user_id", unique=True)
+    await db.ai_conversations.create_index([("owner_id", ASCENDING), ("updated_at", DESCENDING)])
+    await db.ai_messages.create_index([("conversation_id", ASCENDING), ("created_at", ASCENDING)])
+    await db.ai_messages.create_index("owner_id")
+    await db.ai_saved.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
+    await db.ai_usage.create_index([("owner_id", ASCENDING), ("day", ASCENDING)], unique=True)
 
 
 @asynccontextmanager

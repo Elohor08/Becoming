@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { BookOpen, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
+import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { useAccount } from "../auth/AccountContext";
@@ -15,6 +16,7 @@ const LINKS = [
   { to: "/habits", label: "Habits", detail: "Your month at a glance", icon: CalendarCheck },
   { to: "/tasks", label: "Tasks", detail: "One-off things to do", icon: ListChecks },
   { to: "/journal", label: "Journal", detail: "Private, just for you", icon: BookOpen },
+  { to: "/companion", label: "Becoming AI", detail: "Your growth companion", icon: CompanionIcon },
   { to: "/settings", label: "Settings", detail: "Privacy, notifications, account", icon: Settings },
 ];
 

@@ -200,7 +200,13 @@ export default function JourneyFormPage() {
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [form, setForm] = useState({ ...EMPTY, start_date: localToday(), aspiration: params.get("aspiration") ?? "" });
+  const [form, setForm] = useState({
+    ...EMPTY,
+    start_date: localToday(),
+    aspiration: params.get("aspiration") ?? "",
+    // A journey idea from Becoming AI opens the form with its title filled in.
+    title: params.get("title") ?? "",
+  });
   const [goals, setGoals] = useState([]);
   const [parts, setParts] = useState({ goals: 0, milestones: 0 });
   const [habitIds, setHabitIds] = useState([]);

@@ -52,11 +52,15 @@ import RequestsPage from "./features/community/manage/RequestsPage";
 import ModerationPage from "./features/community/manage/ModerationPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import MessagesPage from "./features/messages/MessagesPage";
+import AILayout from "./features/ai/AILayout";
+import CompanionHome from "./features/ai/CompanionHome";
+import ConversationPage from "./features/ai/ConversationPage";
+import AISettingsPage from "./features/ai/AISettingsPage";
+import { HistoryPage as AIHistoryPage, SavedPage as AISavedPage } from "./features/ai/ListPages";
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
-  ["/companion", "Becoming AI"],
   ["/search", "Search"],
 ];
 
@@ -151,6 +155,13 @@ export default function App() {
               <Route path="/community/connections/partners/:id" element={<PartnerPage />} />
               <Route path="/community/challenges/new" element={<ChallengeFormPage />} />
               <Route path="/community/challenges/:id" element={<ChallengeDetailsPage />} />
+              <Route path="/companion" element={<AILayout />}>
+                <Route index element={<CompanionHome />} />
+                <Route path="c/:id" element={<ConversationPage />} />
+                <Route path="history" element={<AIHistoryPage />} />
+                <Route path="saved" element={<AISavedPage />} />
+                <Route path="settings" element={<AISettingsPage />} />
+              </Route>
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:id" element={<MessagesPage />} />

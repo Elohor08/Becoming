@@ -44,6 +44,19 @@ class Settings:
     CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY")
     CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET")
 
+    # Becoming AI. Without AI_API_KEY, Becoming AI says it isn't set up yet.
+    AI_PROVIDER = os.getenv("AI_PROVIDER", "gemini").lower()
+    AI_API_KEY = os.getenv("AI_API_KEY")
+    AI_MODEL = os.getenv("AI_MODEL", "gemini-3.5-flash-lite")
+    # Slower, more careful model for long drafts (journeys, reviews).
+    AI_MODEL_PLAN = os.getenv("AI_MODEL_PLAN", "gemini-3.5-flash")
+    AI_TIMEOUT_SECONDS = float(os.getenv("AI_TIMEOUT_SECONDS", "45"))
+    # Per person, so one member can't use up the shared free allowance.
+    AI_DAILY_MESSAGES = int(os.getenv("AI_DAILY_MESSAGES", "30"))
+    # True while the provider's free plan may use prompts to improve its
+    # products. Turn off once billing is on, and the wording changes.
+    AI_FREE_TIER = os.getenv("AI_FREE_TIER", "true").lower() != "false"
+
     RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false"
 
 

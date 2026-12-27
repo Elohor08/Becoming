@@ -93,6 +93,12 @@ def _period(kind: str, start: str | None, today: date) -> tuple[date, date]:
     return first, (first + timedelta(days=6) if kind == "week" else _month_end(first))
 
 
+def _over(kind: str, end: date, today: date) -> bool:
+    """A week's review is final from its Sunday (it's prepared that evening);
+    a month's once the month has ended."""
+    return end <= today if kind == "week" else end < today
+
+
 def _joined(user: dict) -> date:
     return today_in(user.get("timezone"), user["created_at"]) if user.get("created_at") else date.min
 
@@ -349,6 +355,7 @@ SYSTEM = """You are Becoming AI, the growth companion inside Becoming. Write {na
 - Every number and achievement you mention must come from the facts below. If something isn't there, don't mention it. Never guess why something happened.
 - Encourage improvement without guilt. A quiet week or a missed habit is normal and never a failure.
 - Speak to them as "you", without their name.
+- Suggested steps must be new: never suggest a habit, goal or task they already have (the habits listed above are theirs already). A small task, or a smaller version of a habit, is better.
 
 The facts, counted by the app from {name}'s own activity:
 {facts}
@@ -414,7 +421,7 @@ async def _payload(db, user: dict, kind: str, start: date, end: date, today: dat
     )
     compare = _compare(stats, before, kind, prev_start)
     allowed = mine["permissions"]
-    over = end < today
+    over = _over(kind, end, today)
     joined = _joined(user)
 
     # The first full week after joining ends on this Sunday.
@@ -473,7 +480,7 @@ async def write_review(kind: Kind, data: WriteInput, user: CurrentUser, today: T
     if not (allowed.get("journeys") or allowed.get("habits")):
         raise HTTPException(status.HTTP_409_CONFLICT, "Let Becoming AI use your journeys or habits in Settings and privacy to write reviews.")
 
-    over = end < today
+    over = _over(kind, end, today)
     facts = _facts(kind, payload["label"], payload["stats"], payload["compare"], allowed)
     if kind == "week":
         what, schema, fields = "weekly growth review", WEEK_SCHEMA, WEEK_FIELDS

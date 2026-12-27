@@ -1,0 +1,30 @@
+# Sends Becoming's reminders. The free Render plan can't run timers, so every
+# 15 minutes GitHub asks the server to send whatever has come due.
+# Needs the repository secret JOBS_SECRET (the same value as on Render).
+name: Reminders
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: reminders
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ask the server to send what's due
+        env:
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+        run: |
+          if [ -z "$JOBS_SECRET" ]; then echo "JOBS_SECRET isn't set in this repository's secrets."; exit 1; fi
+          # A sleeping free server can take a minute to wake, so allow time and retry once.
+          for attempt in 1 2; do
+            if curl -fsS --max-time 150 -X POST -H "X-Jobs-Secret: $JOBS_SECRET" https://becoming-zjo8.onrender.com/api/jobs/tick; then exit 0; fi
+            sleep 20
+          done
+          exit 1

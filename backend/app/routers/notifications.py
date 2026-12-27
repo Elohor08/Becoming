@@ -20,6 +20,8 @@ KEEP = timedelta(days=90)
 
 def _link(n: dict, actor: dict | None) -> str | None:
     kind = n["kind"]
+    if n.get("link"):
+        return n["link"]
     circle = str(n["circle_id"]) if n.get("circle_id") else None
     if n.get("post_id") and kind in ("post_encouraged", "comment_encouraged", "post_reply", "comment_reply"):
         return f"/community/posts/{n['post_id']}"
@@ -74,6 +76,7 @@ async def list_notifications(request: Request, user: CurrentUser, tab: Literal["
                 "note": n.get("note"),
                 "role": n.get("role"),
                 "removed": n.get("removed"),
+                "extra": n.get("extra") or {},
                 "link": _link(n, actor),
                 "partnership": {"id": str(n["partnership_id"]), "status": partnerships.get(n["partnership_id"], "ended")} if n.get("partnership_id") else None,
                 "created_at": _utc(n["created_at"]),

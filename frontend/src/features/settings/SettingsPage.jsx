@@ -126,41 +126,21 @@ function PrivacySection({ settings, update, compact }) {
   );
 }
 
-function NotificationsSection({ settings, update }) {
-  const set = (key, channel, value) =>
-    update({
-      ...settings,
-      notifications: { ...settings.notifications, [key]: { ...settings.notifications[key], [channel]: value } },
-    });
+/** The full choices live on their own page (NotificationPrefs.html). */
+function NotificationsSection({ settings }) {
+  const on = Object.values(settings.notifications ?? {}).filter((c) => c.in_app || c.email).length;
+  const general = settings.general ?? {};
   return (
-    <div className="overflow-hidden rounded-row border border-divider">
-      <table className="w-full border-collapse text-meta">
-        <thead>
-          <tr className="bg-cream text-left text-xs text-ink-3">
-            <th scope="col" className="px-4 py-2 font-medium">Activity</th>
-            <th scope="col" className="w-16 px-2 py-2 text-center font-medium md:w-32">In app</th>
-            <th scope="col" className="w-16 px-2 py-2 text-center font-medium md:w-32">Email</th>
-          </tr>
-        </thead>
-        <tbody>
-          {NOTIFICATIONS.map(([key, label]) => (
-            <tr key={key} className="border-t border-divider">
-              <th scope="row" className="px-4 py-3 text-left font-normal text-navy">{label}</th>
-              {["in_app", "email"].map((channel) => (
-                <td key={channel} className="px-2 py-3 text-center">
-                  <input
-                    type="checkbox"
-                    aria-label={`${label}: ${channel === "in_app" ? "in app" : "email"}`}
-                    checked={settings.notifications[key]?.[channel] ?? false}
-                    onChange={(e) => set(key, channel, e.target.checked)}
-                    className="h-[18px] w-[18px] accent-coral"
-                  />
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="flex flex-col items-start gap-3 rounded-row border border-divider p-4">
+      <p className="m-0 text-sm text-navy">
+        {general.paused_until
+          ? "Reminders are paused."
+          : `${on} kinds of reminders and updates are on${general.email_off ? ", in the app only (non-essential email is off)" : ""}.`}{" "}
+        Choose what reaches you, when, and whether it comes in the app or by email. Set quiet hours or pause everything.
+      </p>
+      <Button to="/settings/notifications" variant="secondary" size="sm">
+        Reminders and notifications
+      </Button>
     </div>
   );
 }
@@ -359,7 +339,7 @@ export default function SettingsPage() {
   const body = (key, compact = false) => {
     if (key === "account") return <AccountSection settings={settings} />;
     if (key === "privacy") return <PrivacySection settings={settings} update={update} compact={compact} />;
-    if (key === "notifications") return <NotificationsSection settings={settings} update={update} />;
+    if (key === "notifications") return <NotificationsSection settings={settings} />;
     if (key === "blocked") return <BlockedSection />;
     return <DataSection />;
   };

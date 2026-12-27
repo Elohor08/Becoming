@@ -8,3 +8,4 @@ export const exportData = () => apiRequest("/api/settings/export");
 export const deleteAccount = (password) => apiRequest("/api/settings/delete-account", json("POST", { password }));
 export const changePassword = (current_password, new_password) =>
   apiRequest("/auth/password/change", json("POST", { current_password, new_password }));
+export const unsubscribe = (u, t, email_off = true) => apiRequest("/api/unsubscribe", json("POST", { u, t, email_off }));

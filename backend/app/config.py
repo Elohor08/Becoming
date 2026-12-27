@@ -57,6 +57,10 @@ class Settings:
     # products. Turn off once billing is on, and the wording changes.
     AI_FREE_TIER = os.getenv("AI_FREE_TIER", "true").lower() != "false"
 
+    # Shared with the scheduled GitHub Action that runs reminders
+    # (.github/workflows/reminders.yml). Without it, reminders don't run.
+    JOBS_SECRET = os.getenv("JOBS_SECRET")
+
     RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false"
 
 

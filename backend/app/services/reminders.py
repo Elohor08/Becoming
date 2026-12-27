@@ -1,0 +1,256 @@
+"""The reminder job (Step 18). A free scheduled GitHub Action calls
+POST /api/jobs/tick every 15 minutes; each run sends what has come due in
+each member's own time zone, then sends waiting emails (outbox.py).
+
+- Daily habits: 7:30 AM and/or 8 PM, for habits due today and not ticked.
+  A habit with its own reminder time is reminded at that time instead.
+- Deadlines: 9 AM, 3 days and/or 1 day before a goal or milestone is due.
+- Weekly reflection: Sunday 6 PM (or the time chosen).
+- Monthly growth review: the 1st, 9 AM.
+- Challenges: 9 AM, if they haven't checked in today.
+- Growth Circle digest: one email at 6 PM about new posts in their circles.
+
+Every reminder is written to reminder_log first (unique per member and
+key), so two runs at once, or a run repeated, never send it twice. A run
+that's late still sends within LATE of the time; after that it's skipped.
+"""
+
+from datetime import date, datetime, time, timedelta, timezone
+
+from pymongo.errors import DuplicateKeyError
+
+from app.routers.habits import scheduled_on
+from app.services.days import iso, parse_day, zone
+from app.services.outbox import queue_email, send_due
+from app.services.prefs import is_paused, merge
+
+LATE = timedelta(hours=3)
+MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+WEEKLY = {"sun_18": (6, time(18, 0)), "sun_20": (6, time(20, 0)), "mon_08": (0, time(8, 0))}
+MORNING, EVENING, NINE, DIGEST = time(7, 30), time(20, 0), time(9, 0), time(18, 0)
+
+
+def _due(local: datetime, at: time) -> bool:
+    start = local.replace(hour=at.hour, minute=at.minute, second=0, microsecond=0)
+    return start <= local < start + LATE
+
+
+def _names(titles: list[str]) -> str:
+    quoted = [f"\u201c{t}\u201d" for t in titles[:3]]
+    if len(titles) > 3:
+        return ", ".join(quoted) + f" and {len(titles) - 3} more"
+    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " and " + quoted[-1]
+
+
+class Member:
+    """One member during one run: their choices, and a way to send."""
+
+    def __init__(self, db, user: dict, settings_doc: dict | None, now: datetime):
+        self.db, self.user, self.now = db, user, now
+        self.notifications, self.general = merge(settings_doc)
+        self.local = now.astimezone(zone(user.get("timezone")))
+        self.today = self.local.date()
+        self.sent = 0
+
+    def on(self, key: str) -> bool:
+        choice = self.notifications.get(key, {})
+        return bool(choice.get("in_app") or (choice.get("email") and not self.general.get("email_off")))
+
+    async def once(self, key: str) -> bool:
+        """True the first time this reminder is claimed."""
+        try:
+            await self.db.reminder_log.insert_one({"user_id": self.user["_id"], "key": key, "created_at": self.now})
+            return True
+        except DuplicateKeyError:
+            return False
+
+    async def send(self, setting: str, kind: str, *, link: str, subject: str, line: str, extra: dict) -> None:
+        choice = self.notifications.get(setting, {})
+        if choice.get("in_app"):
+            await self.db.notifications.insert_one(
+                {
+                    "user_id": self.user["_id"],
+                    "kind": kind,
+                    "tab": "you",
+                    "group": None,
+                    "actor_ids": [],
+                    "count": 1,
+                    "read": False,
+                    "link": link,
+                    "extra": extra,
+                    "created_at": self.now,
+                }
+            )
+        await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now)
+        self.sent += 1
+
+
+# ---------- each kind ----------
+
+
+async def _habits(m: Member) -> None:
+    when = m.notifications["reminders"]["when"]
+    slots = [("am", MORNING)] if when in ("both", "morning") else []
+    slots += [("pm", EVENING)] if when in ("both", "evening") else []
+    habits = [
+        h async for h in m.db.habits.find({"owner_id": m.user["_id"], "archived": False})
+        if h.get("frequency") != "weekly" and scheduled_on(h, m.today)
+    ]
+    if not habits:
+        return
+    done = {log["habit_id"] async for log in m.db.habit_logs.find({"owner_id": m.user["_id"], "date": iso(m.today)})}
+    own = [h for h in habits if h.get("reminder")]
+    general = [h for h in habits if not h.get("reminder")]
+
+    for slot, at in slots:
+        if not _due(m.local, at) or not await m.once(f"habits:{iso(m.today)}:{slot}"):
+            continue
+        left = [h["title"] for h in general if h["_id"] not in done]
+        if not left:
+            continue
+        evening = slot == "pm"
+        line = (f"Still to do today: {_names(left)}." if evening else f"Today: {_names(left)}.")
+        subject = f"{len(left)} {'habit' if len(left) == 1 else 'habits'} {'left' if evening else 'for'} today"
+        await m.send("reminders", "habit_reminder", link="/home", subject=subject, line=line, extra={"titles": left[:3], "count": len(left), "slot": slot})
+
+    for habit in own:
+        try:
+            hours, minutes = (int(x) for x in habit["reminder"].split(":"))
+        except (ValueError, AttributeError):
+            continue
+        if habit["_id"] in done or not _due(m.local, time(hours, minutes)):
+            continue
+        if await m.once(f"habit:{habit['_id']}:{iso(m.today)}"):
+            await m.send(
+                "reminders", "habit_reminder", link="/home", subject=f"Time for {habit['title']}",
+                line=f"It's time for \u201c{habit['title']}\u201d.", extra={"titles": [habit["title"]], "count": 1, "slot": "own"},
+            )
+
+
+async def _deadlines(m: Member) -> None:
+    if not _due(m.local, NINE):
+        return
+    offsets = [3, 1] if m.notifications["deadlines"]["when"] == "3_and_1" else [1]
+    days = {iso(m.today + timedelta(days=n)): n for n in offsets}
+    owner = m.user["_id"]
+    items = [("goal", g, g["deadline"], f"/goals/{g['_id']}") async for g in m.db.goals.find({"owner_id": owner, "deadline": {"$in": list(days)}}) if not g.get("completed_on")]
+    items += [
+        ("milestone", x, x["due_date"], f"/goals/{x['goal_id']}")
+        async for x in m.db.milestones.find({"owner_id": owner, "due_date": {"$in": list(days)}})
+        if not x.get("completed_on")
+    ]
+    for what, doc, due, link in items:
+        n = days[due]
+        if not await m.once(f"deadline:{doc['_id']}:{n}"):
+            continue
+        when = "tomorrow" if n == 1 else f"in {n} days"
+        await m.send(
+            "deadlines", "deadline", link=link, subject=f"\u201c{doc['title']}\u201d is due {when}",
+            line=f"Your {what} \u201c{doc['title']}\u201d is due {when}.", extra={"title": doc["title"], "days": n, "type": what},
+        )
+
+
+async def _ai_on(m: Member) -> bool:
+    saved = await m.db.ai_settings.find_one({"user_id": m.user["_id"]}) or {}
+    return bool(saved.get("consented_at"))
+
+
+async def _has_something(m: Member) -> bool:
+    owner = m.user["_id"]
+    return bool(await m.db.habits.find_one({"owner_id": owner, "archived": False}) or await m.db.journeys.find_one({"owner_id": owner}))
+
+
+async def _weekly(m: Member) -> None:
+    weekday, at = WEEKLY.get(m.notifications["weekly_summary"]["when"], WEEKLY["sun_18"])
+    if m.today.weekday() != weekday or not _due(m.local, at):
+        return
+    # The week being looked back on: the one ending this Sunday (or yesterday, on a Monday).
+    ends = m.today if weekday == 6 else m.today - timedelta(days=1)
+    if not await _has_something(m) or not await m.once(f"weekly:{iso(ends)}"):
+        return
+    link = "/companion/insights" if await _ai_on(m) else "/habits"
+    await m.send(
+        "weekly_summary", "weekly_reflection", link=link, subject="A short look back at your week",
+        line="Your week is ready for a short look back: what went well, and one thing to carry into next week.", extra={},
+    )
+
+
+async def _monthly(m: Member) -> None:
+    if m.today.day != 1 or not _due(m.local, NINE):
+        return
+    last = m.today - timedelta(days=1)
+    month = MONTHS[last.month - 1]
+    if not await _has_something(m) or not await m.once(f"monthly:{last:%Y-%m}"):
+        return
+    start = iso(last.replace(day=1))
+    link = f"/companion/insights?view=month&start={start}" if await _ai_on(m) else "/timeline"
+    await m.send(
+        "monthly_review", "monthly_review", link=link, subject=f"Your {month} review is ready",
+        line=f"Your {month} in one page is ready: what you finished, what you kept up and what's next.", extra={"month": month},
+    )
+
+
+async def _challenges(m: Member) -> None:
+    if not _due(m.local, NINE):
+        return
+    async for part in m.db.challenge_participants.find({"user_id": m.user["_id"]}):
+        if part.get("reminders") is False or not part.get("start_date"):
+            continue
+        challenge = await m.db.challenges.find_one({"_id": part["challenge_id"]})
+        if not challenge:
+            continue
+        start = parse_day(part["start_date"])
+        day = (m.today - start).days + 1
+        if not 1 <= day <= challenge["days"]:
+            continue
+        if await m.db.challenge_checkins.find_one({"challenge_id": challenge["_id"], "user_id": m.user["_id"], "day": day}):
+            continue
+        if not await m.once(f"challenge:{challenge['_id']}:{iso(m.today)}"):
+            continue
+        await m.send(
+            "challenges", "challenge_prompt", link=f"/community/challenges/{challenge['_id']}",
+            subject=f"Day {day} of {challenge['title']}", line=f"Day {day} of \u201c{challenge['title']}\u201d: check in when you've done today's step.",
+            extra={"title": challenge["title"], "day": day},
+        )
+
+
+async def _circle_digest(m: Member) -> None:
+    """Email only: the in-app list already shows replies as they happen."""
+    choice = m.notifications["circles"]
+    if not choice.get("email") or m.general.get("email_off") or not _due(m.local, DIGEST):
+        return
+    circles = {c["circle_id"] async for c in m.db.circle_members.find({"user_id": m.user["_id"], "status": {"$in": ["active", "muted"]}})}
+    if not circles:
+        return
+    since = m.now - timedelta(days=1)
+    counts: dict = {}
+    async for post in m.db.posts.find({"circle_id": {"$in": list(circles)}, "created_at": {"$gte": since}}):
+        if post.get("author_id") != m.user["_id"] and not post.get("removed"):
+            counts[post["circle_id"]] = counts.get(post["circle_id"], 0) + 1
+    if not counts or not await m.once(f"circles:{iso(m.today)}"):
+        return
+    names = {c["_id"]: c["name"] async for c in m.db.circles.find({"_id": {"$in": list(counts)}})}
+    parts = [f"{n} new {'post' if n == 1 else 'posts'} in {names.get(c, 'a circle')}" for c, n in sorted(counts.items(), key=lambda x: -x[1])]
+    await queue_email(m.db, m.user["_id"], "circles", "New in your Growth Circles", "Since yesterday: " + "; ".join(parts) + ".", "/community", now=m.now)
+    m.sent += 1
+
+
+async def run(db, now: datetime | None = None) -> dict:
+    """One run of the job. Safe to call twice: nothing is sent twice."""
+    now = now or datetime.now(timezone.utc)
+    reminded = members = 0
+    settings_docs = {s["user_id"]: s async for s in db.user_settings.find({})}
+    async for user in db.users.find({"email_verified": True}):
+        if user.get("deleted") or user.get("suspended"):
+            continue
+        m = Member(db, user, settings_docs.get(user["_id"]), now)
+        if is_paused(m.general, m.today):
+            continue
+        members += 1
+        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges")):
+            if m.on(setting):
+                await kind(m)
+        await _circle_digest(m)
+        reminded += m.sent
+    emails = await send_due(db, now)
+    return {"members": members, "reminders": reminded, "emails": emails}

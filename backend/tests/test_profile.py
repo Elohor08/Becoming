@@ -117,14 +117,15 @@ def test_identities_belong_to_their_owner(client, verified_user, outbox):
 def test_settings_save_and_public_profile_switch_is_shared(client, verified_user):
     current = client.get("/api/settings", headers=h(verified_user)).json()
     assert current["privacy"]["public_profile"] is True
-    assert current["notifications"]["reminders"] == {"in_app": True, "email": True}
+    assert current["notifications"]["reminders"] == {"in_app": True, "email": False, "when": "both"}
+    assert current["notifications"]["deadlines"]["email"] is True and current["general"]["quiet_on"] is True
     body = {
         "privacy": {**current["privacy"], "public_profile": False, "journeys_public": True},
         "notifications": {**current["notifications"], "followers": {"in_app": False, "email": False}},
     }
     saved = client.put("/api/settings", json=body, headers=h(verified_user)).json()
     assert saved["privacy"]["public_profile"] is False and saved["privacy"]["journeys_public"] is True
-    assert saved["notifications"]["followers"] == {"in_app": False, "email": False}
+    assert saved["notifications"]["followers"] == {"in_app": False, "email": False, "when": None}
     assert client.get("/api/profile/me", headers=h(verified_user)).json()["visibility"] == "private"
 
 

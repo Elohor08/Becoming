@@ -18,6 +18,8 @@ from app.routers.uploads import MAX_EVIDENCE, evidence_entry, owned_upload, remo
 from app.services.activity import record
 from app.services.days import Today, iso
 from app.services.owned import get_owned
+from app.services.notify import notify
+from app.services.progress import stops_for
 
 router = APIRouter(prefix="/api/milestones", tags=["Milestones"])
 
@@ -110,6 +112,15 @@ async def update_milestone(milestone_id: str, data: MilestoneFields, user: Curre
     return milestone_out(milestone)
 
 
+async def _next_stop(db, user, done: dict) -> None:
+    """Journey activities: "Your next stop is ready" after a stop is reached."""
+    goals = [g async for g in db.goals.find({"journey_id": done["journey_id"], "owner_id": user["_id"]})]
+    stops = stops_for(goals, [m async for m in db.milestones.find({"journey_id": done["journey_id"], "owner_id": user["_id"]})])
+    upcoming = next((s for s in stops if not s.get("completed_on") and s["_id"] != done["_id"]), None)
+    if upcoming:
+        await notify(db, user["_id"], "next_stop", None, snippet=upcoming["title"], link=f"/journeys/{done['journey_id']}", extra={"title": upcoming["title"]})
+
+
 @router.put("/{milestone_id}/status")
 async def set_status(milestone_id: str, data: MilestoneStatus, user: CurrentUser, today: Today, request: Request):
     db = request.app.state.db
@@ -128,6 +139,7 @@ async def set_status(milestone_id: str, data: MilestoneStatus, user: CurrentUser
             changes["evidence_ids"] = [f["_id"] for f in files]
             changes["evidence"] = [evidence_entry(f) for f in files]
         if not milestone.get("completed_on"):
+            await _next_stop(db, user, milestone)
             await record(
                 db, user["_id"], "milestone_completed",
                 journey_id=milestone["journey_id"], goal_id=milestone["goal_id"], milestone_id=milestone["_id"],

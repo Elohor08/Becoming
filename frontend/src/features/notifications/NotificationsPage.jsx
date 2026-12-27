@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, Check, Handshake, Heart, MessageSquare, Shield, UserCheck, UserPlus, Users } from "lucide-react";
+import { Bell, CalendarClock, Check, Flag, Handshake, Heart, MessageSquare, NotebookPen, Repeat, Shield, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
 import { acceptPartner, declinePartner } from "../community/connections/partnerService";
@@ -29,6 +29,19 @@ const LOOK = {
   partner_invite: { icon: Handshake, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
   partner_accepted: { icon: Handshake, tone: "bg-progress-tint text-progress" },
   partner_checkin: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  next_stop: { icon: Flag, tone: "bg-progress-tint text-progress" },
+  habit_reminder: { icon: Repeat, tone: "bg-[#FBE3D3] text-[#8A2F0A]" },
+  deadline: { icon: CalendarClock, tone: "bg-[#F6E6C8] text-[#6E4210]" },
+  weekly_reflection: { icon: NotebookPen, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
+  monthly_review: { icon: NotebookPen, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
+  challenge_prompt: { icon: Trophy, tone: "bg-[#E7F4EC] text-[#1E6B3A]" },
+};
+
+const quoteList = (titles = [], count = 0) => {
+  const shown = titles.map((t) => `\u201c${t}\u201d`);
+  const more = count > titles.length ? ` and ${count - titles.length} more` : "";
+  if (shown.length <= 1) return `${shown[0] ?? ""}${more}`;
+  return more ? `${shown.join(", ")}${more}` : `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}`;
 };
 
 const ROLE = { admin: "an admin", moderator: "a moderator", member: "a member" };
@@ -105,6 +118,42 @@ function Message({ n }) {
       return <>{who} accepted your accountability partner invitation</>;
     case "partner_checkin":
       return <>{who} wrote a check-in{quote}</>;
+    case "next_stop":
+      return (
+        <>
+          Your next stop is ready: <B>{n.extra?.title ?? n.snippet}</B>
+        </>
+      );
+    case "habit_reminder": {
+      const x = n.extra ?? {};
+      if (x.slot === "own") return <>It&rsquo;s time for <B>{x.titles?.[0]}</B></>;
+      return (
+        <>
+          {x.slot === "pm" ? "Still to do today: " : "Today: "}
+          <B>{quoteList(x.titles, x.count)}</B>
+        </>
+      );
+    }
+    case "deadline":
+      return (
+        <>
+          Your {n.extra?.type ?? "goal"} <B>{n.extra?.title}</B> is due {n.extra?.days === 1 ? "tomorrow" : `in ${n.extra?.days} days`}
+        </>
+      );
+    case "weekly_reflection":
+      return <>Your week is ready for a short look back: what went well, and one thing to carry into next week</>;
+    case "monthly_review":
+      return (
+        <>
+          <B>Your {n.extra?.month} review is ready.</B> Your month in one page.
+        </>
+      );
+    case "challenge_prompt":
+      return (
+        <>
+          Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
+        </>
+      );
     default:
       return <>Something new happened.</>;
   }
@@ -257,9 +306,9 @@ export default function NotificationsPage() {
       <div className="mx-auto flex max-w-[742px] flex-col gap-4 pb-10 md:px-4 md:pb-16 md:pt-6">
         <div className="hidden items-center justify-between md:flex">
           <h1 className="m-0 font-display text-[26px] font-bold tracking-[-0.02em] text-navy">Notifications</h1>
-          <Button variant="secondary" size="sm" onClick={() => navigate("/settings?section=notifications")}>
+          <Button variant="secondary" size="sm" onClick={() => navigate("/settings/notifications")}>
             <Bell size={15} strokeWidth={1.8} aria-hidden="true" />
-            Notification settings
+            Reminder settings
           </Button>
         </div>
 

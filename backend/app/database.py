@@ -127,6 +127,10 @@ async def create_indexes(db) -> None:
     await db.ai_memory_forgotten.create_index([("owner_id", ASCENDING), ("kind", ASCENDING)])
     await db.ai_daily.create_index([("owner_id", ASCENDING), ("day", ASCENDING)], unique=True)
     await db.ai_reviews.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("start", ASCENDING)], unique=True)
+    await db.reminder_log.create_index([("user_id", ASCENDING), ("key", ASCENDING)], unique=True)
+    await db.reminder_log.create_index("created_at", expireAfterSeconds=60 * 60 * 24 * 60)
+    await db.email_outbox.create_index([("sent_at", ASCENDING), ("send_after", ASCENDING)])
+    await db.email_outbox.create_index("created_at", expireAfterSeconds=60 * 60 * 24 * 30)
 
 
 @asynccontextmanager

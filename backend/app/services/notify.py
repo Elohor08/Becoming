@@ -4,8 +4,12 @@ Each notification stores ids and a short snippet, never the private text of
 anything else. Names are looked up when the list is read, so a renamed or
 deleted account shows correctly.
 
-Who gets what follows Settings → Notifications ("In app"). Messages about a
-moderator's action on you are always delivered: they're about your account.
+Who gets what follows Settings → Reminders and notifications: "In-app" for
+this list, "Email" for an email (queued in app/services/outbox.py, so quiet
+hours, pause and the daily summary apply). Messages about a moderator's
+action on you are always delivered in the app: they're about your account.
+Reminders (habits, deadlines, reviews, challenges) are sent by
+app/services/reminders.py.
 
 Encouragements on the same post or reply are grouped while unread:
 "Tunde and 3 others encouraged your post".
@@ -14,6 +18,7 @@ Encouragements on the same post or reply are grouped while unread:
 from datetime import datetime, timezone
 
 from app.services.blocks import is_blocked
+from app.services.prefs import load
 
 # kind → (Settings key that controls it, or None for always; filter tab)
 KINDS = {
@@ -30,7 +35,29 @@ KINDS = {
     "partner_invite": ("accountability", "people"),
     "partner_accepted": ("accountability", "people"),
     "partner_checkin": ("accountability", "people"),
+    # Reminders and journey updates (Step 18). Tab "you": shown under All.
+    "next_stop": ("milestones", "you"),
+    "habit_reminder": ("reminders", "you"),
+    "deadline": ("deadlines", "you"),
+    "weekly_reflection": ("weekly_summary", "you"),
+    "monthly_review": ("monthly_review", "you"),
+    "challenge_prompt": ("challenges", "you"),
 }
+
+# What the email says when someone chose email for these. Circle activity
+# goes out as one daily digest instead (reminders.py).
+EMAILS = {
+    "post_reply": ("{name} replied to your post", "{name} replied to your post{quote}"),
+    "comment_reply": ("{name} replied to you", "{name} replied to your comment{quote}"),
+    "new_follower": ("{name} followed you", "{name} started following you on Becoming."),
+    "post_encouraged": ("{name} encouraged your post", "{name} encouraged your post."),
+    "comment_encouraged": ("{name} encouraged your reply", "{name} encouraged your reply."),
+    "partner_invite": ("{name} invited you to be partners", "{name} invited you to be accountability partners."),
+    "partner_accepted": ("{name} is now your partner", "{name} accepted your accountability partner invitation."),
+    "partner_checkin": ("{name} wrote a check-in", "{name} wrote a check-in{quote}"),
+    "next_stop": ("Your next stop is ready", "Your next stop is ready: {snippet}"),
+}
+EMAIL_LINKS = {"new_follower": "/notifications", "partner_invite": "/community/connections"}
 GROUPED = {"post_encouraged", "comment_encouraged", "join_request", "partner_checkin"}
 MAX_ACTORS = 5
 SNIPPET = 90
@@ -47,8 +74,24 @@ async def _wants(db, user_id, kind: str) -> bool:
     setting = KINDS[kind][0]
     if setting is None:
         return True
-    saved = await db.user_settings.find_one({"user_id": user_id}) or {}
-    return ((saved.get("notifications") or {}).get(setting) or {}).get("in_app", True)
+    notifications, _ = await load(db, user_id)
+    return notifications.get(setting, {}).get("in_app", True)
+
+
+async def _email(db, user_id, kind: str, actor_id, data: dict) -> None:
+    from app.services.outbox import queue_email  # Avoids an import loop.
+
+    if kind not in EMAILS:
+        return
+    actor = await db.users.find_one({"_id": actor_id}) if actor_id is not None else None
+    name = (actor or {}).get("name") or "Someone"
+    quote = f": \u201c{data['snippet']}\u201d" if data.get("snippet") else "."
+    subject, line = EMAILS[kind]
+    link = data.get("link") or EMAIL_LINKS.get(kind) or (f"/community/posts/{data['post_id']}" if data.get("post_id") else "/notifications")
+    if data.get("partnership_id") and kind in ("partner_accepted", "partner_checkin"):
+        link = f"/community/connections/partners/{data['partnership_id']}"
+    fill = {"name": name, "quote": quote, "snippet": data.get("snippet") or ""}
+    await queue_email(db, user_id, KINDS[kind][0], subject.format(**fill), line.format(**fill), link)
 
 
 async def notify(db, user_id, kind: str, actor_id=None, *, group=None, **data) -> None:
@@ -58,6 +101,8 @@ async def notify(db, user_id, kind: str, actor_id=None, *, group=None, **data) -
         return
     if actor_id is not None and await is_blocked(db, user_id, actor_id):
         return
+    if KINDS[kind][0] is not None:
+        await _email(db, user_id, kind, actor_id, data)
     if not await _wants(db, user_id, kind):
         return
     now = datetime.now(timezone.utc)

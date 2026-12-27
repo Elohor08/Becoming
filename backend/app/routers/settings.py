@@ -1,7 +1,7 @@
 """Settings (PRD 14): privacy defaults, notification choices, your data.
 
-Notification choices are saved now and used once reminders and community
-notifications are sent. "Public profile" is the same switch as "Who can see
+Notification choices live in app/services/prefs.py and decide what the
+reminder job and in-app notifications send. "Public profile" is the same switch as "Who can see
 your profile" in Edit profile.
 """
 
@@ -16,25 +16,10 @@ from pydantic import BaseModel, Field
 from app.auth import password_hasher
 from app.deps import CurrentUser
 from app.services import media
+from app.services.prefs import NOTIFICATION_KEYS, WHEN, merge
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
-NOTIFICATION_KEYS = [
-    "reminders",
-    "deadlines",
-    "milestones",
-    "comments",
-    "encouragements",
-    "followers",
-    "circles",
-    "challenges",
-    "accountability",
-    "weekly_summary",
-]
-# Sensible starting point: personal nudges on, social email off.
-DEFAULT_NOTIFICATIONS = {
-    key: {"in_app": True, "email": key in ("reminders", "deadlines", "weekly_summary")} for key in NOTIFICATION_KEYS
-}
 DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True, "messages_from": "everyone"}
 
 # Everything a member owns, for "Download your data" and "Delete account".
@@ -76,6 +61,8 @@ OWNED = [
     ("ai_memory_forgotten", "owner_id"),
     ("ai_daily", "owner_id"),
     ("ai_reviews", "owner_id"),
+    ("reminder_log", "user_id"),
+    ("email_outbox", "user_id"),
     ("activity_events", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
@@ -89,6 +76,19 @@ HIDDEN_FIELDS = {"password_hash", "token_version", "username_lower"}
 class Channels(BaseModel):
     in_app: bool = True
     email: bool = False
+    when: str | None = None
+
+
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class General(BaseModel):
+    quiet_on: bool = True
+    quiet_start: str = Field(default="22:00", pattern=HHMM)
+    quiet_end: str = Field(default="07:00", pattern=HHMM)
+    paused_until: str | None = Field(default=None, pattern=r"^(always|\d{4}-\d{2}-\d{2})$")
+    bundle: bool = False
+    email_off: bool = False
 
 
 class Privacy(BaseModel):
@@ -105,6 +105,7 @@ class Privacy(BaseModel):
 class SettingsInput(BaseModel):
     privacy: Privacy
     notifications: dict[str, Channels] = Field(default_factory=dict)
+    general: General | None = None
 
 
 class DeleteInput(BaseModel):
@@ -115,10 +116,12 @@ async def settings_out(db, user: dict) -> dict:
     saved = await db.user_settings.find_one({"user_id": user["_id"]}) or {}
     profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
     privacy = {**DEFAULT_PRIVACY, **(saved.get("privacy") or {})}
-    notifications = {key: {**DEFAULT_NOTIFICATIONS[key], **((saved.get("notifications") or {}).get(key) or {})} for key in NOTIFICATION_KEYS}
+    notifications, general = merge(saved)
     return {
         "privacy": {"public_profile": profile.get("visibility", "public") == "public", **privacy},
         "notifications": notifications,
+        "general": general,
+        "options": WHEN,
         "email": user["email"],
     }
 
@@ -133,10 +136,19 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
     db = request.app.state.db
     privacy = data.privacy.model_dump()
     public_profile = privacy.pop("public_profile")
-    notifications = {key: data.notifications[key].model_dump() for key in NOTIFICATION_KEYS if key in data.notifications}
+    notifications = {}
+    for key in NOTIFICATION_KEYS:
+        if key in data.notifications:
+            chosen = data.notifications[key].model_dump()
+            if key not in WHEN or chosen["when"] not in WHEN[key]:
+                chosen["when"] = WHEN[key][0] if key in WHEN else None
+            notifications[key] = chosen
+    values = {"privacy": privacy, "notifications": notifications, "updated_at": datetime.now(timezone.utc)}
+    if data.general is not None:
+        values["general"] = data.general.model_dump()
     await db.user_settings.update_one(
         {"user_id": user["_id"]},
-        {"$set": {"privacy": privacy, "notifications": notifications, "updated_at": datetime.now(timezone.utc)}, "$setOnInsert": {"user_id": user["_id"]}},
+        {"$set": values, "$setOnInsert": {"user_id": user["_id"]}},
         upsert=True,
     )
     await db.profiles.update_one(

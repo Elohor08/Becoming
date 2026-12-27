@@ -36,6 +36,8 @@ from app.routers.challenges import router as challenges_router
 from app.routers.ai import router as ai_router
 from app.routers.ai_memory import router as ai_memory_router
 from app.routers.ai_reviews import router as ai_reviews_router
+from app.routers.jobs import router as jobs_router
+from app.routers.unsubscribe import router as unsubscribe_router
 from app.routers.ai_assist import router as ai_assist_router
 
 app = FastAPI(
@@ -75,6 +77,8 @@ app.include_router(challenges_router)
 app.include_router(ai_router)
 app.include_router(ai_memory_router)
 app.include_router(ai_reviews_router)
+app.include_router(jobs_router)
+app.include_router(unsubscribe_router)
 app.include_router(ai_assist_router)
 
 app.add_middleware(

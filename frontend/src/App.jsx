@@ -29,6 +29,8 @@ import PublicProfilePage from "./features/profile/PublicProfilePage";
 import MyBecomingPage from "./features/identities/MyBecomingPage";
 import TimelinePage from "./features/timeline/TimelinePage";
 import SettingsPage from "./features/settings/SettingsPage";
+import NotificationPrefsPage from "./features/settings/NotificationPrefsPage";
+import UnsubscribePage from "./features/settings/UnsubscribePage";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
@@ -86,6 +88,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/unsubscribe" element={<UnsubscribePage />} />
             {PUBLIC_PAGES.map(([path, title]) => (
               <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
             ))}
@@ -133,6 +136,7 @@ export default function App() {
               <Route path="/my-becoming" element={<MyBecomingPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/notifications" element={<NotificationPrefsPage />} />
               <Route path="/vision" element={<VisionBoardsPage />} />
               <Route path="/vision/:id/review" element={<VisionReviewPage />} />
               <Route path="/community" element={<CommunityLayout />}>

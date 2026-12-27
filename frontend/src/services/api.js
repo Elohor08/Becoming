@@ -1,4 +1,14 @@
-import { getToken } from "./session";
+import { clearToken, getToken } from "./session";
+
+// What the API says when a sign-in has run out or been ended elsewhere.
+const SESSION_ENDED = [
+  "Authentication required.",
+  "Invalid or expired access token.",
+  "Your session has ended. Please log in again.",
+  "User account not found.",
+];
+export const SESSION_ENDED_EVENT = "becoming:session-ended";
+export const SESSION_ENDED_FLAG = "becoming_session_ended";
 
 export const API_URL = (
   import.meta.env.VITE_API_URL || "https://becoming-zjo8.onrender.com"
@@ -38,6 +48,13 @@ export async function apiRequest(endpoint, options = {}) {
 
   if (!response.ok) {
     const detail = data.detail;
+
+    // The sign-in has ended: go back to the login page instead of failing quietly.
+    if (response.status === 401 && token && SESSION_ENDED.includes(detail)) {
+      clearToken();
+      sessionStorage.setItem(SESSION_ENDED_FLAG, "1");
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+    }
 
     const message =
       typeof detail === "string"

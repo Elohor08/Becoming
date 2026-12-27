@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button, Checkbox, Input } from "../../components/ui";
+import { SESSION_ENDED_FLAG } from "../../services/api";
 import { setToken } from "../../services/session";
 import { homeFor, useAccount } from "./AccountContext";
 import AuthLayout, { FormAlert, FormNotice, PasswordToggle } from "./AuthLayout";
@@ -21,7 +22,13 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const successMessage = location.state?.message;
+  // Read the note once, then clear it after the page has shown it, so a later
+  // visit to the login page does not repeat the message.
+  const [sessionEnded] = useState(() => sessionStorage.getItem(SESSION_ENDED_FLAG) === "1");
+  useEffect(() => {
+    sessionStorage.removeItem(SESSION_ENDED_FLAG);
+  }, []);
+  const successMessage = location.state?.message || (sessionEnded ? "Your session ended. Log in again to carry on where you left off." : null);
 
   async function handleSubmit(event) {
     event.preventDefault();

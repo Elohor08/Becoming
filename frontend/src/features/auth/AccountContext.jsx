@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { SESSION_ENDED_EVENT } from "../../services/api";
 import { clearToken, getToken } from "../../services/session";
 import { getCurrentUser } from "./authService";
 
@@ -35,6 +36,14 @@ export function AccountProvider({ children }) {
   useEffect(() => {
     if (getToken()) refresh().catch(() => {});
   }, [refresh]);
+
+  // Any request that finds the sign-in has ended signs the person out here,
+  // which takes them to the login page.
+  useEffect(() => {
+    const ended = () => setUser(null);
+    window.addEventListener(SESSION_ENDED_EVENT, ended);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, ended);
+  }, []);
 
   const signOut = useCallback(() => {
     clearToken();

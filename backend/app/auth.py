@@ -14,6 +14,7 @@ from app.config import settings
 from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
 from app.services.email import send_reset_email, send_verification_email
 from app.services.rate_limit import rate_limit
+from app.services.suspension import suspension_out
 
 logger = logging.getLogger("becoming.auth")
 from app.usernames import (
@@ -85,6 +86,7 @@ class UserResponse(BaseModel):
     email_verified: bool = False
     onboarded: bool = False
     photo_id: str | None = None
+    suspended: dict | None = None
     model_config = ConfigDict(extra="ignore")
 
 
@@ -111,6 +113,7 @@ def public_user(user: dict) -> dict:
         "email_verified": bool(user.get("email_verified")),
         "onboarded": user.get("onboarded_at") is not None,
         "photo_id": str(user["photo_id"]) if user.get("photo_id") else None,
+        "suspended": suspension_out(user),
     }
 
 

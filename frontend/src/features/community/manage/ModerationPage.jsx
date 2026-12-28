@@ -87,7 +87,9 @@ function Reports() {
       await decideReport(circle.id, { target_type: current.target_type, target_id: current.target_id, decision, note: note.trim() || null });
       const what = TYPE_LABELS[current.target_type].toLowerCase();
       toast.show(
-        decision === "dismiss"
+        decision === "escalate"
+          ? "Passed to the Becoming team. They'll decide what happens next."
+          : decision === "dismiss"
           ? "Report dismissed."
           : decision === "remove_and_member"
             ? `The ${what} was removed and ${current.person?.name ?? "the member"} left the circle.`
@@ -249,6 +251,11 @@ function Details({ report, circle, note, setNote, busy, onDecide }) {
           </Link>
         )}
       </div>
+      {open && report.returned_note && (
+        <p className="m-0 rounded-[12px] bg-[#FDF0D5] px-3 py-2 text-[13px] text-navy">
+          <span className="font-semibold">Sent back by the Becoming team:</span> {report.returned_note}
+        </p>
+      )}
       <p className="m-0 text-[13px] text-ink-2">
         <span className="font-semibold text-navy">
           {report.count} {report.count === 1 ? "report" : "reports"}
@@ -268,7 +275,7 @@ function Details({ report, circle, note, setNote, busy, onDecide }) {
       <p className="m-0 text-xs text-ink-3">People who report are never named.</p>
       {open ? (
         <>
-          <Textarea label={`Note to ${first} (optional)`} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+          <Textarea label={`Note to ${first}, or to the Becoming team`} rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           {isMember ? (
             circle.can_manage && (
               <button type="button" disabled={Boolean(busy)} onClick={() => onDecide("remove")} className="flex h-11 items-center justify-center gap-2 rounded-full bg-danger text-sm font-semibold text-white disabled:opacity-60">
@@ -291,6 +298,15 @@ function Details({ report, circle, note, setNote, busy, onDecide }) {
           <button type="button" disabled={Boolean(busy)} onClick={() => onDecide("dismiss")} className="h-10 text-sm text-navy hover:underline disabled:opacity-60">
             Dismiss report
           </button>
+          <button
+            type="button"
+            disabled={Boolean(busy) || !note.trim()}
+            onClick={() => onDecide("escalate")}
+            className="flex h-11 items-center justify-center rounded-full border border-line bg-white text-sm font-semibold text-navy disabled:opacity-60"
+          >
+            {busy === "escalate" ? "Passing it on…" : "Pass to the Becoming team"}
+          </button>
+          <p className="m-0 -mt-1 text-xs text-ink-3">For problems bigger than this circle, like scams or someone at risk. Add a note above first: what happened and what you've done.</p>
           {isMember && !circle.can_manage && <p className="m-0 text-xs text-ink-3">Only the owner and admins can remove members. You can still warn or mute from the Members tab.</p>}
         </>
       ) : (

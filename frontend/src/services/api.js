@@ -9,6 +9,9 @@ const SESSION_ENDED = [
 ];
 export const SESSION_ENDED_EVENT = "becoming:session-ended";
 export const SESSION_ENDED_FLAG = "becoming_session_ended";
+// The account was suspended by the Becoming team (deps.get_current_user).
+export const ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED";
+export const SUSPENDED_EVENT = "becoming:suspended";
 
 export const API_URL = (
   import.meta.env.VITE_API_URL || "https://becoming-zjo8.onrender.com"
@@ -54,6 +57,11 @@ export async function apiRequest(endpoint, options = {}) {
       clearToken();
       sessionStorage.setItem(SESSION_ENDED_FLAG, "1");
       window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+    }
+
+    if (response.status === 403 && detail === ACCOUNT_SUSPENDED) {
+      window.dispatchEvent(new Event(SUSPENDED_EVENT));
+      throw new ApiError("Your account is suspended.", 403);
     }
 
     const message =

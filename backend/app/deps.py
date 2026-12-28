@@ -62,6 +62,10 @@ async def get_current_user(request: Request, user: Annotated[dict, Depends(get_s
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please verify your email address to continue.",
         )
+    from app.services.suspension import suspended  # Avoids an import loop.
+
+    if suspended(user):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="ACCOUNT_SUSPENDED")
     from app.services.engagement import touch  # Avoids an import loop.
 
     await touch(request.app.state.db, user)

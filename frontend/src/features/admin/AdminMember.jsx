@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
-import { Avatar, Button, LoadError, Skeleton } from "../../components/ui";
+import { Avatar, Button, LoadError, Skeleton, useToast } from "../../components/ui";
 import { useAdmin } from "./AdminLayout";
 import { CARD, H2, PageHeader, PrivacyNote, StateChip, shortDate } from "./adminParts";
-import { getMember } from "./adminService";
+import { getMember, unsuspendMember } from "./adminService";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit" });
@@ -18,9 +18,25 @@ function lastActive(value) {
 /** AdminMember.html (desktop) and AdminMemberM.html (phone). */
 export default function AdminMember() {
   const { id } = useParams();
-  const { relock } = useAdmin();
+  const { relock, can } = useAdmin();
   const [m, setM] = useState(null);
   const [error, setError] = useState(null);
+  const [lifting, setLifting] = useState(false);
+  const toast = useToast();
+
+  async function lift() {
+    setLifting(true);
+    try {
+      await unsuspendMember(id);
+      toast.show(`${m.name}'s suspension is lifted.`);
+      load();
+    } catch (err) {
+      relock(err);
+      toast.show(err.message, { tone: "error" });
+    } finally {
+      setLifting(false);
+    }
+  }
 
   const load = useCallback(() => {
     setError(null);
@@ -72,6 +88,19 @@ export default function AdminMember() {
         <Skeleton className="h-[320px] rounded-[22px]" />
       ) : (
         <div className="flex flex-col gap-4 md:gap-5">
+          {m.suspended && (
+            <section aria-label="Suspension" className="flex flex-col gap-3 rounded-[22px] border border-[#F3C9C2] bg-[#FDF1EE] p-5 md:flex-row md:items-center md:justify-between">
+              <p className="m-0 text-sm text-navy">
+                <strong>Account suspended</strong>
+                {m.suspended.until ? ` until ${WHEN.format(new Date(m.suspended.until))}` : " until a super admin lifts it"}.{m.suspended.reason && ` Reason: ${m.suspended.reason}.`}
+              </p>
+              {can("reports") && (
+                <Button variant="secondary" size="sm" onClick={lift} disabled={lifting}>
+                  {lifting ? "Lifting…" : "Lift suspension"}
+                </Button>
+              )}
+            </section>
+          )}
           <section aria-labelledby="member-name" className={`${CARD} flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6`}>
             <div className="flex items-center gap-4">
               <Avatar name={m.name} photoId={m.photo_id} size="lg" tone="amber" />
@@ -86,6 +115,11 @@ export default function AdminMember() {
                   <StateChip state={m.state} small />
                   <Channel on={m.channels.email} label="Email" />
                   <Channel on={m.channels.in_app} label="In-app" />
+                  {m.team_warnings > 0 && (
+                    <span className="rounded-full bg-[#FDE2E0] px-2 py-0.5 text-[11px] font-bold text-[#B42318]">
+                      {m.team_warnings} {m.team_warnings === 1 ? "warning" : "warnings"} from the team
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

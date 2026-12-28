@@ -27,7 +27,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.deps import CurrentUser
 from app.routers.uploads import owned_upload, remove_upload_id
-from app.services.circle_access import is_member, load_circle, membership, require_can_post
+from app.services.circle_access import is_member, load_circle, membership, require_can_post, require_open
 from app.services.days import Today, iso
 from app.services.owned import object_id
 from app.services.blocks import blocked_ids, is_blocked
@@ -218,6 +218,7 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
     if data.circle_id:
         circle, member = await load_circle(db, data.circle_id, user)
         require_can_post(member)
+        require_open(circle)
     elif data.checkin:
         raise HTTPException(status_code=422, detail="Check-ins belong to a Growth Circle.")
     if data.checkin and not circle.get("weekly_checkins"):

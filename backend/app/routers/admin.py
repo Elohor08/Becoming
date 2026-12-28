@@ -38,6 +38,7 @@ from app.services.admin_stats import (
 from app.services.days import iso
 from app.services.email import send_email
 from app.services.prefs import load as load_prefs
+from app.services.suspension import suspension_out
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
@@ -435,6 +436,9 @@ async def member(member_id: str, request: Request, user: access.Members):
         "summary": summary,
         "recent": recent,
         "messages": messages,
+        "suspended": suspension_out(m),
+        "team_warnings": m.get("team_warnings", 0),
+        "admin_role": m.get("admin_role"),
     }
 
 

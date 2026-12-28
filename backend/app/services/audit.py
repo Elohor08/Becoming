@@ -61,6 +61,7 @@ CIRCLE_ACTIONS = {
     "unban": "Restored member (community)",
     "remove_content": "Removed content",
     "settings": "Changed community settings",
+    "escalate": "Escalated report",
 }
 
 

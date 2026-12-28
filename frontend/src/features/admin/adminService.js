@@ -71,3 +71,27 @@ export async function downloadCsv(path, params, filename) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+const post = (path, body) => adminRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+
+// Communities (Step 23)
+export const getCommunities = () => adminRequest("/api/admin/communities");
+export const suspendCommunity = (id, body) => post(`/api/admin/communities/${id}/suspend`, body);
+export const restoreCommunity = (id) => post(`/api/admin/communities/${id}/restore`);
+export const archiveCommunity = (id, reason) => post(`/api/admin/communities/${id}/archive`, { reason });
+export const unarchiveCommunity = (id) => post(`/api/admin/communities/${id}/unarchive`);
+
+// Roles, appointing and invitations
+export const getRoles = () => adminRequest("/api/admin/roles");
+export const changePlatformRole = (id, role) => adminRequest(`/api/admin/roles/${id}/platform`, { method: "PUT", body: JSON.stringify({ role }) });
+export const revokeRole = (id, body) => post(`/api/admin/roles/${id}/revoke`, body);
+export const findPeople = (q, id) => adminRequest(`/api/admin/appoint/people${query({ q, id })}`);
+export const findCommunities = (q, id) => adminRequest(`/api/admin/appoint/communities${query({ q, id })}`);
+export const createInvite = (body) => post("/api/admin/invites", body);
+export const sendInvite = (id) => post(`/api/admin/invites/${id}/send`);
+export const withdrawInvite = (id) => post(`/api/admin/invites/${id}/withdraw`);
+
+// Reports and escalations
+export const getReports = (status = "open") => adminRequest(`/api/admin/reports${query({ status })}`);
+export const decideCase = (body) => post("/api/admin/reports/decide", body);
+export const unsuspendMember = (id) => post(`/api/admin/members/${id}/unsuspend`);

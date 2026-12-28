@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, Download, Search } from "lucide-react";
 import { Avatar, Button, LoadError, Skeleton, useToast } from "../../components/ui";
 import { useAdmin } from "./AdminLayout";
-import { CARD, PageHeader, PrivacyNote, StateChip, shortDate } from "./adminParts";
+import { CARD, PageHeader, PrivacyNote, StateChip, shortDate, Pill } from "./adminParts";
 import { downloadCsv, getMembers } from "./adminService";
 
 const FILTERS = [
@@ -155,20 +155,6 @@ export default function AdminMembers() {
       )}
       <PrivacyNote className="mt-5" />
     </>
-  );
-}
-
-function Pill({ on, onClick, label, count }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-bold ${on ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:bg-hover"}`}
-    >
-      {label}
-      {count !== undefined && <span className={on ? "text-white/75" : "text-ink-2"}>{count.toLocaleString()}</span>}
-    </button>
   );
 }
 

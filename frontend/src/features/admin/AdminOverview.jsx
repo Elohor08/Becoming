@@ -5,7 +5,7 @@ import { LoadError, Skeleton } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import { useAdmin } from "./AdminLayout";
 import LineChart from "./LineChart";
-import { CARD, H2, PageHeader, STATE_STYLE, StateChip } from "./adminParts";
+import { CARD, H2, PageHeader, STATE_STYLE, StateChip, Stat } from "./adminParts";
 import { getOverview } from "./adminService";
 
 const RANGES = [7, 30, 90];
@@ -90,16 +90,6 @@ function Trend({ value, unit = "%", suffix = "", good = true }) {
       </span>{" "}
       <span className="text-ink-2">{suffix}</span>
     </span>
-  );
-}
-
-function Stat({ label, value, children, phone = true }) {
-  return (
-    <div className={`${CARD} ${phone ? "flex" : "hidden md:flex"} flex-col gap-1.5 p-4 md:p-5`}>
-      <span className="text-meta text-ink-2">{label}</span>
-      <span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.02em] text-navy md:text-[30px]">{value}</span>
-      <span className="text-xs">{children}</span>
-    </div>
   );
 }
 

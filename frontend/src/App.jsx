@@ -38,6 +38,11 @@ import AdminOverview from "./features/admin/AdminOverview";
 import AdminMembers from "./features/admin/AdminMembers";
 import AdminMember from "./features/admin/AdminMember";
 import AdminAudit from "./features/admin/AdminAudit";
+import AdminCommunities from "./features/admin/AdminCommunities";
+import AdminRoles from "./features/admin/AdminRoles";
+import AdminAppoint from "./features/admin/AdminAppoint";
+import AdminReports from "./features/admin/AdminReports";
+import RoleInvitePage from "./features/roles/RoleInvite";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
@@ -121,6 +126,10 @@ export default function App() {
               <Route index element={<AdminOverview />} />
               <Route path="members" element={<AdminMembers />} />
               <Route path="members/:id" element={<AdminMember />} />
+              <Route path="communities" element={<AdminCommunities />} />
+              <Route path="roles" element={<AdminRoles />} />
+              <Route path="roles/appoint" element={<AdminAppoint />} />
+              <Route path="reports" element={<AdminReports />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="more" element={<AdminMore />} />
             </Route>
@@ -196,6 +205,7 @@ export default function App() {
                 <Route path="insights" element={<InsightsPage />} />
               </Route>
               <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/invitations/:id" element={<RoleInvitePage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:id" element={<MessagesPage />} />
               {APP_PAGES.map(([path, title]) => (

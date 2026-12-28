@@ -46,6 +46,11 @@ KINDS = {
     "challenge_prompt": ("challenges", "you"),
     # Encouragement from Becoming (Step 19, engagement.py).
     "becoming": ("becoming", "you"),
+    # From the Becoming team (Step 23, admin tools). Always delivered.
+    "role_invite": (None, "circles"),
+    "team_warning": (None, "you"),
+    "community_status": (None, "circles"),
+    "report_returned": (None, "circles"),
 }
 
 # What the email says when someone chose email for these. Circle activity

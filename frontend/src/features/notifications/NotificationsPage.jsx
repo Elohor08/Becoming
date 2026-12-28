@@ -38,6 +38,19 @@ const LOOK = {
 };
 
 LOOK.thirty_days = { icon: Flag, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+// From the Becoming team (Step 23).
+LOOK.role_invite = { icon: Shield, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+LOOK.team_warning = { icon: Shield, tone: "bg-[#FDE2E0] text-[#B42318]" };
+LOOK.community_status = { icon: Shield, tone: "bg-sand text-ink-2" };
+LOOK.report_returned = { icon: Flag, tone: "bg-[#FDF0D5] text-[#6E4210]" };
+const TEAM_KINDS = new Set(["team_warning", "community_status", "report_returned"]);
+
+const STATUS = {
+  suspended: "suspended",
+  restored: "restored",
+  archived: "archived",
+  unarchived: "brought back",
+};
 LOOK.partner_nudge = { icon: Heart, tone: "bg-[#FBE3D3] text-coral" };
 LOOK.partner_might_need = { icon: Handshake, tone: "bg-[#F0EAFB] text-[#4C1D95]" };
 
@@ -184,6 +197,31 @@ function Message({ n }) {
           <span className="mt-0.5 block text-ink-2">{n.extra?.body}</span>
         </>
       );
+    case "role_invite":
+      return (
+        <>
+          The Becoming team invited you to be {n.role === "admin" ? "the community admin" : "a moderator"} of {circle}. Tap to answer.
+        </>
+      );
+    case "team_warning":
+      return (
+        <>
+          The Becoming team sent you a warning.{n.reason && ` Reason: ${sentenceEnd(n.reason)}`} Please follow the community guidelines, or your account may be suspended.
+        </>
+      );
+    case "community_status":
+      return (
+        <>
+          The Becoming team {STATUS[n.action] ?? "changed"} {circle}
+          {n.action === "suspended" && n.days ? ` for ${n.days} days` : ""}.{n.reason && ` Reason: ${sentenceEnd(n.reason)}`}
+        </>
+      );
+    case "report_returned":
+      return (
+        <>
+          The Becoming team sent a report back to you in {circle}.{n.reason && ` Reason: ${sentenceEnd(n.reason)}`} Open it to decide what happens next.
+        </>
+      );
     default:
       return <>Something new happened.</>;
   }
@@ -243,7 +281,7 @@ function Row({ n, onOpen, onChanged }) {
         <span className="break-words text-sm leading-snug text-navy">
           <Message n={n} />
         </span>
-        {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">{n.kind === "partner_invite" ? `“${n.note}”` : `Note from the moderators: ${n.note}`}</span>}
+        {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">{n.kind === "partner_invite" ? `“${n.note}”` : `${TEAM_KINDS.has(n.kind) ? "Note from the Becoming team" : "Note from the moderators"}: ${n.note}`}</span>}
         <time dateTime={n.created_at} className="text-xs text-ink-3">
           {n.kind === "becoming" && n.extra?.label ? `${n.extra.label} · ` : ""}
           {when(n.created_at)}

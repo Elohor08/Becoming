@@ -63,3 +63,29 @@ export function PrivacyNote({ className = "" }) {
 
 const SHORT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 export const shortDate = (value) => (value ? SHORT.format(new Date(value)) : "—");
+
+/** A number card (AdminOverview.html). */
+export function Stat({ label, value, children, phone = true }) {
+  return (
+    <div className={`${CARD} ${phone ? "flex" : "hidden md:flex"} flex-col gap-1.5 p-4 md:p-5`}>
+      <span className="text-meta text-ink-2">{label}</span>
+      <span className="font-display text-[26px] font-extrabold leading-none tracking-[-0.02em] text-navy md:text-[30px]">{value}</span>
+      <span className="text-xs">{children}</span>
+    </div>
+  );
+}
+
+/** A filter pill with a count (AdminUsers.html). */
+export function Pill({ on, onClick, label, count }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onClick}
+      className={`flex min-h-10 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-sm font-bold ${on ? "border-navy bg-navy text-white" : "border-line bg-white text-navy hover:bg-hover"}`}
+    >
+      {label}
+      {count !== undefined && <span className={on ? "text-white/75" : "text-ink-2"}>{count.toLocaleString()}</span>}
+    </button>
+  );
+}

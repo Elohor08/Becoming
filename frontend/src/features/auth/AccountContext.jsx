@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { SESSION_ENDED_EVENT } from "../../services/api";
+import { SESSION_ENDED_EVENT, SUSPENDED_EVENT } from "../../services/api";
 import { clearToken, getToken } from "../../services/session";
 import { getCurrentUser } from "./authService";
 
@@ -41,9 +41,15 @@ export function AccountProvider({ children }) {
   // which takes them to the login page.
   useEffect(() => {
     const ended = () => setUser(null);
+    // A suspension shows its notice straight away (AccountGate).
+    const suspended = () => refresh().catch(() => {});
     window.addEventListener(SESSION_ENDED_EVENT, ended);
-    return () => window.removeEventListener(SESSION_ENDED_EVENT, ended);
-  }, []);
+    window.addEventListener(SUSPENDED_EVENT, suspended);
+    return () => {
+      window.removeEventListener(SESSION_ENDED_EVENT, ended);
+      window.removeEventListener(SUSPENDED_EVENT, suspended);
+    };
+  }, [refresh]);
 
   const signOut = useCallback(() => {
     clearToken();

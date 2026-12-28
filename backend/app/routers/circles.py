@@ -24,12 +24,14 @@ from app.services.circle_access import (
     MANAGERS,
     MODERATORS,
     banned_circle_ids,
+    circle_state,
     inside,
     is_member,
     is_muted,
     load_circle,
     my_circle_ids,
     recount_members,
+    require_open,
     require_role,
 )
 from app.services.days import Today, iso
@@ -148,6 +150,8 @@ async def directory(
     flt: dict = {}
     if tab == "mine":
         flt["_id"] = {"$in": list(mine)}
+    else:
+        flt["archived_at"] = None  # Archived circles leave the directory.
     q = " ".join((q or "").split())
     if q:
         flt["name"] = {"$regex": re.escape(q), "$options": "i"}
@@ -235,6 +239,7 @@ async def details_out(db, circle: dict, user: dict) -> dict:
     role = member["role"] if joined else None
     open_overview = circle["visibility"] == "public" or joined
     active = (await _activity(db, [circle["_id"]])).get(circle["_id"], 0)
+    state = circle_state(circle)
 
     out = {
         "id": str(circle["_id"]),
@@ -253,6 +258,9 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         "membership": "member" if joined else "pending" if pending else "none",
         "role": role,
         "muted": is_muted(member) if joined else False,
+        "state": state,
+        "state_reason": circle.get("suspended_reason") if state == "suspended" else None,
+        "state_until": circle.get("suspended_until") if state == "suspended" else None,
         "can_manage": role in MANAGERS,
         "can_moderate": role in MODERATORS,
         "created_at": circle["created_at"],
@@ -335,6 +343,7 @@ async def join(circle_id: str, data: JoinInput, user: CurrentUser, request: Requ
     circle, member = await load_circle(db, circle_id, user)
     if is_member(member):
         return await details_out(db, circle, user)
+    require_open(circle)
     if circle.get("rules_required") and not data.agree_rules:
         raise HTTPException(status_code=422, detail="Agree to the circle rules to join.")
     now = datetime.now(timezone.utc)

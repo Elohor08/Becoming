@@ -6,6 +6,7 @@ import { CreateProvider } from "./CreateMenu";
 import PhoneTopBar from "./PhoneTopBar";
 import TopNav from "./TopNav";
 import WelcomeBack from "../../features/engagement/WelcomeBack";
+import { RoleInvitePrompt } from "../../features/roles/RoleInvite";
 import BadgeEarned from "../../features/showing/BadgeEarned";
 
 /**
@@ -47,6 +48,7 @@ function Shell() {
         </main>
         {!hideBottomNav && <BottomNav />}
         <WelcomeBack />
+        <RoleInvitePrompt />
         <BadgeEarned />
       </div>
     </CreateProvider>

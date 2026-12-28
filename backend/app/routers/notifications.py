@@ -31,6 +31,10 @@ def _link(n: dict, actor: dict | None) -> str | None:
         return f"/community/connections/partners/{n['partnership_id']}"
     if kind == "new_follower":
         return f"/u/{actor['username']}" if actor and actor.get("username") else None
+    if kind == "role_invite" and n.get("invite_id"):
+        return f"/invitations/{n['invite_id']}"
+    if kind == "report_returned" and circle:
+        return f"/community/circles/{circle}/manage/moderation"
     if kind == "join_request" and circle:
         return f"/community/circles/{circle}/manage/requests"
     if circle and not (kind == "mod_action" and n.get("action") in ("remove", "ban")):

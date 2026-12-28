@@ -69,6 +69,31 @@ async def inside(db, circle_id: str, user: dict) -> tuple[dict, dict]:
     return circle, member
 
 
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+
+
+def circle_state(circle: dict) -> str:
+    """open, suspended (by the Becoming team, for a time or until restored)
+    or archived (read-only and out of the directory)."""
+    if circle.get("archived_at"):
+        return "archived"
+    if circle.get("suspended_at"):
+        until = circle.get("suspended_until")
+        if until is None or _aware(until) > datetime.now(timezone.utc):
+            return "suspended"
+    return "open"
+
+
+def require_open(circle: dict | None) -> None:
+    """Suspended and archived circles can be read but not added to."""
+    state = circle_state(circle) if circle else "open"
+    if state == "suspended":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This circle is suspended by the Becoming team for now. You can still read it, but posting, replies and joining are paused.")
+    if state == "archived":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This circle has been archived. You can still read it, but nothing new can be added.")
+
+
 def require_can_post(member: dict | None) -> None:
     if not is_member(member):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Join this circle to post in it.")

@@ -153,7 +153,7 @@ function CheckinCard({ circle, summary, onPrepare }) {
           ? `${summary.checked_in_last_week} of ${summary.active_last_week} active ${summary.active_last_week === 1 ? "member" : "members"} checked in last week`
           : "No check-ins last week yet. Be the first this week."}
       </span>
-      {circle.membership === "member" && !circle.muted && (
+      {circle.membership === "member" && canAdd(circle) && (
         <Button size="sm" onClick={onPrepare} className="w-full" variant={summary.done_this_week ? "secondary" : "primary"}>
           {summary.done_this_week ? "Add to this week's check-in" : "Prepare my check-in"}
         </Button>
@@ -259,10 +259,39 @@ function RequestsCard({ circle, onDecided }) {
   );
 }
 
+/** Posting, replying and check-ins are open: not muted, not suspended or archived. */
+const canAdd = (circle) => !circle.muted && (!circle.state || circle.state === "open");
+
+const UNTIL = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long" });
+
+/** A suspended or archived circle can be read but not added to. */
+function StateNotice({ circle }) {
+  if (!circle.state || circle.state === "open") return null;
+  const suspended = circle.state === "suspended";
+  return (
+    <p role="status" className="m-0 mx-4 flex gap-3 rounded-2xl border border-[#F3C9C2] bg-[#FDF1EE] px-4 py-3 text-sm text-navy md:mx-0">
+      <Lock size={16} strokeWidth={1.8} className="mt-0.5 flex-none text-danger" aria-hidden="true" />
+      <span>
+        {suspended ? (
+          <>
+            <strong>This circle is suspended by the Becoming team{circle.state_until ? ` until ${UNTIL.format(new Date(circle.state_until))}` : ""}.</strong> You can still read it, but posting,
+            replies and joining are paused.{circle.state_reason ? ` Reason: ${circle.state_reason}.` : ""}
+          </>
+        ) : (
+          <>
+            <strong>This circle has been archived.</strong> You can still read it, but nothing new can be added.
+          </>
+        )}
+      </span>
+    </p>
+  );
+}
+
 /* Tabs */
 
 function Composer({ circle, onOpen }) {
   const { user } = useAccount();
+  if (circle.state && circle.state !== "open") return null; // The notice at the top explains.
   if (circle.muted) {
     return <p className={`m-0 px-4 py-3 text-sm text-ink-2 ${CARD}`}>You're muted in this circle for now. You can still read and encourage.</p>;
   }
@@ -339,7 +368,7 @@ function PostList({ circle, tab, version, onOpen, onReplyCount }) {
           <EmptyState
             title={empty[0]}
             action={
-              !circle.muted && (
+              canAdd(circle) && (
                 <Button size="sm" onClick={() => onOpen(tab === "resources" ? "resource" : "progress", tab === "checkins")}>
                   <Plus size={15} strokeWidth={2} aria-hidden="true" />
                   {tab === "checkins" ? "Check in" : "Write a post"}
@@ -585,6 +614,7 @@ export default function CircleDetailsPage() {
           </span>
         </nav>
 
+        <StateNotice circle={circle} />
         <div className="md:rounded-card md:shadow-[0_10px_30px_rgba(20,33,61,.06)]">
           <Header circle={circle} onJoinChange={onJoinChange} onLeave={() => (circle.role === "owner" ? toast.show("You own this circle. Delete it from Manage circle, or hand it to another admin first.") : setLeaving(true))} />
           <div className="border-t border-divider bg-white px-2 md:rounded-b-card md:px-4">
@@ -609,7 +639,7 @@ export default function CircleDetailsPage() {
         </div>
 
         {/* Phone: the check-in strip sits above the posts */}
-        {isMember && checkin?.enabled && current === "discussions" && !circle.muted && (
+        {isMember && checkin?.enabled && current === "discussions" && canAdd(circle) && (
           <div className="flex items-center gap-3 border-y border-line bg-cream px-4 py-3 md:hidden">
             <div className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm font-semibold text-navy">Saturday check-in</span>
@@ -648,7 +678,7 @@ export default function CircleDetailsPage() {
         </div>
       </div>
 
-      {isMember && !circle.muted && (
+      {isMember && canAdd(circle) && (
         <button
           type="button"
           onClick={() => open("progress")}

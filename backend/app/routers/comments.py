@@ -19,7 +19,7 @@ from pymongo.errors import DuplicateKeyError
 from app.deps import CurrentUser
 from app.routers.posts import _utc, get_visible_post
 from app.services.blocks import blocked_ids
-from app.services.circle_access import membership, require_can_post
+from app.services.circle_access import membership, require_can_post, require_open
 from app.services.notify import notify, snippet, take_back
 from app.services.owned import object_id
 from app.services.people import person_cards
@@ -109,6 +109,7 @@ async def add_comment(post_id: str, data: CommentInput, user: CurrentUser, reque
     post = await get_visible_post(db, post_id, user)
     if post.get("circle_id"):
         require_can_post(await membership(db, post["circle_id"], user["_id"]))
+        require_open(await db.circles.find_one({"_id": post["circle_id"]}))
     parent_id = None
     parent = None
     if data.parent_id:

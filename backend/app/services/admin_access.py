@@ -1,8 +1,8 @@
 """Who may use the admin tools, and the two-step check (AdminRoles.html).
 
 - Platform roles live on the user: users.admin_role is "super_admin" or
-  "analyst". Community admins and moderators come later (Phase 7) and never
-  get into /admin.
+  "analyst". Community admins and moderators run their own circles from the
+  circle's Manage pages and never get into /admin.
 - The first super admin comes from ADMIN_EMAILS (a setting on the server),
   so nobody can make themselves an admin from the app.
 - Every admin request needs a signed-in, verified member with the role AND a
@@ -29,7 +29,7 @@ ROLES = ("super_admin", "analyst")
 
 # What each platform role may open. Analysts only read numbers.
 PERMISSIONS = {
-    "super_admin": {"overview", "members", "audit", "analytics", "export"},
+    "super_admin": {"overview", "members", "audit", "analytics", "export", "communities", "roles", "reports"},
     "analyst": {"overview", "analytics"},
 }
 
@@ -128,3 +128,6 @@ def can(user: dict, permission: str) -> bool:
 Overview = Annotated[dict, Depends(require("overview"))]
 Members = Annotated[dict, Depends(require("members"))]
 Audit = Annotated[dict, Depends(require("audit"))]
+Communities = Annotated[dict, Depends(require("communities"))]
+Roles = Annotated[dict, Depends(require("roles"))]
+Reports = Annotated[dict, Depends(require("reports"))]

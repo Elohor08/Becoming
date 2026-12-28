@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ChevronLeft, History, LayoutGrid, Lock, MoreHorizontal, Users } from "lucide-react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ChevronLeft, Flag, Globe, History, LayoutGrid, Lock, MoreHorizontal, Shield, Users } from "lucide-react";
 import { SunMark } from "../../components/brand/SunLogo";
 import { Button, LoadError, Skeleton, initials } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
@@ -18,6 +18,9 @@ export function useAdmin() {
 export const ADMIN_PAGES = [
   { to: "/admin", label: "Overview", icon: LayoutGrid, need: "overview", end: true },
   { to: "/admin/members", label: "Members", icon: Users, need: "members" },
+  { to: "/admin/communities", label: "Communities", icon: Globe, need: "communities" },
+  { to: "/admin/reports", label: "Reports and escalations", icon: Flag, need: "reports" },
+  { to: "/admin/roles", label: "Roles and permissions", icon: Shield, need: "roles" },
   { to: "/admin/audit", label: "Audit log", icon: History, need: "audit" },
 ];
 
@@ -96,7 +99,10 @@ function Shell({ me }) {
   const { user } = useAccount();
   const { pathname } = useLocation();
   const pages = ADMIN_PAGES.filter((p) => me.permissions.includes(p.need));
-  const title = pathname === "/admin/more" ? "More" : [...pages].reverse().find((p) => pathname.startsWith(p.to))?.label ?? "Admin";
+  const navigate = useNavigate();
+  const title = pathname === "/admin/more" ? "More" : pathname === "/admin/roles/appoint" ? "Appoint" : [...pages].reverse().find((p) => pathname.startsWith(p.to))?.label ?? "Admin";
+  // Pages reached from More show a back arrow on phones (AdminCommunitiesM.html).
+  const deep = pathname !== "/admin/more" && !PHONE_TABS.includes(pathname);
   return (
     <div className="min-h-screen bg-cream md:flex">
       {/* Desktop sidebar */}
@@ -139,7 +145,13 @@ function Shell({ me }) {
       {/* Phone header */}
       <header className="bg-navy px-4 pb-4 pt-3 md:hidden">
         <div className="flex items-center justify-between">
-          <Brand />
+          {deep ? (
+            <button type="button" onClick={() => navigate(-1)} aria-label="Back" className="-ml-2 flex h-10 w-10 items-center justify-center text-white">
+              <ChevronLeft size={22} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          ) : (
+            <Brand />
+          )}
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F2A93B] text-xs font-bold text-navy" aria-label={`${user?.name}, ${me.role_label}`}>
             {initials(user?.name)}
           </span>

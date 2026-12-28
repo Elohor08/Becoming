@@ -316,6 +316,8 @@ async def circle_reports(circle_id: str, request: Request, user: CurrentUser, st
         g = groups.setdefault(key, {"target_type": r["target_type"], "target_id": r["target_id"], "user_id": r["target_user_id"], "reasons": {}, "count": 0, "details": [], "latest": r["created_at"], "status": r["status"]})
         g["count"] += 1
         g["reasons"][r["reason"]] = g["reasons"].get(r["reason"], 0) + 1
+        if r.get("returned_note"):
+            g["returned_note"] = r["returned_note"]
         if r.get("details") and len(g["details"]) < 3:
             g["details"].append(r["details"])
     cards = await person_cards(db, list({g["user_id"] for g in groups.values()}), user["_id"])
@@ -340,6 +342,7 @@ async def circle_reports(circle_id: str, request: Request, user: CurrentUser, st
                 "details": g["details"],
                 "status": g["status"],
                 "latest": _utc(g["latest"]),
+                "returned_note": g.get("returned_note"),
             }
         )
     out.sort(key=lambda r: r["latest"], reverse=True)
@@ -349,7 +352,7 @@ async def circle_reports(circle_id: str, request: Request, user: CurrentUser, st
 class Decision(BaseModel):
     target_type: Literal["post", "comment", "member"]
     target_id: str
-    decision: Literal["remove", "remove_and_member", "dismiss"]
+    decision: Literal["remove", "remove_and_member", "dismiss", "escalate"]
     note: str | None = Field(default=None, max_length=500)
 
     @field_validator("note")
@@ -370,6 +373,19 @@ async def decide_report(circle_id: str, data: Decision, request: Request, user: 
     reason_key = max({r["reason"] for r in open_reports}, key=lambda k: sum(1 for r in open_reports if r["reason"] == k))
     reason = REASONS[reason_key]
     now = datetime.now(timezone.utc)
+
+    if data.decision == "escalate":
+        # Passed up to the Becoming team (AdminEscalations.html). The
+        # moderator's note goes with it; the reports leave this queue until
+        # the team decides or sends them back.
+        if not data.note:
+            raise HTTPException(status_code=422, detail="Add a note for the Becoming team: what happened and what you've done so far.")
+        await db.reports.update_many(
+            {"circle_id": circle["_id"], "target_type": data.target_type, "target_id": target_id, "status": "open"},
+            {"$set": {"status": "escalated", "escalated_by": user["_id"], "escalated_role": me["role"], "escalated_at": now, "escalation_note": data.note}},
+        )
+        await log(db, circle, user["_id"], "escalate", author_id, reason=reason, note=data.note, target_type=data.target_type)
+        return {"status": "escalated"}
 
     if data.decision == "dismiss":
         await db.reports.update_many(
@@ -436,6 +452,8 @@ ACTION_LABELS = {
     "role": "changed the role of",
     "remove_content": "removed a post or reply by",
     "dismiss_report": "dismissed a report about",
+    "escalate": "passed to the Becoming team a report about",
+    "returned": "got back from the Becoming team a report about",
 }
 
 

@@ -53,14 +53,18 @@ async def get_signed_in_user(
     return user
 
 
-async def get_current_user(user: Annotated[dict, Depends(get_signed_in_user)]) -> dict:
+async def get_current_user(request: Request, user: Annotated[dict, Depends(get_signed_in_user)]) -> dict:
     """A signed-in person whose email is verified. Use this for everything
-    except the handful of endpoints that use get_signed_in_user."""
+    except the handful of endpoints that use get_signed_in_user. Also notes
+    when they were last here (at most once an hour; engagement.py)."""
     if not user.get("email_verified"):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Please verify your email address to continue.",
         )
+    from app.services.engagement import touch  # Avoids an import loop.
+
+    await touch(request.app.state.db, user)
     return user
 
 

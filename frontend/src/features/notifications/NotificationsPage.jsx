@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CalendarClock, Check, Flag, Handshake, Heart, MessageSquare, NotebookPen, Repeat, Shield, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
+import { Bell, CalendarClock, Check, Compass, Flag, Handshake, Heart, MessageSquare, NotebookPen, Repeat, Shield, Target, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
 import { acceptPartner, declinePartner } from "../community/connections/partnerService";
@@ -35,6 +35,15 @@ const LOOK = {
   weekly_reflection: { icon: NotebookPen, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
   monthly_review: { icon: NotebookPen, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
   challenge_prompt: { icon: Trophy, tone: "bg-[#E7F4EC] text-[#1E6B3A]" },
+};
+
+// Encouragement from Becoming (EngagementMessages.html): by what it's about.
+const BECOMING = {
+  achievement: { icon: Heart, tone: "bg-[#FBE3D3] text-coral" },
+  check_in: { icon: Target, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  away: { icon: Target, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  circle: { icon: Users, tone: "bg-[#F6E3EE] text-[#7A2456]" },
+  setup: { icon: Compass, tone: "bg-[#F6E6C8] text-[#6E4210]" },
 };
 
 const quoteList = (titles = [], count = 0) => {
@@ -154,6 +163,13 @@ function Message({ n }) {
           Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
         </>
       );
+    case "becoming":
+      return (
+        <>
+          <B>{n.extra?.title}</B>
+          <span className="mt-0.5 block text-ink-2">{n.extra?.body}</span>
+        </>
+      );
     default:
       return <>Something new happened.</>;
   }
@@ -202,7 +218,7 @@ function PartnerAnswer({ n, onChanged }) {
 }
 
 function Row({ n, onOpen, onChanged }) {
-  const look = LOOK[n.kind] ?? { icon: Bell, tone: "bg-sand text-ink-2" };
+  const look = (n.kind === "becoming" ? BECOMING[n.extra?.what] : LOOK[n.kind]) ?? { icon: Bell, tone: "bg-sand text-ink-2" };
   const Icon = look.icon;
   const inner = (
     <>
@@ -215,6 +231,7 @@ function Row({ n, onOpen, onChanged }) {
         </span>
         {n.note && <span className="rounded-[10px] bg-cream px-2.5 py-1.5 text-[13px] text-ink-2">{n.kind === "partner_invite" ? `“${n.note}”` : `Note from the moderators: ${n.note}`}</span>}
         <time dateTime={n.created_at} className="text-xs text-ink-3">
+          {n.kind === "becoming" && n.extra?.label ? `${n.extra.label} · ` : ""}
           {when(n.created_at)}
         </time>
       </span>

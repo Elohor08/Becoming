@@ -42,6 +42,8 @@ KINDS = {
     "weekly_reflection": ("weekly_summary", "you"),
     "monthly_review": ("monthly_review", "you"),
     "challenge_prompt": ("challenges", "you"),
+    # Encouragement from Becoming (Step 19, engagement.py).
+    "becoming": ("becoming", "you"),
 }
 
 # What the email says when someone chose email for these. Circle activity

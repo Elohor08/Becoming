@@ -2,6 +2,8 @@
 unsubscribe. The job runs at chosen times by passing `now`."""
 
 import asyncio
+
+import pytest
 from datetime import datetime, timezone
 
 from bson import ObjectId
@@ -13,6 +15,16 @@ from tests.test_journeys import h, make_journey, other_member
 
 # Lagos is UTC+1 all year. 4 January 2027 is a Monday.
 MONDAY = "2027-01-04"
+
+
+@pytest.fixture(autouse=True)
+def no_messages_from_becoming(monkeypatch):
+    """Step 19's messages have their own tests (test_engagement.py)."""
+
+    async def nothing(m):
+        return None
+
+    monkeypatch.setattr(reminders, "_becoming", nothing)
 
 
 def at(day: str, clock: str) -> datetime:

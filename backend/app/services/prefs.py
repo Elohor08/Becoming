@@ -24,6 +24,7 @@ NOTIFICATION_KEYS = [
     "comments",  # Replies to you
     "encouragements",  # Encouragements from people
     "followers",  # New followers
+    "becoming",  # Encouragement from Becoming (engagement.py): at most 2 a week
 ]
 
 # When it comes, for the few that offer a choice. First is the default.
@@ -33,7 +34,7 @@ WHEN = {
     "weekly_summary": ["sun_18", "sun_20", "mon_08"],
 }
 
-EMAIL_ON = {"deadlines", "weekly_summary", "monthly_review"}
+EMAIL_ON = {"deadlines", "weekly_summary", "monthly_review", "becoming"}
 DEFAULT_NOTIFICATIONS = {
     key: {"in_app": True, "email": key in EMAIL_ON, "when": WHEN[key][0] if key in WHEN else None} for key in NOTIFICATION_KEYS
 }

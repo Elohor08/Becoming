@@ -35,6 +35,12 @@ const ROWS = [
   { key: "circles", title: "Growth Circle discussions", description: "Replies and new check-ins", fixed: "Daily digest" },
   { key: "accountability", title: "Accountability check-ins", description: "From your partner", fixed: "As they happen" },
   { key: "challenges", title: "Challenges", description: "Daily check-in prompts", fixed: "9 AM" },
+  {
+    key: "becoming",
+    title: "Encouragement from Becoming",
+    description: "Check-ins if you've been away, and celebrations",
+    fixed: "At most 2 a week",
+  },
   { key: "comments", title: "Replies to you", description: "On your posts and comments", fixed: "As they happen", people: true },
   { key: "encouragements", title: "Encouragements from people", description: "When someone encourages your post", fixed: "As they happen" },
   { key: "followers", title: "New followers", description: "When someone follows you", fixed: "As they happen" },

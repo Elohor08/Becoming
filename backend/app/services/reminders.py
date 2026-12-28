@@ -9,6 +9,9 @@ each member's own time zone, then sends waiting emails (outbox.py).
 - Monthly growth review: the 1st, 9 AM.
 - Challenges: 9 AM, if they haven't checked in today.
 - Growth Circle digest: one email at 6 PM about new posts in their circles.
+- Encouragement from Becoming (Step 19, engagement.py): from 10 AM, at most
+  one a day and two a week. During a "lighter week" habit reminders come
+  once, in the evening.
 
 Every reminder is written to reminder_log first (unique per member and
 key), so two runs at once, or a run repeated, never send it twice. A run
@@ -20,6 +23,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pymongo.errors import DuplicateKeyError
 
 from app.routers.habits import scheduled_on
+from app.services import engagement
 from app.services.days import iso, parse_day, zone
 from app.services.outbox import queue_email, send_due
 from app.services.prefs import is_paused, merge
@@ -56,10 +60,10 @@ class Member:
         choice = self.notifications.get(key, {})
         return bool(choice.get("in_app") or (choice.get("email") and not self.general.get("email_off")))
 
-    async def once(self, key: str) -> bool:
+    async def once(self, key: str, **about) -> bool:
         """True the first time this reminder is claimed."""
         try:
-            await self.db.reminder_log.insert_one({"user_id": self.user["_id"], "key": key, "created_at": self.now})
+            await self.db.reminder_log.insert_one({"user_id": self.user["_id"], "key": key, "created_at": self.now, **about})
             return True
         except DuplicateKeyError:
             return False
@@ -90,6 +94,9 @@ class Member:
 
 async def _habits(m: Member) -> None:
     when = m.notifications["reminders"]["when"]
+    light = engagement.light_week(m.user, m.today)
+    if light:
+        when = "evening"
     slots = [("am", MORNING)] if when in ("both", "morning") else []
     slots += [("pm", EVENING)] if when in ("both", "evening") else []
     habits = [
@@ -100,7 +107,7 @@ async def _habits(m: Member) -> None:
         return
     done = {log["habit_id"] async for log in m.db.habit_logs.find({"owner_id": m.user["_id"], "date": iso(m.today)})}
     own = [h for h in habits if h.get("reminder")]
-    general = [h for h in habits if not h.get("reminder")]
+    general = [h for h in habits if light or not h.get("reminder")]
 
     for slot, at in slots:
         if not _due(m.local, at) or not await m.once(f"habits:{iso(m.today)}:{slot}"):
@@ -113,7 +120,7 @@ async def _habits(m: Member) -> None:
         subject = f"{len(left)} {'habit' if len(left) == 1 else 'habits'} {'left' if evening else 'for'} today"
         await m.send("reminders", "habit_reminder", link="/home", subject=subject, line=line, extra={"titles": left[:3], "count": len(left), "slot": slot})
 
-    for habit in own:
+    for habit in [] if light else own:
         try:
             hours, minutes = (int(x) for x in habit["reminder"].split(":"))
         except (ValueError, AttributeError):
@@ -235,6 +242,23 @@ async def _circle_digest(m: Member) -> None:
     m.sent += 1
 
 
+async def _becoming(m: Member) -> None:
+    """One message from Becoming, if one is due and the week's two aren't used."""
+    if m.local.time() < engagement.SEND_AT or await m.db.reminder_log.find_one(
+        {"user_id": m.user["_id"], "becoming": True, "created_at": {"$gte": m.now - timedelta(hours=20)}}
+    ):
+        return
+    if await engagement.sent_this_week(m.db, m.user["_id"], m.now) >= engagement.CAP:
+        return
+    message = await engagement.due_message(m)
+    if not message or not await m.once(message["key"], becoming=True, what=message["what"]):
+        return
+    await m.send(
+        "becoming", "becoming", link=message["link"], subject=message["title"], line=message["body"],
+        extra={"title": message["title"], "body": message["body"], "what": message["what"], "label": engagement.LABELS[message["what"]]},
+    )
+
+
 async def run(db, now: datetime | None = None) -> dict:
     """One run of the job. Safe to call twice: nothing is sent twice."""
     now = now or datetime.now(timezone.utc)
@@ -247,7 +271,7 @@ async def run(db, now: datetime | None = None) -> dict:
         if is_paused(m.general, m.today):
             continue
         members += 1
-        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges")):
+        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges"), (_becoming, "becoming")):
             if m.on(setting):
                 await kind(m)
         await _circle_digest(m)

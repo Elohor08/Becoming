@@ -5,6 +5,7 @@ import BottomNav from "./BottomNav";
 import { CreateProvider } from "./CreateMenu";
 import PhoneTopBar from "./PhoneTopBar";
 import TopNav from "./TopNav";
+import WelcomeBack from "../../features/engagement/WelcomeBack";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
@@ -44,6 +45,7 @@ function Shell() {
           <Outlet context={{ user }} />
         </main>
         {!hideBottomNav && <BottomNav />}
+        <WelcomeBack />
       </div>
     </CreateProvider>
   );

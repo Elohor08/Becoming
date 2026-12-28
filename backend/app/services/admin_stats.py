@@ -37,8 +37,11 @@ async def refresh_states(db, limit: int = 300, now: datetime | None = None) -> i
     now = now or datetime.now(timezone.utc)
     query = {"$or": [{"engagement_state_at": None}, {"engagement_state_at": {"$lt": now - STALE}}]}
     done = 0
+    from app.services import rules as platform  # Avoids an import loop.
+
+    rules = (await platform.load(db))["rules"]
     async for user in db.users.find(query).limit(limit):
-        state = await engagement.state(db, user, now)
+        state = await engagement.state(db, user, now, rules)
         await db.users.update_one({"_id": user["_id"]}, {"$set": {"engagement_state": state, "engagement_state_at": now}})
         done += 1
     return done

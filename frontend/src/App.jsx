@@ -46,6 +46,8 @@ import AdminEngagement from "./features/admin/AdminEngagement";
 import AdminCampaign from "./features/admin/AdminCampaign";
 import AdminCampaignResults from "./features/admin/AdminCampaignResults";
 import AdminComms from "./features/admin/AdminComms";
+import AdminAutomations from "./features/admin/AdminAutomations";
+import AdminAutomationEdit from "./features/admin/AdminAutomationEdit";
 import RoleInvitePage from "./features/roles/RoleInvite";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
@@ -139,6 +141,9 @@ export default function App() {
               <Route path="engagement/campaigns/:id" element={<AdminCampaignResults />} />
               <Route path="engagement/campaigns/:id/edit" element={<AdminCampaign />} />
               <Route path="comms" element={<AdminComms />} />
+              <Route path="automations" element={<AdminAutomations />} />
+              <Route path="automations/new" element={<AdminAutomationEdit />} />
+              <Route path="automations/:key" element={<AdminAutomationEdit />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="more" element={<AdminMore />} />
             </Route>

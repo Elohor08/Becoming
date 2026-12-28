@@ -143,7 +143,8 @@ def test_members_list_filters_and_export(client, db, outbox, verified_user, admi
     assert "email" not in data["members"][0]
     found = client.get("/api/admin/members?q=tunde", headers=headers).json()
     assert [m["name"] for m in found["members"]] == ["Tunde Kareem"]
-    by_state = client.get("/api/admin/members?state=onboarding_incomplete", headers=headers).json()
+    # Just joined and not set up yet: "new" for the first 3 days (rules.py).
+    by_state = client.get("/api/admin/members?state=new", headers=headers).json()
     assert by_state["total"] == 2
     csv = client.get("/api/admin/members.csv", headers=headers)
     assert csv.status_code == 200 and "Tunde Kareem" in csv.text and "@example.com" not in csv.text

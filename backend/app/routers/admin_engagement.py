@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.services import admin_access as access
 from app.services import audiences
+from app.services import rules as platform
 from app.services.admin_stats import refresh_states
 
 router = APIRouter(prefix="/api/admin/engagement", tags=["Admin"])
@@ -163,13 +164,14 @@ async def engagement(
             "came_back": round(back / sent * 100) if sent else None,
         }
 
+    described = audiences.described((await platform.load(db))["rules"])
     return {
         "cards": [
             {"key": k, "count": counts[k], **{f: v for f, v in info.items() if f in ("label", "hint", "tone")}}
-            for k, info in audiences.FOLLOW_UPS.items()
+            for k, info in described.items()
         ],
         "inactive_recent": inactive_recent,
-        "group": {"key": group, **audiences.FOLLOW_UPS[group]},
+        "group": {"key": group, **described[group]},
         "summary": audiences.summary(people, reachable),
         "rows": rows,
         "offset": offset,

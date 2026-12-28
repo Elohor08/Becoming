@@ -147,7 +147,8 @@ def test_weekly_and_monthly(client, db, verified_user):
     assert weekly["link"] == "/habits"  # Becoming AI is off, so no AI review link.
     run(db, "2027-02-01", "09:05")
     [monthly] = mine(db, "monthly_review")
-    assert monthly["extra"] == {"month": "January"} and monthly["link"] == "/timeline"
+    assert monthly["extra"]["month"] == "January" and monthly["link"] == "/timeline"
+    assert monthly["extra"]["title"] == "Your January review is ready"
 
 
 def test_unsubscribe_link_turns_off_email(client, db, verified_user):

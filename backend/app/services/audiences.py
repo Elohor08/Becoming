@@ -23,14 +23,23 @@ from datetime import datetime, timedelta, timezone
 from app.services.prefs import merge
 from app.services.suspension import suspended
 
+def described(rules: dict) -> dict:
+    """FOLLOW_UPS with the day counts from the engagement rules (rules.py)."""
+    numbers = {
+        "quiet_from": rules["active_days"] + 1, "quiet_to": rules["inactive_days"] - 1, "inactive": rules["inactive_days"],
+        "back": rules["returning_away"], "consistent": rules["consistent_days"],
+    }
+    return {k: {**v, "hint": v["hint"].format(**numbers), "about": v["about"].format(**numbers)} for k, v in FOLLOW_UPS.items()}
+
+
 FOLLOW_UPS = {
-    "gone_quiet": {"label": "Gone quiet", "hint": "7–13 days without activity", "tone": "coral", "about": "No meaningful activity for 7–13 days. Reaching people now works best."},
-    "inactive": {"label": "Inactive", "hint": "14+ days without activity", "tone": "grey", "about": "Away for two weeks or more. Keep it short and kind."},
+    "gone_quiet": {"label": "Gone quiet", "hint": "{quiet_from}–{quiet_to} days without activity", "tone": "coral", "about": "No activity for {quiet_from}–{quiet_to} days. Reaching people now works best."},
+    "inactive": {"label": "Inactive", "hint": "{inactive}+ days without activity", "tone": "grey", "about": "Away for {inactive} days or more. Keep it short and kind."},
     "onboarding_incomplete": {"label": "Onboarding incomplete", "hint": "Signed up, didn't finish setting up", "tone": "amber", "about": "They started but didn't finish setting up Becoming."},
     "no_journey": {"label": "No active journey", "hint": "Finished onboarding, never started a journey", "tone": "coral", "about": "They know who they want to become but haven't started a journey yet."},
     "stopped_circle": {"label": "Stopped joining in", "hint": "No Growth Circle activity for 3 weeks", "tone": "coral", "about": "They used to post or reply in a Growth Circle. Nothing for 3 weeks."},
-    "came_back": {"label": "Came back", "hint": "Returned after 7+ days. Welcome them", "tone": "violet", "about": "Back after a week or more away. A warm welcome helps them stay."},
-    "highly_engaged": {"label": "Highly engaged", "hint": "Habits on 21 of the last 28 days. Celebrate them", "tone": "navy", "about": "Showing up again and again. A thank you goes a long way."},
+    "came_back": {"label": "Came back", "hint": "Returned after {back}+ days. Welcome them", "tone": "violet", "about": "Back after {back} days or more away. A warm welcome helps them stay."},
+    "highly_engaged": {"label": "Highly engaged", "hint": "Habits on {consistent} of the last 28 days. Celebrate them", "tone": "navy", "about": "Showing up again and again. A thank you goes a long way."},
 }
 STATE_OF = {
     "gone_quiet": "needs_engagement",

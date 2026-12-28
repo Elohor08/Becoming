@@ -28,6 +28,7 @@ from app.deps import CurrentUser
 from app.services import admin_access as access
 from app.services import ai, audiences, audit
 from app.services import campaigns as engine
+from app.services import rules as platform
 from app.services.admin_stats import active_days, distinct, refresh_states
 from app.services.blocks import is_blocked
 from app.services.owned import object_id
@@ -39,6 +40,7 @@ MAX_PICKED = 5000
 SKIP_LABELS = {
     "opted_out": "Opted out of follow-ups",
     "recent": "Messaged in the last 3 days",
+    "limit": "Reached the weekly message limit",
     "came_back": "Came back before their turn",
     "no_channel": "No channel on",
     "unavailable": "Account unavailable",
@@ -136,7 +138,8 @@ async def segments(request: Request, user: access.Engagement):
         _all(db.challenges.find({}, {"title": 1, "participant_count": 1}).sort("created_at", -1).limit(30)),
     )
     groups = [{"key": "everyone", "label": "All members", "count": len(everyone)}, {"key": "new", "label": "Newly registered", "count": len(new)}]
-    groups += [{"key": k, "label": v["label"], "hint": v["hint"], "count": counts[k]} for k, v in audiences.FOLLOW_UPS.items()]
+    described = audiences.described((await platform.load(db))["rules"])
+    groups += [{"key": k, "label": v["label"], "hint": v["hint"], "count": counts[k]} for k, v in described.items()]
     groups.append({"key": "thirty_days", "label": "30 Days of Becoming", "count": len(thirty)})
     return {
         "groups": groups,
@@ -391,7 +394,8 @@ class DraftInput(BaseModel):
 async def draft_with_ai(data: DraftInput, request: Request, user: access.Engagement):
     """Becoming AI writes a first draft. It only sees the group's description
     and the admin's idea, never anything about the members."""
-    group = audiences.FOLLOW_UPS.get(data.audience_key) or {"label": audiences.OTHER.get(data.audience_key, "members"), "about": ""}
+    db = request.app.state.db
+    group = audiences.described((await platform.load(db))["rules"]).get(data.audience_key) or {"label": audiences.OTHER.get(data.audience_key, "members"), "about": ""}
     system = (
         "You write short, warm messages from the Becoming team to members of Becoming, a personal growth app "
         "(journeys, goals, habits, journal, Growth Circles). Plain words, no guilt, no streak pressure, no exclamation marks, "

@@ -13,6 +13,8 @@ scheduled. When their time comes it is sent or skipped:
   (follow-up campaigns only; announcements skip this)
 - came_back: the campaign stops when they come back, and they already did
 - no_channel: none of the campaign's channels is on for them
+- limit: they've had the week's messages from Becoming (rules.py, follow-up
+  campaigns only)
 
 Every message is written to reminder_log (becoming=True), so it counts
 towards the "at most two a week" limit of encouragement messages.
@@ -30,6 +32,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pymongo.errors import DuplicateKeyError
 
 from app.services import engagement
+from app.services import rules as platform
 from app.services.audiences import reach
 from app.services.days import zone
 from app.services.outbox import queue_email
@@ -151,7 +154,7 @@ def send_moment(campaign: dict, user: dict) -> datetime | None:
     return local.astimezone(timezone.utc)
 
 
-async def _deliver(db, campaign: dict, delivery: dict, user: dict, reachable: dict, now: datetime) -> str:
+async def _deliver(db, campaign: dict, delivery: dict, user: dict, reachable: dict, now: datetime, per_week: int = 2) -> str:
     """Sends or skips one member's message. Returns the new status."""
     reason = None
     if user.get("deleted") or suspended(user):
@@ -162,6 +165,8 @@ async def _deliver(db, campaign: dict, delivery: dict, user: dict, reachable: di
         reason = "came_back"
     elif campaign.get("kind") == "campaign" and reachable["recent"]:
         reason = "recent"
+    elif campaign.get("kind") == "campaign" and await engagement.sent_this_week(db, user["_id"], now) >= per_week:
+        reason = "limit"
     in_app = campaign["channels"].get("in_app") and reachable["in_app"]
     email = campaign["channels"].get("email") and reachable["email"]
     if not reason and not in_app and not email:
@@ -227,12 +232,13 @@ async def run_due(db, now: datetime | None = None, campaign_id=None, limit: int 
                     due.append((d, user))
             if due:
                 reachable = await reach(db, [u for _, u in due], now)
+                per_week = (await platform.load(db))["limits"]["per_week"]
                 if campaign.get("status") == "scheduled":
                     await db.campaigns.update_one({"_id": campaign["_id"]}, {"$set": {"status": "sending", "started_at": now}})
                 # A few at a time: each message is several small writes.
                 for i in range(0, len(due), BATCH):
                     done = await asyncio.gather(
-                        *(_deliver(db, campaign, d, user, reachable[user["_id"]], now) for d, user in due[i : i + BATCH])
+                        *(_deliver(db, campaign, d, user, reachable[user["_id"]], now, per_week) for d, user in due[i : i + BATCH])
                     )
                     sent += done.count("sent")
         left = await db.campaign_deliveries.count_documents({"campaign_id": campaign["_id"], "status": "waiting"})

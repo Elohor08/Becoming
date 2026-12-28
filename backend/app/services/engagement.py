@@ -21,7 +21,6 @@ HOURLY = timedelta(hours=1)
 AWAY = 7  # Days away before "Welcome back" and the first friendly hello.
 LONG_AWAY = 14
 GIVE_UP = 60  # After this long, stop writing.
-CAP = 2  # Messages a week, all reasons together.
 WINDOW = 28  # Days looked at for "You've done your habits 21 of the last 28 days".
 CONSISTENT = 21
 LIGHT_WEEK = 7
@@ -44,9 +43,14 @@ async def touch(db, user: dict, now: datetime | None = None) -> None:
     if last is not None and now - last < HOURLY:
         return
     changes: dict = {"last_active_at": now}
-    if last is not None and (now - last).days >= AWAY:
-        changes["welcome_back"] = {"days": (now - last).days, "at": now}
-        changes["came_back_at"] = now  # Kept: the "Came back" badge (badges.py).
+    if last is not None and (now - last).days >= 3:
+        from app.services import automations, rules  # Avoids an import loop.
+
+        settings = await rules.load(db)
+        if (now - last).days >= settings["rules"]["returning_away"]:
+            changes["came_back_at"] = now  # Kept: the "Came back" badge (badges.py).
+            if await automations.is_on(db, "welcome_back"):
+                changes["welcome_back"] = {"days": (now - last).days, "at": now}
     # Only the first of several requests arriving together makes the change.
     result = await db.users.update_one({"_id": user["_id"], "last_active_at": stored}, {"$set": changes})
     user.update(changes)
@@ -54,6 +58,11 @@ async def touch(db, user: dict, now: datetime | None = None) -> None:
         from app.services.campaigns import came_back  # Avoids an import loop.
 
         await came_back(db, user["_id"], now)
+        # Automated messages they hadn't come back after yet (automations.py results).
+        await db.reminder_log.update_many(
+            {"user_id": user["_id"], "automation": {"$ne": None}, "back_at": None, "created_at": {"$gte": now - timedelta(days=14)}},
+            {"$set": {"back_at": now}},
+        )
 
 
 def last_active(user: dict) -> datetime | None:
@@ -122,57 +131,101 @@ async def journey_started(db, owner_id, journey: dict) -> bool:
     return bool(habit_ids and await db.habit_logs.find_one({"habit_id": {"$in": habit_ids}}))
 
 
-async def state(db, user: dict, now: datetime | None = None) -> str:
+async def state(db, user: dict, now: datetime | None = None, rules: dict | None = None) -> str:
     """new, onboarding_incomplete, active, needs_engagement, inactive,
-    returning or consistent."""
+    returning or consistent, by the rules admins set (services/rules.py)."""
+    from app.services import rules as platform  # Avoids an import loop.
+
+    rules = rules or (await platform.load(db))["rules"]
     now = now or datetime.now(timezone.utc)
+    created = aware(user.get("created_at"))
     if not user.get("onboarded_at"):
+        if created and now - created < timedelta(days=rules["onboarding_days"]):
+            return "new"
         return "onboarding_incomplete"
     away = (now - (last_active(user) or now)).days
-    if away >= LONG_AWAY:
+    if away >= rules["inactive_days"]:
         return "inactive"
-    if away >= AWAY:
+    if away > rules["active_days"]:
         return "needs_engagement"
     back = (user.get("welcome_back") or {}).get("at") or user.get("came_back_at")
-    if back and now - aware(back) < timedelta(days=AWAY):
+    if back and now - aware(back) < timedelta(days=rules["returning_for"]):
         return "returning"
-    if await habit_days(db, user["_id"], now.date()) >= CONSISTENT:
+    if await habit_days(db, user["_id"], now.date()) >= rules["consistent_days"]:
         return "consistent"
-    created = aware(user.get("created_at"))
-    if created and now - created < timedelta(days=AWAY):
+    if created and now - created < timedelta(days=rules["new_days"]):
         return "new"
     return "active"
 
 
 # ---------- messages from Becoming ----------
+#
+# Each check is one trigger. It gets the member (m) and the automation (a,
+# from automations.py): a["days"] says on which day(s) it's sent, a["base"]
+# names it in reminder_log. Admins can turn each off, change its days and
+# rewrite its words (automations.py applies the words).
 
 
 def _quote(text: str) -> str:
     return f"\u201c{text}\u201d"
 
 
-async def _onboarding(m) -> dict | None:
+def _step(days: list[int], age: int, upper: int) -> int | None:
+    """Which of `days` is due at `age` days: each runs until the next one
+    (the last until `upper`). None if none is."""
+    days = sorted(days)
+    for i, day in enumerate(days):
+        until = days[i + 1] if i + 1 < len(days) else upper
+        if day <= age < until:
+            return day
+    return None
+
+
+def _key(a: dict, step: int, *rest) -> str:
+    """Single-day automations keep the keys they always had."""
+    parts = [a["base"]] + ([f"d{step}"] if len(a["days"]) > 1 else []) + [str(r) for r in rest]
+    return ":".join(parts)
+
+
+async def _joined(m, a) -> dict | None:
+    created = aware(m.user.get("created_at"))
+    if not created:
+        return None
+    step = _step(a["days"], (m.now - created).days, max(a["days"]) + 1)
+    if step is None:
+        return None
+    first = (m.user.get("name") or "").split(" ")[0]
+    return {
+        "key": _key(a, step), "what": "setup", "link": "/home" if m.user.get("onboarded_at") else "/onboarding",
+        "title": f"Welcome to Becoming, {first}" if first else "Welcome to Becoming",
+        "body": "Start with who you want to become. From there, one small step a day is enough.",
+    }
+
+
+async def _onboarding(m, a) -> dict | None:
     user = m.user
     created = aware(user.get("created_at"))
-    if user.get("onboarded_at") or not created or not timedelta(days=1) <= m.now - created <= timedelta(days=GIVE_UP):
+    if user.get("onboarded_at") or not created:
+        return None
+    step = _step(a["days"], (m.now - created).days, GIVE_UP + 1)
+    if step is None:
         return None
     return {
-        "key": "onboarding", "what": "setup", "link": "/onboarding",
+        "key": _key(a, step), "what": "setup", "link": "/onboarding",
         "title": "Finish setting up Becoming",
         "body": "A few short questions and you'll have a place to start: who you want to become and what matters most right now.",
     }
 
 
-async def _away(m, days: int) -> dict | None:
+async def _away(m, a) -> dict | None:
     last = last_active(m.user)
     if not m.user.get("onboarded_at") or last is None:
         return None
-    away = (m.now - last).days
-    longer = days == LONG_AWAY
-    if not (days <= away < (GIVE_UP if longer else LONG_AWAY)):
+    step = _step(a["days"], (m.now - last).days, a.get("upper") or GIVE_UP)
+    if step is None:
         return None
-    key = f"away{days}:{iso(last.date())}"
-    if not longer:
+    key = _key(a, step, iso(last.date()))
+    if a.get("style") != "long":
         return {
             "key": key, "what": "away", "link": "/home",
             "title": "A gentle hello from Becoming",
@@ -192,7 +245,7 @@ async def _away(m, days: int) -> dict | None:
     return {"key": key, "what": "away", "link": link, "title": f"We kept your place, {first}" if first else "We kept your place", "body": body}
 
 
-async def _first_step(m) -> dict | None:
+async def _first_step(m, a) -> dict | None:
     async for journey in m.db.journeys.find({"owner_id": m.user["_id"]}):
         if journey.get("status", "active") not in ("active", "not_started"):
             continue
@@ -200,30 +253,34 @@ async def _first_step(m) -> dict | None:
         if not created:
             continue
         days = (m.now - created).days
-        if not 4 <= days <= 30 or await journey_started(m.db, m.user["_id"], journey):
+        step = _step(a["days"], days, 31)
+        if step is None or await journey_started(m.db, m.user["_id"], journey):
             continue
         return {
-            "key": f"first_step:{journey['_id']}", "what": "check_in", "link": f"/journeys/{journey['_id']}",
+            "key": _key(a, step, journey["_id"]) if len(a["days"]) > 1 or a["base"] != "first_step" else f"first_step:{journey['_id']}",
+            "what": "check_in", "link": f"/journeys/{journey['_id']}",
             "title": "Your journey is ready for its first step",
             "body": f"{_quote(journey['title'])} was created {days} days ago. Want a 10-minute starter step?",
+            "days": days,
         }
     return None
 
 
-async def _no_journey(m) -> dict | None:
+async def _no_journey(m, a) -> dict | None:
     onboarded = aware(m.user.get("onboarded_at"))
-    if not onboarded or not timedelta(days=3) <= m.now - onboarded <= timedelta(days=GIVE_UP):
+    if not onboarded:
         return None
-    if await m.db.journeys.find_one({"owner_id": m.user["_id"]}):
+    step = _step(a["days"], (m.now - onboarded).days, GIVE_UP + 1)
+    if step is None or await m.db.journeys.find_one({"owner_id": m.user["_id"]}):
         return None
     return {
-        "key": "no_journey", "what": "check_in", "link": "/journeys/new",
+        "key": _key(a, step), "what": "check_in", "link": "/journeys/new",
         "title": "Turn what you want into a journey",
         "body": "You've said who you want to become. A journey breaks it into stops you can actually reach.",
     }
 
 
-async def _circle(m) -> dict | None:
+async def _circle(m, a) -> dict | None:
     owner = m.user["_id"]
     async for member in m.db.circle_members.find({"user_id": owner, "status": "active"}):
         circle = await m.db.circles.find_one({"_id": member["circle_id"]})
@@ -232,7 +289,10 @@ async def _circle(m) -> dict | None:
         mine = [aware(p["created_at"]) async for p in m.db.posts.find({"circle_id": circle["_id"], "author_id": owner})]
         mine += [aware(c["created_at"]) async for c in m.db.comments.find({"circle_id": circle["_id"], "author_id": owner})]
         since = max(mine) if mine else aware(member.get("joined_at"))
-        if since is None or m.now - since < timedelta(days=LONG_AWAY):
+        if since is None:
+            continue
+        step = _step(a["days"], (m.now - since).days, GIVE_UP + 1)
+        if step is None:
             continue
         new = [
             p async for p in m.db.posts.find({"circle_id": circle["_id"], "created_at": {"$gt": since}})
@@ -241,40 +301,61 @@ async def _circle(m) -> dict | None:
         if len(new) < 3:
             continue
         return {
-            "key": f"circle:{circle['_id']}:{iso(since.date())}", "what": "circle", "link": f"/community/circles/{circle['_id']}",
+            "key": _key(a, step, circle["_id"], iso(since.date())), "what": "circle", "link": f"/community/circles/{circle['_id']}",
             "title": f"{circle['name']} misses you",
             "body": f"{len(new)} new check-ins since you last joined in. Say hi when you're ready.",
+            "circle": circle, "count": len(new),
         }
     return None
 
 
-async def _consistent(m) -> dict | None:
+async def _consistent(m, a) -> dict | None:
     days = await habit_days(m.db, m.user["_id"], m.today)
-    if days < CONSISTENT:
+    if days < min(a["days"]):
         return None
     if await m.db.reminder_log.find_one({"user_id": m.user["_id"], "what": "achievement", "created_at": {"$gte": m.now - timedelta(days=WINDOW)}}):
         return None
     return {
-        "key": f"consistent:{iso(m.today)}", "what": "achievement", "link": "/habits",
+        "key": f"{a['base']}:{iso(m.today)}", "what": "achievement", "link": "/habits",
         "title": f"You've done your habits {days} of the last {WINDOW} days.",
         "body": "That's the kind of consistency that changes people. Well done.",
+        "days": days,
     }
 
 
-# Most useful first. One a day at most.
-CHECKS = [_onboarding, lambda m: _away(m, LONG_AWAY), lambda m: _away(m, AWAY), _first_step, _no_journey, _circle, _consistent]
+# Trigger -> check. automations.py lists them most useful first; one a day at most.
+CHECKS = {
+    "joined": _joined,
+    "onboarding": _onboarding,
+    "away": _away,
+    "first_step": _first_step,
+    "no_journey": _no_journey,
+    "circle": _circle,
+    "habits": _consistent,
+}
 LABELS = {"setup": "Getting started", "away": "Gentle check-in", "check_in": "Gentle check-in", "circle": "Circle", "achievement": "Achievement"}
 
 
 async def due_message(m) -> dict | None:
-    for check in CHECKS:
-        message = await check(m)
-        if message and not await m.db.reminder_log.find_one({"user_id": m.user["_id"], "key": message["key"]}):
-            return message
+    """The first automation that applies to this member and hasn't been sent.
+    m.automations: the ones that are on, in order (automations.running)."""
+    from app.services.automations import already, worded  # Avoids an import loop.
+
+    for a in m.automations:
+        check = CHECKS.get(a["trigger"])
+        message = await check(m, a) if check else None
+        if not message or await m.db.reminder_log.find_one({"user_id": m.user["_id"], "key": message["key"]}):
+            continue
+        if await already(m, a):
+            continue
+        message = await worded(m, a, message)
+        message["automation"] = a["key"]
+        return message
     return None
 
 
 async def sent_this_week(db, user_id, now: datetime) -> int:
+    """Messages from Becoming in the last 7 days (rules.py "per_week" limits them)."""
     return await db.reminder_log.count_documents({"user_id": user_id, "becoming": True, "created_at": {"$gte": now - timedelta(days=7)}})
 
 

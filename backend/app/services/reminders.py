@@ -10,7 +10,9 @@ each member's own time zone, then sends waiting emails (outbox.py).
 - Challenges: 9 AM, if they haven't checked in today.
 - Growth Circle digest: one email at 6 PM about new posts in their circles.
 - Encouragement from Becoming (Step 19, engagement.py): from 10 AM, at most
-  one a day and two a week. During a "lighter week" habit reminders come
+  one a day and two a week. Since Step 25 these are "automations" admins can
+  turn off, re-time and reword (automations.py), within the message limits
+  in rules.py (per week, quiet hours, stop after unanswered messages). During a "lighter week" habit reminders come
   once, in the evening.
 - 30 Days of Becoming (Step 20): 7:30 AM, today's step, in the app only,
   for members who kept the programme's daily reminder on.
@@ -25,7 +27,8 @@ from datetime import date, datetime, time, timedelta, timezone
 from pymongo.errors import DuplicateKeyError
 
 from app.routers.habits import scheduled_on
-from app.services import engagement
+from app.services import automations, engagement
+from app.services import rules as platform
 from app.services.days import iso, parse_day, zone
 from app.services.outbox import queue_email, send_due
 from app.services.prefs import is_paused, merge
@@ -52,8 +55,12 @@ def _names(titles: list[str]) -> str:
 class Member:
     """One member during one run: their choices, and a way to send."""
 
-    def __init__(self, db, user: dict, settings_doc: dict | None, now: datetime):
+    def __init__(self, db, user: dict, settings_doc: dict | None, now: datetime, plan: dict | None = None):
         self.db, self.user, self.now = db, user, now
+        plan = plan or {}
+        self.automations = plan.get("automations", [])  # The ones that are on (automations.running).
+        self.limits = plan.get("limits", platform.DEFAULT_LIMITS)
+        self.monthly = plan.get("monthly")
         self.notifications, self.general = merge(settings_doc)
         self.local = now.astimezone(zone(user.get("timezone")))
         self.today = self.local.date()
@@ -71,9 +78,11 @@ class Member:
         except DuplicateKeyError:
             return False
 
-    async def send(self, setting: str, kind: str, *, link: str, subject: str, line: str, extra: dict) -> None:
+    async def send(self, setting: str, kind: str, *, link: str, subject: str, line: str, extra: dict, channels: dict | None = None, button: str | None = None) -> None:
+        """channels: an automation's own channels; the member's choice still decides."""
+        channels = channels or {"in_app": True, "email": True}
         choice = self.notifications.get(setting, {})
-        if choice.get("in_app"):
+        if choice.get("in_app") and channels.get("in_app"):
             await self.db.notifications.insert_one(
                 {
                     "user_id": self.user["_id"],
@@ -88,7 +97,8 @@ class Member:
                     "created_at": self.now,
                 }
             )
-        await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now)
+        if channels.get("email"):
+            await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now, button=button)
         self.sent += 1
 
 
@@ -190,13 +200,20 @@ async def _monthly(m: Member) -> None:
         return
     last = m.today - timedelta(days=1)
     month = MONTHS[last.month - 1]
-    if not await _has_something(m) or not await m.once(f"monthly:{last:%Y-%m}"):
+    a = m.monthly or automations.merge(None, "monthly_review")
+    if not a["on"]:
+        return
+    if not await _has_something(m) or not await m.once(f"monthly:{last:%Y-%m}", automation="monthly_review"):
         return
     start = iso(last.replace(day=1))
     link = f"/companion/insights?view=month&start={start}" if await _ai_on(m) else "/timeline"
+    message = await automations.worded(
+        m, a, {"title": f"Your {month} review is ready", "body": f"Your {month} in one page is ready: what you finished, what you kept up and what's next.", "link": link, "month": month}
+    )
     await m.send(
-        "monthly_review", "monthly_review", link=link, subject=f"Your {month} review is ready",
-        line=f"Your {month} in one page is ready: what you finished, what you kept up and what's next.", extra={"month": month},
+        "monthly_review", "monthly_review", link=message["link"], subject=message["title"], line=message["body"],
+        extra={"month": month, "title": message["title"], "body": message["body"], "automation": "monthly_review"},
+        channels=message["channels"], button=message.get("button"),
     )
 
 
@@ -246,19 +263,35 @@ async def _circle_digest(m: Member) -> None:
 
 
 async def _becoming(m: Member) -> None:
-    """One message from Becoming, if one is due and the week's two aren't used."""
-    if m.local.time() < engagement.SEND_AT or await m.db.reminder_log.find_one(
-        {"user_id": m.user["_id"], "becoming": True, "created_at": {"$gte": m.now - timedelta(hours=20)}}
-    ):
+    """One automated message from Becoming, if one is due and the limits allow."""
+    now_local = m.local.time()
+    if platform.in_quiet(m.limits, now_local):
         return
-    if await engagement.sent_this_week(m.db, m.user["_id"], m.now) >= engagement.CAP:
+    if now_local < engagement.SEND_AT and not (m.automations and m.automations[0]["key"] == "welcome"):
         return
+    if await m.db.reminder_log.find_one({"user_id": m.user["_id"], "becoming": True, "created_at": {"$gte": m.now - timedelta(hours=20)}}):
+        return
+    if await engagement.sent_this_week(m.db, m.user["_id"], m.now) >= m.limits["per_week"]:
+        return
+    # Stop after this many in a row with no visit in between.
+    since = engagement.last_active(m.user)
+    unanswered = {"user_id": m.user["_id"], "becoming": True}
+    if since:
+        unanswered["created_at"] = {"$gt": since}
+    if await m.db.reminder_log.count_documents(unanswered) >= m.limits["stop_after"]:
+        return
+    if now_local < engagement.SEND_AT:
+        m.automations = [a for a in m.automations if a["key"] == "welcome"]  # Only the welcome goes out early.
     message = await engagement.due_message(m)
-    if not message or not await m.once(message["key"], becoming=True, what=message["what"]):
+    if not message or not await m.once(message["key"], becoming=True, what=message["what"], automation=message["automation"]):
         return
     await m.send(
         "becoming", "becoming", link=message["link"], subject=message["title"], line=message["body"],
-        extra={"title": message["title"], "body": message["body"], "what": message["what"], "label": engagement.LABELS[message["what"]]},
+        extra={
+            "title": message["title"], "body": message["body"], "what": message["what"], "label": engagement.LABELS[message["what"]],
+            "automation": message["automation"], **({"button": message["button"]} if message.get("button") else {}),
+        },
+        channels=message.get("channels"), button=message.get("button"),
     )
 
 
@@ -309,10 +342,13 @@ async def run(db, now: datetime | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     reminded = members = 0
     settings_docs = {s["user_id"]: s async for s in db.user_settings.find({})}
+    saved = await platform.load(db)
+    every = await automations.load_all(db)
+    plan = {"automations": await automations.running(db), "limits": saved["limits"], "monthly": next(a for a in every if a["key"] == "monthly_review")}
     async for user in db.users.find({"email_verified": True}):
         if user.get("deleted") or suspended(user):
             continue
-        m = Member(db, user, settings_docs.get(user["_id"]), now)
+        m = Member(db, user, settings_docs.get(user["_id"]), now, plan)
         if is_paused(m.general, m.today):
             continue
         members += 1

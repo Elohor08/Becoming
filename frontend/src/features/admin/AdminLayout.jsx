@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, Flag, Globe, Heart, History, LayoutGrid, Lock, MessageSquare, MoreHorizontal, Shield, Users } from "lucide-react";
+import { ChevronLeft, Flag, Globe, Heart, History, LayoutGrid, Lock, MessageSquare, MoreHorizontal, Repeat, Shield, Users } from "lucide-react";
 import { SunMark } from "../../components/brand/SunLogo";
 import { Button, LoadError, Skeleton, initials } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
@@ -20,6 +20,7 @@ export const ADMIN_PAGES = [
   { to: "/admin/members", label: "Members", icon: Users, need: "members" },
   { to: "/admin/communities", label: "Communities", icon: Globe, need: "communities" },
   { to: "/admin/engagement", label: "Engagement and follow-up", phone: "Follow-up", icon: Heart, need: "engagement", badge: true },
+  { to: "/admin/automations", label: "Automations", icon: Repeat, need: "engagement" },
   { to: "/admin/comms", label: "Communication centre", phone: "Messages", icon: MessageSquare, need: "engagement" },
   { to: "/admin/reports", label: "Reports and escalations", icon: Flag, need: "reports" },
   { to: "/admin/roles", label: "Roles and permissions", icon: Shield, need: "roles" },
@@ -116,6 +117,8 @@ function Shell({ me }) {
       ? "More"
       : pathname === "/admin/roles/appoint"
         ? "Appoint"
+        : pathname === "/admin/automations/new"
+          ? "New automation"
         : campaign
           ? pathname.endsWith("/new") || pathname.endsWith("/edit")
             ? "New campaign"

@@ -7,7 +7,10 @@ import { toneFor } from "./AdminRoles";
 import { whenLabel } from "./AdminEngagement";
 import { useAdmin } from "./AdminLayout";
 import { CARD, H2, PageHeader, Stat, shortDate } from "./adminParts";
-import { cancelCampaign, downloadCsv, duplicateCampaign, getResults } from "./adminService";
+import { cancelCampaign, downloadCsv, duplicateCampaign, getResults, saveAsAutomation } from "./adminService";
+
+// Follow-up groups an automation can find by itself (admin_automations.py FROM_GROUP).
+const AUTOMATABLE = ["gone_quiet", "inactive", "onboarding_incomplete", "no_journey"];
 
 const STATUS_CHIP = {
   done: ["Completed", "bg-[#E3F0E6] text-[#17573D]"],
@@ -55,6 +58,10 @@ export default function AdminCampaignResults() {
         navigate(`/admin/engagement/campaigns/${copy.id}/edit`);
       } else if (kind === "export") {
         await downloadCsv(`/api/admin/campaigns/${id}/results.csv`, {}, `becoming-campaign-results.csv`);
+      } else if (kind === "automate") {
+        const made = await saveAsAutomation(id);
+        toast.show("Saved as an automation. It's paused until you turn it on.");
+        navigate(`/admin/automations/${made.key}`);
       } else if (kind === "cancel") {
         await cancelCampaign(id);
         toast.show("Cancelled. Nobody else will get it.");
@@ -249,11 +256,23 @@ export default function AdminCampaignResults() {
                   ? "Everyone who got it has come back. A short thank you in a week or two keeps the momentum."
                   : `${data.not_back.toLocaleString()} ${data.not_back === 1 ? "person hasn't" : "people haven't"} come back yet. A second, more personal message a few days later often helps.`}
               </p>
-              {data.not_back > 0 && (
-                <Button variant="accent" to={`/admin/engagement/campaigns/new?rest=${c.id}`} className="self-start">
-                  Follow up with the {data.not_back.toLocaleString()}
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {data.not_back > 0 && (
+                  <Button variant="accent" to={`/admin/engagement/campaigns/new?rest=${c.id}`}>
+                    Follow up with the {data.not_back.toLocaleString()}
+                  </Button>
+                )}
+                {AUTOMATABLE.includes(c.audience?.key) && (
+                  <button
+                    type="button"
+                    onClick={() => act("automate")}
+                    disabled={Boolean(busy)}
+                    className="inline-flex min-h-11 items-center rounded-full border border-white/40 px-5 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-50"
+                  >
+                    {busy === "automate" ? "Saving…" : "Save as automation"}
+                  </button>
+                )}
+              </div>
             </section>
           )}
 

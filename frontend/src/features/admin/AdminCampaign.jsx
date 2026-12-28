@@ -67,7 +67,7 @@ export function SendPicker({ mode, date, onChange, idPrefix = "send" }) {
 }
 
 /** Buttons that add a fill-in where the cursor is. */
-export function TokenChips({ field, value, onChange }) {
+export function TokenChips({ field, value, onChange, tokens = TOKENS }) {
   function add(token) {
     const el = field.current;
     const text = `{${token}}`;
@@ -81,7 +81,7 @@ export function TokenChips({ field, value, onChange }) {
   }
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Add a fill-in">
-      {TOKENS.map((t) => (
+      {tokens.map((t) => (
         <button key={t} type="button" onClick={() => add(t)} className="rounded-full bg-[#FBE3D3] px-2.5 py-1 text-xs font-bold text-[#8A2F0A] hover:bg-[#F8D3BC]">
           + {t}
         </button>

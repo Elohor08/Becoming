@@ -116,3 +116,17 @@ export const getTemplates = () => adminRequest("/api/admin/templates");
 export const saveTemplate = (body) => post("/api/admin/templates", body);
 export const deleteTemplate = (id) => adminRequest(`/api/admin/templates/${id}`, { method: "DELETE" });
 export const messageMember = (id, body) => post(`/api/admin/members/${id}/message`, { body });
+
+// Automations, engagement rules and message limits (Step 25)
+const put = (path, body) => adminRequest(path, { method: "PUT", body: JSON.stringify(body ?? {}) });
+export const getAutomations = () => adminRequest("/api/admin/automations");
+export const getAutomation = (key) => adminRequest(`/api/admin/automations/${key}`);
+export const getAutomationOptions = () => adminRequest("/api/admin/automations/options");
+export const switchAutomation = (key, on) => put(`/api/admin/automations/${key}/on`, { on });
+export const updateAutomation = (key, body) => put(`/api/admin/automations/${key}`, body);
+export const createAutomation = (body) => post("/api/admin/automations", body);
+export const deleteAutomation = (key) => adminRequest(`/api/admin/automations/${key}`, { method: "DELETE" });
+export const testAutomation = (key, body) => post(`/api/admin/automations/${key}/test`, body);
+export const saveRules = (rules) => put("/api/admin/engagement-rules", rules);
+export const saveLimits = (limits) => put("/api/admin/message-limits", limits);
+export const saveAsAutomation = (campaignId) => post(`/api/admin/campaigns/${campaignId}/automation`);

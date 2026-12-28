@@ -149,6 +149,8 @@ async def create_indexes(db) -> None:
     await db.campaigns.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
     await db.campaign_deliveries.create_index([("campaign_id", ASCENDING), ("status", ASCENDING)])
     await db.campaign_deliveries.create_index([("user_id", ASCENDING), ("status", ASCENDING), ("sent_at", ASCENDING)])
+    # Step 25: automation results.
+    await db.reminder_log.create_index([("automation", ASCENDING), ("created_at", ASCENDING)])
     await db.reports.create_index([("status", ASCENDING), ("circle_id", ASCENDING)])
     await db.reports.create_index([("target_user_id", ASCENDING)])
     await db.admin_codes.create_index("user_id")

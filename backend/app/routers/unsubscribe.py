@@ -2,6 +2,8 @@
 No sign-in needed: the link carries a signed token for that one member, and
 all it can do is turn non-essential email off (or back on)."""
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
@@ -32,5 +34,8 @@ async def unsubscribe(data: UnsubscribeInput, request: Request):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This link isn't valid. Change your email choices in Settings instead.")
     _, general = merge(await db.user_settings.find_one({"user_id": user_id}))
     general["email_off"] = data.email_off
-    await db.user_settings.update_one({"user_id": user_id}, {"$set": {"general": general}, "$setOnInsert": {"user_id": user_id}}, upsert=True)
+    changes = {"general": general}
+    if data.email_off:
+        changes["unsubscribed_at"] = datetime.now(timezone.utc)  # Campaign results count these.
+    await db.user_settings.update_one({"user_id": user_id}, {"$set": changes, "$setOnInsert": {"user_id": user_id}}, upsert=True)
     return {"email_off": data.email_off}

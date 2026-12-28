@@ -26,6 +26,7 @@ DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverab
 OWNED = [
     ("admin_codes", "user_id"),
     ("role_invites", "user_id"),
+    ("campaign_deliveries", "user_id"),
     ("programmes", "owner_id"),
     ("badges", "owner_id"),
     ("journeys", "owner_id"),

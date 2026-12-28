@@ -7,6 +7,7 @@ import TodayHero from "./TodayHero";
 import TodaySteps, { StepsSkeleton } from "./TodaySteps";
 import WeekCard from "./WeekCard";
 import NudgeCard from "./NudgeCard";
+import { TeamMessageCard } from "../engagement/TeamMessage";
 import useIsDesktop from "../../lib/useIsDesktop";
 import TodayAICard from "../ai/TodayAICard";
 import ThirtyCard from "../thirty/ThirtyCard";
@@ -96,6 +97,7 @@ export default function TodayPage() {
           <>
             <div className="flex flex-col gap-3.5 md:flex-row md:flex-wrap md:items-start md:gap-7">
               <div className="flex flex-col gap-3.5 md:flex-[3_1_520px] md:gap-4">
+                {data && <TeamMessageCard />}
                 {data?.nudge && <NudgeCard nudge={data.nudge} onDone={() => setData((d) => ({ ...d, nudge: null }))} />}
                 {data ? <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} /> : <StepsSkeleton />}
               </div>

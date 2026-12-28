@@ -29,7 +29,7 @@ ROLES = ("super_admin", "analyst")
 
 # What each platform role may open. Analysts only read numbers.
 PERMISSIONS = {
-    "super_admin": {"overview", "members", "audit", "analytics", "export", "communities", "roles", "reports"},
+    "super_admin": {"overview", "members", "audit", "analytics", "export", "communities", "roles", "reports", "engagement"},
     "analyst": {"overview", "analytics"},
 }
 
@@ -131,3 +131,4 @@ Audit = Annotated[dict, Depends(require("audit"))]
 Communities = Annotated[dict, Depends(require("communities"))]
 Roles = Annotated[dict, Depends(require("roles"))]
 Reports = Annotated[dict, Depends(require("reports"))]
+Engagement = Annotated[dict, Depends(require("engagement"))]

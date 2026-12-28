@@ -15,7 +15,7 @@ function niceMax(value) {
  * values for that day; a hidden table carries the same numbers for screen
  * readers.
  */
-export default function LineChart({ title, lines, data, height = 240 }) {
+export default function LineChart({ title, lines, data, height = 240, labelOf = label, max = null, unit = "" }) {
   const box = useRef(null);
   const [width, setWidth] = useState(600);
   const [hover, setHover] = useState(null);
@@ -30,7 +30,7 @@ export default function LineChart({ title, lines, data, height = 240 }) {
   const pad = { left: 40, right: 12, top: 10, bottom: 26 };
   const innerW = width - pad.left - pad.right;
   const innerH = height - pad.top - pad.bottom;
-  const top = niceMax(Math.max(1, ...data.flatMap((d) => lines.map((l) => d[l.key] ?? 0))));
+  const top = max ?? niceMax(Math.max(1, ...data.flatMap((d) => lines.map((l) => d[l.key] ?? 0))));
   const x = (i) => pad.left + (data.length < 2 ? innerW / 2 : (i / (data.length - 1)) * innerW);
   const y = (v) => pad.top + innerH - (v / top) * innerH;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(top * f));
@@ -85,9 +85,9 @@ export default function LineChart({ title, lines, data, height = 240 }) {
             </g>
           ))}
           {data.map((d, i) =>
-            i % every === 0 || i === data.length - 1 ? (
+            (i % every === 0 && data.length - 1 - i >= Math.ceil(every / 2)) || i === 0 || i === data.length - 1 ? (
               <text key={d.date} x={x(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === data.length - 1 ? "end" : "middle"} fontSize="11" fill="#6B6776">
-                {label(d.date)}
+                {labelOf(d.date)}
               </text>
             ) : null
           )}
@@ -123,11 +123,14 @@ export default function LineChart({ title, lines, data, height = 240 }) {
             style={{ left: Math.min(Math.max(x(shown) - 70, 0), width - 150) }}
             aria-hidden="true"
           >
-            <div className="font-semibold">{label(data[shown].date)}</div>
+            <div className="font-semibold">{labelOf(data[shown].date)}</div>
             {lines.map((l) => (
               <div key={l.key} className="flex justify-between gap-3">
                 <span className="text-cream/80">{l.label}</span>
-                <span className="font-semibold">{(data[shown][l.key] ?? 0).toLocaleString()}</span>
+                <span className="font-semibold">
+                  {(data[shown][l.key] ?? 0).toLocaleString()}
+                  {unit}
+                </span>
               </div>
             ))}
           </div>
@@ -148,9 +151,12 @@ export default function LineChart({ title, lines, data, height = 240 }) {
         <tbody>
           {data.map((d) => (
             <tr key={d.date}>
-              <th scope="row">{label(d.date)}</th>
+              <th scope="row">{labelOf(d.date)}</th>
               {lines.map((l) => (
-                <td key={l.key}>{d[l.key] ?? 0}</td>
+                <td key={l.key}>
+                  {d[l.key] ?? 0}
+                  {unit}
+                </td>
               ))}
             </tr>
           ))}

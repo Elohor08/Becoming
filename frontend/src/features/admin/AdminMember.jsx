@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ChevronLeft } from "lucide-react";
-import { Avatar, Button, LoadError, Skeleton, useToast } from "../../components/ui";
+import { Avatar, Button, Dialog, LoadError, Skeleton, Textarea, useToast } from "../../components/ui";
 import { useAdmin } from "./AdminLayout";
 import { CARD, H2, PageHeader, PrivacyNote, StateChip, shortDate } from "./adminParts";
-import { getMember, unsuspendMember } from "./adminService";
+import { getMember, messageMember, unsuspendMember } from "./adminService";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 const TIME = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit" });
@@ -123,11 +123,14 @@ export default function AdminMember() {
                 </div>
               </div>
             </div>
-            {m.username && (
-              <Button to={`/u/${m.username}`} variant="secondary" size="sm">
-                View public profile
-              </Button>
-            )}
+            <div className="flex flex-wrap gap-2">
+              {can("engagement") && !m.is_me && <SendMessage member={m} />}
+              {m.username && (
+                <Button to={`/u/${m.username}`} variant="secondary" size="sm">
+                  View public profile
+                </Button>
+              )}
+            </div>
           </section>
 
           <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_436px]">
@@ -202,5 +205,58 @@ function Channel({ on, label }) {
     <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-navy">
       {label}: {on ? "on" : "off"}
     </span>
+  );
+}
+
+/** AdminMember.html "Send a message": a direct message from you, in Messages. */
+function SendMessage({ member }) {
+  const { relock } = useAdmin();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [body, setBody] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const first = (member.name || "them").split(" ")[0];
+
+  async function send(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await messageMember(member.id, body);
+      toast.show(`Sent to ${first} in Messages.`);
+      navigate(`/messages/${r.conversation_id}`);
+    } catch (err) {
+      relock(err);
+      setError(err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}>
+        Send a message
+      </Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`Message ${member.name}`} description={`It arrives as a direct message from you in Messages, so ${first} can reply.`}>
+        <form onSubmit={send} className="flex flex-col gap-4">
+          <Textarea label="Message" rows={5} maxLength={2000} required value={body} onChange={(e) => setBody(e.target.value)} placeholder={`Hi ${first}, …`} />
+          {error && (
+            <p role="alert" className="m-0 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button type="button" variant="secondary" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={busy || !body.trim()}>
+              {busy ? "Sending…" : "Send message"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }

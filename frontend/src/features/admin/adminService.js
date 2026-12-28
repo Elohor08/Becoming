@@ -95,3 +95,24 @@ export const withdrawInvite = (id) => post(`/api/admin/invites/${id}/withdraw`);
 export const getReports = (status = "open") => adminRequest(`/api/admin/reports${query({ status })}`);
 export const decideCase = (body) => post("/api/admin/reports/decide", body);
 export const unsuspendMember = (id) => post(`/api/admin/members/${id}/unsuspend`);
+
+// Engagement, campaigns and the communication centre (Step 24)
+export const getEngagement = (params) => adminRequest(`/api/admin/engagement${query(params)}`);
+export const getEngagementCount = () => adminRequest("/api/admin/engagement/count");
+export const getAudience = (audience) => post("/api/admin/campaigns/audience", audience);
+export const getSegments = () => adminRequest("/api/admin/comms/segments");
+export const getComms = () => adminRequest("/api/admin/comms");
+export const getHistory = (offset = 0) => adminRequest(`/api/admin/comms/history${query({ offset })}`);
+export const getCampaign = (id) => adminRequest(`/api/admin/campaigns/${id}`);
+export const createCampaign = (body) => post("/api/admin/campaigns", body);
+export const updateCampaign = (id, body) => adminRequest(`/api/admin/campaigns/${id}`, { method: "PUT", body: JSON.stringify(body) });
+export const cancelCampaign = (id) => post(`/api/admin/campaigns/${id}/cancel`);
+export const duplicateCampaign = (id) => post(`/api/admin/campaigns/${id}/duplicate`);
+export const previewMessage = (body) => post("/api/admin/campaigns/preview", body);
+export const sendTest = (body) => post("/api/admin/campaigns/test", body);
+export const draftWithAI = (body) => post("/api/admin/campaigns/draft-ai", body);
+export const getResults = (id) => adminRequest(`/api/admin/campaigns/${id}/results`);
+export const getTemplates = () => adminRequest("/api/admin/templates");
+export const saveTemplate = (body) => post("/api/admin/templates", body);
+export const deleteTemplate = (id) => adminRequest(`/api/admin/templates/${id}`, { method: "DELETE" });
+export const messageMember = (id, body) => post(`/api/admin/members/${id}/message`, { body });

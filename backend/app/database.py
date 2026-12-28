@@ -145,6 +145,10 @@ async def create_indexes(db) -> None:
     await db.audit_log.create_index([("actor_id", ASCENDING), ("at", ASCENDING)])
     await db.audit_log.create_index([("community_id", ASCENDING), ("at", ASCENDING)])
     await db.role_invites.create_index([("user_id", ASCENDING), ("status", ASCENDING)])
+    # Campaigns and team messages (Step 24).
+    await db.campaigns.create_index([("status", ASCENDING), ("created_at", ASCENDING)])
+    await db.campaign_deliveries.create_index([("campaign_id", ASCENDING), ("status", ASCENDING)])
+    await db.campaign_deliveries.create_index([("user_id", ASCENDING), ("status", ASCENDING), ("sent_at", ASCENDING)])
     await db.reports.create_index([("status", ASCENDING), ("circle_id", ASCENDING)])
     await db.reports.create_index([("target_user_id", ASCENDING)])
     await db.admin_codes.create_index("user_id")

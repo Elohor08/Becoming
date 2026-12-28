@@ -8,6 +8,7 @@ import TopNav from "./TopNav";
 import WelcomeBack from "../../features/engagement/WelcomeBack";
 import { RoleInvitePrompt } from "../../features/roles/RoleInvite";
 import BadgeEarned from "../../features/showing/BadgeEarned";
+import { TeamMessageTracker } from "../../features/engagement/TeamMessage";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
@@ -50,6 +51,7 @@ function Shell() {
         <WelcomeBack />
         <RoleInvitePrompt />
         <BadgeEarned />
+        <TeamMessageTracker />
       </div>
     </CreateProvider>
   );

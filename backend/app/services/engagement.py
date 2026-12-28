@@ -48,8 +48,12 @@ async def touch(db, user: dict, now: datetime | None = None) -> None:
         changes["welcome_back"] = {"days": (now - last).days, "at": now}
         changes["came_back_at"] = now  # Kept: the "Came back" badge (badges.py).
     # Only the first of several requests arriving together makes the change.
-    await db.users.update_one({"_id": user["_id"], "last_active_at": stored}, {"$set": changes})
+    result = await db.users.update_one({"_id": user["_id"], "last_active_at": stored}, {"$set": changes})
     user.update(changes)
+    if result.modified_count:
+        from app.services.campaigns import came_back  # Avoids an import loop.
+
+        await came_back(db, user["_id"], now)
 
 
 def last_active(user: dict) -> datetime | None:

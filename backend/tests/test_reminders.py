@@ -71,7 +71,7 @@ def test_the_job_needs_its_secret(client, monkeypatch):
     monkeypatch.setattr(settings, "JOBS_SECRET", "s3cret-for-tests")
     assert client.post("/api/jobs/tick", headers={"X-Jobs-Secret": "wrong"}).status_code == 403
     response = client.post("/api/jobs/tick", headers={"X-Jobs-Secret": "s3cret-for-tests"})
-    assert response.status_code == 200 and set(response.json()) == {"members", "reminders", "emails", "states"}
+    assert response.status_code == 200 and set(response.json()) == {"members", "campaign_messages", "reminders", "emails", "states"}
 
 
 def test_habit_reminders_morning_and_evening_once_each(client, db, verified_user):

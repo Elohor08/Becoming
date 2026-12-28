@@ -42,6 +42,10 @@ import AdminCommunities from "./features/admin/AdminCommunities";
 import AdminRoles from "./features/admin/AdminRoles";
 import AdminAppoint from "./features/admin/AdminAppoint";
 import AdminReports from "./features/admin/AdminReports";
+import AdminEngagement from "./features/admin/AdminEngagement";
+import AdminCampaign from "./features/admin/AdminCampaign";
+import AdminCampaignResults from "./features/admin/AdminCampaignResults";
+import AdminComms from "./features/admin/AdminComms";
 import RoleInvitePage from "./features/roles/RoleInvite";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
@@ -130,6 +134,11 @@ export default function App() {
               <Route path="roles" element={<AdminRoles />} />
               <Route path="roles/appoint" element={<AdminAppoint />} />
               <Route path="reports" element={<AdminReports />} />
+              <Route path="engagement" element={<AdminEngagement />} />
+              <Route path="engagement/campaigns/new" element={<AdminCampaign />} />
+              <Route path="engagement/campaigns/:id" element={<AdminCampaignResults />} />
+              <Route path="engagement/campaigns/:id/edit" element={<AdminCampaign />} />
+              <Route path="comms" element={<AdminComms />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="more" element={<AdminMore />} />
             </Route>

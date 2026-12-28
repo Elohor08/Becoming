@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ChevronLeft, Flag, Globe, History, LayoutGrid, Lock, MoreHorizontal, Shield, Users } from "lucide-react";
+import { ChevronLeft, Flag, Globe, Heart, History, LayoutGrid, Lock, MessageSquare, MoreHorizontal, Shield, Users } from "lucide-react";
 import { SunMark } from "../../components/brand/SunLogo";
 import { Button, LoadError, Skeleton, initials } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import AdminGate from "./AdminGate";
-import { CODE_NEEDED, getAdminMe, getPass } from "./adminService";
+import { CODE_NEEDED, getAdminMe, getEngagementCount, getPass } from "./adminService";
 
 const AdminContext = createContext(null);
 
@@ -19,12 +19,14 @@ export const ADMIN_PAGES = [
   { to: "/admin", label: "Overview", icon: LayoutGrid, need: "overview", end: true },
   { to: "/admin/members", label: "Members", icon: Users, need: "members" },
   { to: "/admin/communities", label: "Communities", icon: Globe, need: "communities" },
+  { to: "/admin/engagement", label: "Engagement and follow-up", phone: "Follow-up", icon: Heart, need: "engagement", badge: true },
+  { to: "/admin/comms", label: "Communication centre", phone: "Messages", icon: MessageSquare, need: "engagement" },
   { to: "/admin/reports", label: "Reports and escalations", icon: Flag, need: "reports" },
   { to: "/admin/roles", label: "Roles and permissions", icon: Shield, need: "roles" },
   { to: "/admin/audit", label: "Audit log", icon: History, need: "audit" },
 ];
 
-const PHONE_TABS = ["/admin", "/admin/members"];
+const PHONE_TABS = ["/admin", "/admin/members", "/admin/engagement", "/admin/comms"];
 
 /** screens/12-super-admin: the sidebar layout, the access check and the code screen. */
 export default function AdminLayout() {
@@ -100,7 +102,25 @@ function Shell({ me }) {
   const { pathname } = useLocation();
   const pages = ADMIN_PAGES.filter((p) => me.permissions.includes(p.need));
   const navigate = useNavigate();
-  const title = pathname === "/admin/more" ? "More" : pathname === "/admin/roles/appoint" ? "Appoint" : [...pages].reverse().find((p) => pathname.startsWith(p.to))?.label ?? "Admin";
+  const [badge, setBadge] = useState(null);
+  const engagement = me.permissions.includes("engagement");
+  useEffect(() => {
+    if (!engagement) return;
+    getEngagementCount()
+      .then((r) => setBadge(r.gone_quiet))
+      .catch(() => {});
+  }, [engagement]);
+  const campaign = pathname.startsWith("/admin/engagement/campaigns/");
+  const title =
+    pathname === "/admin/more"
+      ? "More"
+      : pathname === "/admin/roles/appoint"
+        ? "Appoint"
+        : campaign
+          ? pathname.endsWith("/new") || pathname.endsWith("/edit")
+            ? "New campaign"
+            : "Campaign results"
+          : ([...pages].reverse().find((p) => pathname.startsWith(p.to))?.label ?? "Admin");
   // Pages reached from More show a back arrow on phones (AdminCommunitiesM.html).
   const deep = pathname !== "/admin/more" && !PHONE_TABS.includes(pathname);
   return (
@@ -111,7 +131,7 @@ function Shell({ me }) {
           <Brand />
         </Link>
         <nav aria-label="Admin" className="flex flex-col gap-1">
-          {pages.map(({ to, label, icon: Icon, end }) => (
+          {pages.map(({ to, label, icon: Icon, end, badge: counted }) => (
             <NavLink
               key={to}
               to={to}
@@ -120,8 +140,13 @@ function Shell({ me }) {
                 `flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold no-underline ${isActive ? "bg-white/10 text-white" : "text-cream/85 hover:bg-white/5"}`
               }
             >
-              <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
-              {label}
+              <Icon size={17} strokeWidth={1.8} className="flex-none" aria-hidden="true" />
+              <span className="flex-1 leading-tight">{label}</span>
+              {counted && badge > 0 && (
+                <span className="rounded-full bg-[#E8553A] px-2 py-0.5 text-[11px] font-bold text-white" aria-label={`${badge} gone quiet`}>
+                  {badge.toLocaleString()}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -169,8 +194,8 @@ function Shell({ me }) {
       <nav aria-label="Admin" className="pb-safe fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-cream md:hidden">
         {pages
           .filter((p) => PHONE_TABS.includes(p.to))
-          .map(({ to, label, icon: Icon, end }) => (
-            <Tab key={to} to={to} end={end} label={label} icon={Icon} />
+          .map(({ to, label, phone, icon: Icon, end }) => (
+            <Tab key={to} to={to} end={end} label={phone ?? label} icon={Icon} />
           ))}
         <Tab to="/admin/more" label="More" icon={MoreHorizontal} />
       </nav>

@@ -40,6 +40,16 @@ def _norm(value):
     return value
 
 
+def _get(doc: dict, key: str):
+    """doc["a.b"] reads doc["a"]["b"], like MongoDB's dotted names."""
+    value = doc
+    for part in key.split("."):
+        if not isinstance(value, dict):
+            return None
+        value = value.get(part)
+    return value
+
+
 def matches(doc: dict, flt: dict) -> bool:
     for key, cond in flt.items():
         if key == "$or":
@@ -50,7 +60,7 @@ def matches(doc: dict, flt: dict) -> bool:
             if not all(matches(doc, option) for option in cond):
                 return False
             continue
-        value = _norm(doc.get(key))
+        value = _norm(_get(doc, key))
         if isinstance(cond, dict) and any(k.startswith("$") for k in cond):
             for op, arg in cond.items():
                 arg = _norm(arg)
@@ -155,6 +165,11 @@ class Collection:
         self.docs.append(doc)
         return Result(inserted_id=doc["_id"])
 
+    async def insert_many(self, docs):
+        for doc in docs:
+            await self.insert_one(doc)
+        return Result(modified=len(docs))
+
     def _apply(self, doc, update, inserting=False):
         new = copy.deepcopy(doc)
         for key, value in update.get("$set", {}).items():
@@ -186,6 +201,13 @@ class Collection:
                 count += 1
         return Result(modified=count)
 
+
+    async def delete_one(self, flt):
+        for index, doc in enumerate(self.docs):
+            if matches(doc, flt):
+                del self.docs[index]
+                return Result(modified=1)
+        return Result()
 
     async def delete_many(self, flt):
         before = len(self.docs)

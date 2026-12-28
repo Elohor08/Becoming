@@ -29,6 +29,7 @@ from app.services import engagement
 from app.services.days import iso, parse_day, zone
 from app.services.outbox import queue_email, send_due
 from app.services.prefs import is_paused, merge
+from app.services.suspension import suspended
 
 LATE = timedelta(hours=3)
 MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
@@ -309,7 +310,7 @@ async def run(db, now: datetime | None = None) -> dict:
     reminded = members = 0
     settings_docs = {s["user_id"]: s async for s in db.user_settings.find({})}
     async for user in db.users.find({"email_verified": True}):
-        if user.get("deleted") or user.get("suspended"):
+        if user.get("deleted") or suspended(user):
             continue
         m = Member(db, user, settings_docs.get(user["_id"]), now)
         if is_paused(m.general, m.today):

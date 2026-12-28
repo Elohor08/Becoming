@@ -7,6 +7,7 @@ import { acceptPartner, declinePartner } from "../community/connections/partnerS
 import { CARD } from "../community/CommunityLayout";
 import { getNotifications, markAllRead, markRead } from "./notificationService";
 import { useUnread } from "./UnreadContext";
+import { openTeamMessage } from "../engagement/TeamMessage";
 
 const TABS = [
   { id: "all", label: "All" },
@@ -43,6 +44,7 @@ LOOK.role_invite = { icon: Shield, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
 LOOK.team_warning = { icon: Shield, tone: "bg-[#FDE2E0] text-[#B42318]" };
 LOOK.community_status = { icon: Shield, tone: "bg-sand text-ink-2" };
 LOOK.report_returned = { icon: Flag, tone: "bg-[#FDF0D5] text-[#6E4210]" };
+LOOK.team_message = { icon: Heart, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
 const TEAM_KINDS = new Set(["team_warning", "community_status", "report_returned"]);
 
 const STATUS = {
@@ -197,6 +199,14 @@ function Message({ n }) {
           <span className="mt-0.5 block text-ink-2">{n.extra?.body}</span>
         </>
       );
+    case "team_message":
+      return (
+        <>
+          <span className="block text-meta font-semibold text-coral">From the Becoming team</span>
+          <B>{n.extra?.title}</B>
+          <span className="mt-0.5 block text-ink-2">{n.extra?.body}</span>
+        </>
+      );
     case "role_invite":
       return (
         <>
@@ -339,6 +349,7 @@ export default function NotificationsPage() {
   }, [tab, attempt]);
 
   function open(n) {
+    if (n.kind === "team_message" && n.extra?.delivery_id) openTeamMessage(n.extra.delivery_id, "app");
     if (n.read) return;
     setItems((list) => list.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
     markRead(n.id)

@@ -84,13 +84,18 @@ def message_out(m: dict, viewer_id) -> dict:
     return out
 
 
+def _team_label(convo: dict, viewer_id) -> str | None:
+    """A conversation an admin started from the admin tools (Step 24)."""
+    return "Becoming team" if convo.get("from_team") and convo.get("created_by") != viewer_id else None
+
+
 async def _row_out(db, row: dict, convo: dict, card: dict | None, rel_label: str) -> dict:
     last = convo.get("last") or {}
     show_last = last and (not row.get("cleared_at") or utc(convo["last_at"]) > utc(row["cleared_at"]))
     return {
         "id": str(convo["_id"]),
         "person": card,
-        "relation": rel_label,
+        "relation": _team_label(convo, row["user_id"]) or rel_label,
         "request": row.get("status") == "request",
         "pending": row.get("status") == "active" and convo.get("request_to") not in (None, row["user_id"]),
         "unread": row.get("unread", 0) + (1 if row.get("marked_unread") and not row.get("unread") else 0),
@@ -410,7 +415,7 @@ async def open_conversation(conversation_id: str, request: Request, user: Curren
     return {
         "id": str(convo["_id"]),
         "person": card,
-        "relation": rel["label"],
+        "relation": _team_label(convo, user["_id"]) or rel["label"],
         "shared_circles": await shared_circle_names(db, rel["shared_circles"]),
         "request": row.get("status") == "request",
         # You sent a request they haven't accepted yet.

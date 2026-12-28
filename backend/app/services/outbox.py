@@ -61,7 +61,7 @@ def _next_summary(tz_name: str | None, now: datetime) -> datetime:
     return at if at > local else at + timedelta(days=1)
 
 
-async def queue_email(db, user_id, key: str, subject: str, line: str, link: str, *, now: datetime | None = None) -> bool:
+async def queue_email(db, user_id, key: str, subject: str, line: str, link: str, *, now: datetime | None = None, button: str | None = None) -> bool:
     """Queue one email line for user_id if their choices allow it. `line` is
     one plain sentence; `link` a path in the app, like /home."""
     now = now or _now()
@@ -75,7 +75,7 @@ async def queue_email(db, user_id, key: str, subject: str, line: str, link: str,
         return False
     send_after = _next_summary(user.get("timezone"), now) if general.get("bundle") else now
     await db.email_outbox.insert_one(
-        {"user_id": user_id, "key": key, "subject": subject, "line": line, "link": link, "send_after": send_after, "created_at": now, "sent_at": None}
+        {"user_id": user_id, "key": key, "subject": subject, "line": line, "link": link, "button": button, "send_after": send_after, "created_at": now, "sent_at": None}
     )
     return True
 
@@ -89,7 +89,7 @@ def _compose(user: dict, items: list[dict]) -> tuple[str, str, str]:
     prefs = f"{settings.FRONTEND_URL}/settings/notifications"
     if len(items) == 1:
         item = items[0]
-        subject, lines, link, button = item["subject"], [item["line"]], f"{settings.FRONTEND_URL}{item['link']}", "Open Becoming"
+        subject, lines, link, button = item["subject"], [item["line"]], f"{settings.FRONTEND_URL}{item['link']}", item.get("button") or "Open Becoming"
     else:
         subject = f"{len(items)} updates from Becoming"
         lines, link, button = [i["line"] for i in items], f"{settings.FRONTEND_URL}/notifications", "See them in Becoming"

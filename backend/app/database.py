@@ -133,6 +133,9 @@ async def create_indexes(db) -> None:
     await db.email_outbox.create_index("created_at", expireAfterSeconds=60 * 60 * 24 * 30)
     # Step 19: engagement (last active, for messages and the admin area later).
     await db.users.create_index("last_active_at")
+    # Step 20: 30 Days of Becoming.
+    await db.programmes.create_index([("owner_id", ASCENDING), ("round", ASCENDING)], unique=True)
+    await db.programmes.create_index("start_date")
 
 
 @asynccontextmanager

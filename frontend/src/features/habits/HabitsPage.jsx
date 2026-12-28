@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import { useCreate } from "../../components/layout/CreateMenu";
@@ -98,6 +98,7 @@ export default function HabitsPage() {
   const [suggesting, setSuggesting] = useState(false);
   const [journeys, setJourneys] = useState(null);
   const desktop = useIsDesktop();
+  const [params, setParams] = useSearchParams();
 
   const load = useCallback(async () => {
     const { start, end } = monthRange(month);
@@ -156,6 +157,15 @@ export default function HabitsPage() {
   const nextMonth = monthName(shiftMonth(month, 1)).name;
   const chosenWeek = weeks.find((w) => w.week === week) ?? weeks[0];
   const empty = grid && grid.habits.length === 0;
+
+  // From 30 Days of Becoming: /habits?new=1 opens "Add a habit", ?suggest=1 the AI suggestions.
+  useEffect(() => {
+    if (params.get("new")) openCreate("habit");
+    else if (params.get("suggest")) openSuggest();
+    else return;
+    setParams({}, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function openSuggest() {
     setSuggesting(true);

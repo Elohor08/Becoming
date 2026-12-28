@@ -26,6 +26,14 @@ async def get_welcome(request: Request, user: CurrentUser):
     return await engagement.welcome(db, fresh)
 
 
+@router.post("/lighter")
+async def lighter_week(request: Request, user: CurrentUser, today: Today):
+    """'Make my habits lighter for a week', from the 30 Days finish page."""
+    until = engagement.light_until(today)
+    await request.app.state.db.users.update_one({"_id": user["_id"]}, {"$set": {"light_until": until}})
+    return {"light_until": until}
+
+
 @router.post("/welcome")
 async def answer_welcome(data: Choice, request: Request, user: CurrentUser, today: Today):
     """Closes the card for good and does what was picked. Returns where to go."""

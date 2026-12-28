@@ -41,7 +41,7 @@ function Preview({ id, onRemove }) {
  * weekly check-in. Pass `milestone` ({ id, title, journey_title }) to share
  * a completed milestone as a win.
  */
-export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null, circle = null, checkin = false }) {
+export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null, circle = null, checkin = false, initialBody = "" }) {
   const { user } = useAccount();
   const toast = useToast();
   const [type, setType] = useState(initialType);
@@ -61,7 +61,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
   useEffect(() => {
     if (!open) return;
     setType(milestone ? "win" : initialType);
-    setBody("");
+    setBody(initialBody);
     setLink("");
     setShowLink(false);
     setImage(null);
@@ -79,7 +79,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     listJourneys()
       .then((list) => setJourneys(list.filter((j) => j.visibility === "public")))
       .catch(() => setJourneys([]));
-  }, [open, initialType, milestone, circle, checkin]);
+  }, [open, initialType, milestone, circle, checkin, initialBody]);
 
   function close() {
     if (image) deleteFile(image.id).catch(() => {}); // Not posted: the picture goes.

@@ -24,6 +24,7 @@ DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverab
 
 # Everything a member owns, for "Download your data" and "Delete account".
 OWNED = [
+    ("programmes", "owner_id"),
     ("journeys", "owner_id"),
     ("goals", "owner_id"),
     ("milestones", "owner_id"),

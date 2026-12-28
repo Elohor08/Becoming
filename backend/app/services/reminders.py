@@ -12,6 +12,8 @@ each member's own time zone, then sends waiting emails (outbox.py).
 - Encouragement from Becoming (Step 19, engagement.py): from 10 AM, at most
   one a day and two a week. During a "lighter week" habit reminders come
   once, in the evening.
+- 30 Days of Becoming (Step 20): 7:30 AM, today's step, in the app only,
+  for members who kept the programme's daily reminder on.
 
 Every reminder is written to reminder_log first (unique per member and
 key), so two runs at once, or a run repeated, never send it twice. A run
@@ -259,6 +261,28 @@ async def _becoming(m: Member) -> None:
     )
 
 
+async def _thirty(m: Member) -> None:
+    from app.services import programme  # Avoids an import loop.
+
+    if not _due(m.local, MORNING):
+        return
+    docs = [d async for d in m.db.programmes.find({"owner_id": m.user["_id"]}).sort("round", -1).limit(1)]
+    doc = docs[0] if docs else None
+    if not doc or doc.get("finished_at") or doc.get("paused_on") or not doc.get("reminder", True):
+        return
+    data = await programme.view(m.db, m.user, doc, m.today, False)
+    step = data["today"]
+    if data["status"] != "active" or not step or not await m.once(f"thirty:{iso(m.today)}"):
+        return
+    await m.db.notifications.insert_one(
+        {
+            "user_id": m.user["_id"], "kind": "thirty_days", "tab": "you", "group": None, "actor_ids": [], "count": 1,
+            "read": False, "link": "/thirty-days", "extra": {"day": data["day"], "title": step["title"]}, "created_at": m.now,
+        }
+    )
+    m.sent += 1
+
+
 async def run(db, now: datetime | None = None) -> dict:
     """One run of the job. Safe to call twice: nothing is sent twice."""
     now = now or datetime.now(timezone.utc)
@@ -275,6 +299,7 @@ async def run(db, now: datetime | None = None) -> dict:
             if m.on(setting):
                 await kind(m)
         await _circle_digest(m)
+        await _thirty(m)
         reminded += m.sent
     emails = await send_due(db, now)
     return {"members": members, "reminders": reminded, "emails": emails}

@@ -8,12 +8,13 @@ import TodaySteps, { StepsSkeleton } from "./TodaySteps";
 import WeekCard from "./WeekCard";
 import useIsDesktop from "../../lib/useIsDesktop";
 import TodayAICard from "../ai/TodayAICard";
+import ThirtyCard from "../thirty/ThirtyCard";
 import { getToday, setTaskDone, tickHabit, untickHabit } from "./todayService";
 
 /**
  * Today. Desktop: design/screens/01-home/Main.html. Phone: Mobile.html.
- * "Plan your 2027", "30 Days of Becoming" and the circle card are left out
- * until those features exist. The Becoming AI card shows once a day for
+ * "Plan your 2027" and the circle card are left out until those features
+ * exist. 30 Days of Becoming: features/thirty/ThirtyCard. The Becoming AI card shows once a day for
  * members who turned it on.
  */
 function localDateLabel() {
@@ -99,10 +100,12 @@ export default function TodayPage() {
               {data && (
                 <aside className="hidden flex-col gap-5 md:flex md:flex-[2_1_340px]">
                   <WeekCard week={data.week} />
+                  {desktop && <ThirtyCard />}
                   {desktop && <TodayAICard />}
                 </aside>
               )}
             </div>
+            {data && !desktop && <ThirtyCard />}
             {data && !desktop && <TodayAICard />}
             {data && <JourneyCards journeys={data.journeys} />}
           </>

@@ -28,6 +28,7 @@ UNIQUE = {
     "ai_usage": [("owner_id", "day")],
     "ai_reviews": [("owner_id", "kind", "start")],
     "reminder_log": [("user_id", "key")],
+    "programmes": [("owner_id", "round")],
 }
 
 

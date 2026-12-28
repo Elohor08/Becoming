@@ -37,6 +37,8 @@ const LOOK = {
   challenge_prompt: { icon: Trophy, tone: "bg-[#E7F4EC] text-[#1E6B3A]" },
 };
 
+LOOK.thirty_days = { icon: Flag, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+
 // Encouragement from Becoming (EngagementMessages.html): by what it's about.
 const BECOMING = {
   achievement: { icon: Heart, tone: "bg-[#FBE3D3] text-coral" },
@@ -161,6 +163,12 @@ function Message({ n }) {
       return (
         <>
           Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
+        </>
+      );
+    case "thirty_days":
+      return (
+        <>
+          <B>30 Days of Becoming, day {n.extra?.day}:</B> {n.extra?.title}
         </>
       );
     case "becoming":

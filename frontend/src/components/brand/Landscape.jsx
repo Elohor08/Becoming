@@ -118,6 +118,7 @@ export default function Landscape({
   className = "h-[330px]",
   title,
   photo,
+  labelFill,
 }) {
   const scene = photo ? { ...SCENES.night, path: "#FFFFFF" } : SCENES[variant] ?? SCENES.sunrise;
   const dark = Boolean(photo) || variant === "night";
@@ -185,7 +186,7 @@ export default function Landscape({
                   fontFamily="Figtree, system-ui, sans-serif"
                   fontSize="15"
                   fontWeight="700"
-                  fill={dark || stop.state !== "done" ? "#FFFFFF" : "#14213D"}
+                  fill={labelFill ?? (dark || stop.state !== "done" ? "#FFFFFF" : "#14213D")}
                 >
                   {stop.label}
                 </text>

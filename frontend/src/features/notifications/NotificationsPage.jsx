@@ -38,6 +38,8 @@ const LOOK = {
 };
 
 LOOK.thirty_days = { icon: Flag, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+LOOK.partner_nudge = { icon: Heart, tone: "bg-[#FBE3D3] text-coral" };
+LOOK.partner_might_need = { icon: Handshake, tone: "bg-[#F0EAFB] text-[#4C1D95]" };
 
 // Encouragement from Becoming (EngagementMessages.html): by what it's about.
 const BECOMING = {
@@ -129,6 +131,10 @@ function Message({ n }) {
       return <>{who} accepted your accountability partner invitation</>;
     case "partner_checkin":
       return <>{who} wrote a check-in{quote}</>;
+    case "partner_nudge":
+      return <>{who} nudged you{quote}</>;
+    case "partner_might_need":
+      return <>{who} might need a nudge today</>;
     case "next_stop":
       return (
         <>

@@ -12,6 +12,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
+from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field, field_validator
 
 from app.categories import CATEGORIES
@@ -19,7 +20,7 @@ from app.deps import CurrentUser
 from app.routers.habits import done_dates, scheduled_on, week_start
 from app.services.blocks import blocked_ids, is_blocked
 from app.services.circle_access import my_circle_ids
-from app.services.days import iso, last_days, today_in
+from app.services.days import iso, last_days, today_in, zone
 from app.services.notify import notify, snippet
 from app.services.owned import object_id
 from app.services.people import discoverable, find_member, person_cards, profiles_of, visible_users
@@ -32,6 +33,16 @@ MAX_PENDING = 10
 SHARE_KEYS = ("weekly_goals", "habits", "milestones", "journal")
 NO_SHARING = {key: False for key in SHARE_KEYS}
 CHECKINS = 50
+
+# Nudges (Step 21, PartnerNudge.html and NudgeReceived.html): one a day per partner.
+NUDGES = {
+    "got_this": "You've got this.",
+    "one_set": "One set is enough today.",
+    "together": "Want to do it together?",
+    "proud": "Proud of you anyway.",
+}
+REPLIES = {"on_it": "On it.", "thanks": "Thanks, {name}!", "not_today": "Not today, and that's okay."}
+MIGHT_NEED_AFTER = 18  # "Tell my partner when I might need one": only after 6 PM.
 
 
 def _utc(value):
@@ -46,6 +57,12 @@ def _other(p: dict, user_id):
 
 def _share(p: dict, user_id) -> dict:
     return {**NO_SHARING, **(p.get("share") or {}).get(str(user_id), {})}
+
+
+def nudge_prefs(p: dict, user_id) -> dict:
+    """What this partner allows: being nudged (on unless turned off) and
+    telling their partner when they might need one (off unless turned on)."""
+    return {"allow": True, "tell": False, **(p.get("nudges") or {}).get(str(user_id), {})}
 
 
 async def allows_requests(db, user_id) -> bool:
@@ -378,6 +395,8 @@ async def partner_page(partnership_id: str, request: Request, user: CurrentUser)
         "mine": await _shared_view(db, user, {k: True for k in SHARE_KEYS if k != "journal"} | {"journal": False}, monday, sunday, today),
         "theirs": await _shared_view(db, other, their_share, their_monday, their_monday + timedelta(days=6), other_today),
         "checkins": [checkin_out(c, user["_id"]) for c in reversed(checkins)],
+        "my_nudges": nudge_prefs(p, user["_id"]),
+        "nudge": await _nudge_state(db, p, user, other, their_share, other_today),
     }
 
 
@@ -442,6 +461,140 @@ async def end_all_for(db, user_id) -> None:
     ids = [p["_id"] async for p in db.partnerships.find({"user_ids": user_id})]
     if ids:
         await db.partner_checkins.delete_many({"partnership_id": {"$in": ids}})
+        await db.partner_nudges.delete_many({"partnership_id": {"$in": ids}})
         await db.notifications.delete_many({"partnership_id": {"$in": ids}})
     await db.partnerships.delete_many({"user_ids": user_id})
 
+
+# Nudges ----------------------------------------------------------------------
+
+
+async def missed_today(db, owner: dict, day) -> list[dict]:
+    """Habits due on `day` that aren't ticked yet, with this week's count."""
+    habits = [h async for h in db.habits.find({"owner_id": owner["_id"], "archived": False}).sort("created_at", 1)]
+    due = [h for h in habits if scheduled_on(h, day)]
+    if not due:
+        return []
+    monday = week_start(day)
+    done = await done_dates(db, [h["_id"] for h in due], monday, day)
+    rows = []
+    for h in due:
+        ticks = done.get(h["_id"], set())
+        if iso(day) in ticks:
+            continue
+        planned = sum(1 for n in range(7) if scheduled_on(h, monday + timedelta(days=n)))
+        rows.append({"title": h["title"], "done": len(ticks), "planned": planned})
+    return rows
+
+
+async def _nudge_state(db, p: dict, user: dict, other: dict, their_share: dict, other_today) -> dict:
+    mine_today = today_in(user.get("timezone"))
+    sent = await db.partner_nudges.find_one({"partnership_id": p["_id"], "from_id": user["_id"], "day": iso(mine_today)})
+    theirs = nudge_prefs(p, other["_id"])
+    missed = await missed_today(db, other, other_today) if their_share["habits"] else []
+    hour = datetime.now(timezone.utc).astimezone(zone(other.get("timezone"))).hour
+    return {
+        "allowed": theirs["allow"],
+        "sent_today": bool(sent),
+        "sent_text": sent["text"] if sent else None,
+        "missed": missed[0] if missed else None,
+        "weekday": other_today.strftime("%A"),
+        "might_need": bool(theirs["tell"] and missed and hour >= MIGHT_NEED_AFTER),
+        "presets": [{"key": k, "text": v} for k, v in NUDGES.items()],
+    }
+
+
+class NudgeInput(BaseModel):
+    preset: Literal["got_this", "one_set", "together", "proud"]
+    note: str | None = Field(default=None, max_length=140)
+
+    @field_validator("note")
+    @classmethod
+    def tidy(cls, value: str | None) -> str | None:
+        value = " ".join((value or "").split())
+        return value or None
+
+
+@router.post("/{partnership_id}/nudge", status_code=status.HTTP_201_CREATED)
+async def send_nudge(partnership_id: str, data: NudgeInput, request: Request, user: CurrentUser):
+    db = request.app.state.db
+    p = await _mine(db, partnership_id, user)
+    other_id = _other(p, user["_id"])
+    if await is_blocked(db, user["_id"], other_id):
+        raise HTTPException(status_code=404, detail="We couldn't find that partnership.")
+    if not nudge_prefs(p, other_id)["allow"]:
+        raise HTTPException(status_code=403, detail="Your partner has turned nudges off.")
+    text = NUDGES[data.preset] + (f" {data.note}" if data.note else "")
+    doc = {
+        "partnership_id": p["_id"],
+        "from_id": user["_id"],
+        "to_id": other_id,
+        "day": iso(today_in(user.get("timezone"))),
+        "preset": data.preset,
+        "text": text,
+        "reply": None,
+        "created_at": datetime.now(timezone.utc),
+    }
+    try:
+        doc["_id"] = (await db.partner_nudges.insert_one(doc)).inserted_id
+    except DuplicateKeyError:
+        raise HTTPException(status_code=409, detail="You've already nudged them today. One a day keeps it kind.")
+    await notify(db, other_id, "partner_nudge", user["_id"], partnership_id=p["_id"], snippet=text)
+    return {"sent_today": True, "sent_text": text}
+
+
+class NudgePrefs(BaseModel):
+    allow: bool | None = None
+    tell: bool | None = None
+
+
+@router.put("/{partnership_id}/nudges")
+async def set_nudge_prefs(partnership_id: str, data: NudgePrefs, request: Request, user: CurrentUser):
+    db = request.app.state.db
+    p = await _mine(db, partnership_id, user)
+    prefs = {**nudge_prefs(p, user["_id"]), **data.model_dump(exclude_none=True)}
+    await db.partnerships.update_one({"_id": p["_id"]}, {"$set": {"nudges": {**(p.get("nudges") or {}), str(user["_id"]): prefs}}})
+    return prefs
+
+
+async def waiting_nudge(db, user: dict) -> dict | None:
+    """The latest unanswered nudge from the last day, for Today's card."""
+    since = datetime.now(timezone.utc) - timedelta(days=1)
+    found = [n async for n in db.partner_nudges.find({"to_id": user["_id"], "reply": None, "created_at": {"$gte": since}}).sort("created_at", -1).limit(1)]
+    if not found:
+        return None
+    nudge = found[0]
+    p = await db.partnerships.find_one({"_id": nudge["partnership_id"], "status": "active"})
+    if not p or await is_blocked(db, user["_id"], nudge["from_id"]):
+        return None
+    card = (await person_cards(db, [nudge["from_id"]], user["_id"])).get(nudge["from_id"])
+    if not card:
+        return None
+    return {
+        "id": str(nudge["_id"]),
+        "partnership_id": str(p["_id"]),
+        "from": {k: card.get(k) for k in ("name", "username", "photo_id")},
+        "text": nudge["text"],
+        "created_at": _utc(nudge["created_at"]),
+    }
+
+
+class ReplyInput(BaseModel):
+    reply: Literal["on_it", "thanks", "not_today"]
+
+
+@router.post("/nudges/{nudge_id}/reply")
+async def reply_to_nudge(nudge_id: str, data: ReplyInput, request: Request, user: CurrentUser):
+    """The answer goes into the pair's shared check-ins."""
+    db = request.app.state.db
+    nudge = await db.partner_nudges.find_one({"_id": object_id(nudge_id, "nudge"), "to_id": user["_id"]})
+    if not nudge:
+        raise HTTPException(status_code=404, detail="We couldn't find that nudge.")
+    p = await _mine(db, str(nudge["partnership_id"]), user)
+    sender = await db.users.find_one({"_id": nudge["from_id"]}) or {}
+    body = REPLIES[data.reply].format(name=(sender.get("name") or "partner").split(" ")[0])
+    await db.partner_nudges.update_one({"_id": nudge["_id"]}, {"$set": {"reply": data.reply, "replied_at": datetime.now(timezone.utc)}})
+    doc = {"partnership_id": p["_id"], "author_id": user["_id"], "body": body, "created_at": datetime.now(timezone.utc)}
+    doc["_id"] = (await db.partner_checkins.insert_one(doc)).inserted_id
+    await notify(db, nudge["from_id"], "partner_checkin", user["_id"], group=str(p["_id"]), partnership_id=p["_id"], snippet=body)
+    return {"reply": data.reply, "body": body}

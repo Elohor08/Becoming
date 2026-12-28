@@ -32,6 +32,7 @@ import SettingsPage from "./features/settings/SettingsPage";
 import NotificationPrefsPage from "./features/settings/NotificationPrefsPage";
 import UnsubscribePage from "./features/settings/UnsubscribePage";
 import ThirtyDaysPage from "./features/thirty/ThirtyDaysPage";
+import ShowingUpPage from "./features/showing/ShowingUpPage";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
@@ -136,6 +137,7 @@ export default function App() {
               <Route path="/u/:username" element={<PublicProfilePage />} />
               <Route path="/my-becoming" element={<MyBecomingPage />} />
               <Route path="/thirty-days" element={<ThirtyDaysPage />} />
+              <Route path="/showing-up" element={<ShowingUpPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/settings" element={<SettingsPage />} />
               <Route path="/settings/notifications" element={<NotificationPrefsPage />} />

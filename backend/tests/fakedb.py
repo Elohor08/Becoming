@@ -29,6 +29,8 @@ UNIQUE = {
     "ai_reviews": [("owner_id", "kind", "start")],
     "reminder_log": [("user_id", "key")],
     "programmes": [("owner_id", "round")],
+    "badges": [("owner_id", "key")],
+    "partner_nudges": [("partnership_id", "from_id", "day")],
 }
 
 

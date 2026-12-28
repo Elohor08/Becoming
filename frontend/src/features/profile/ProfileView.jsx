@@ -8,6 +8,7 @@ import { Avatar, Button } from "../../components/ui";
 import { categoryLabel } from "../../lib/categories";
 import { longDate } from "../../lib/dates";
 import { countStops, stopBadge } from "../journeys/journeyLabels";
+import { BadgeIcon } from "../showing/badgeArt";
 
 /**
  * design/screens/07-timeline-profile-settings/Profile.html and ProfileM.html.
@@ -190,6 +191,21 @@ export default function ProfileView({ profile, desktop, actions = null, children
         </div>
 
         <aside className="flex flex-col gap-4 md:gap-6">
+          {profile.badges?.length > 0 && (
+            <section aria-labelledby="badges-title" className={`mx-4 p-5 md:mx-0 md:p-6 ${CARD}`}>
+              <h2 id="badges-title" className="m-0 font-display text-lg font-bold text-navy md:text-[22px]">
+                Badges
+              </h2>
+              <ul className="m-0 mt-3 flex list-none flex-wrap gap-3 p-0">
+                {profile.badges.map((badge) => (
+                  <li key={badge.key} className="flex w-[84px] flex-col items-center gap-1.5 text-center">
+                    <BadgeIcon badgeKey={badge.key} size={52} />
+                    <span className="text-xs font-semibold leading-snug text-navy">{badge.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {links.length > 0 && (
             <section aria-labelledby="links-title" className={`mx-4 p-5 md:mx-0 md:p-6 ${CARD}`}>
               <h2 id="links-title" className="m-0 font-display text-lg font-bold text-navy md:text-[22px]">

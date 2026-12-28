@@ -35,6 +35,8 @@ KINDS = {
     "partner_invite": ("accountability", "people"),
     "partner_accepted": ("accountability", "people"),
     "partner_checkin": ("accountability", "people"),
+    "partner_nudge": ("accountability", "people"),
+    "partner_might_need": ("accountability", "people"),
     # Reminders and journey updates (Step 18). Tab "you": shown under All.
     "next_stop": ("milestones", "you"),
     "habit_reminder": ("reminders", "you"),
@@ -57,6 +59,7 @@ EMAILS = {
     "partner_invite": ("{name} invited you to be partners", "{name} invited you to be accountability partners."),
     "partner_accepted": ("{name} is now your partner", "{name} accepted your accountability partner invitation."),
     "partner_checkin": ("{name} wrote a check-in", "{name} wrote a check-in{quote}"),
+    "partner_nudge": ("{name} nudged you", "{name} nudged you{quote}"),
     "next_stop": ("Your next stop is ready", "Your next stop is ready: {snippet}"),
 }
 EMAIL_LINKS = {"new_follower": "/notifications", "partner_invite": "/community/connections"}
@@ -90,7 +93,7 @@ async def _email(db, user_id, kind: str, actor_id, data: dict) -> None:
     quote = f": \u201c{data['snippet']}\u201d" if data.get("snippet") else "."
     subject, line = EMAILS[kind]
     link = data.get("link") or EMAIL_LINKS.get(kind) or (f"/community/posts/{data['post_id']}" if data.get("post_id") else "/notifications")
-    if data.get("partnership_id") and kind in ("partner_accepted", "partner_checkin"):
+    if data.get("partnership_id") and kind in ("partner_accepted", "partner_checkin", "partner_might_need"):
         link = f"/community/connections/partners/{data['partnership_id']}"
     fill = {"name": name, "quote": quote, "snippet": data.get("snippet") or ""}
     await queue_email(db, user_id, KINDS[kind][0], subject.format(**fill), line.format(**fill), link)

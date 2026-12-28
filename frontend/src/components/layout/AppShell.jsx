@@ -6,6 +6,7 @@ import { CreateProvider } from "./CreateMenu";
 import PhoneTopBar from "./PhoneTopBar";
 import TopNav from "./TopNav";
 import WelcomeBack from "../../features/engagement/WelcomeBack";
+import BadgeEarned from "../../features/showing/BadgeEarned";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
@@ -26,7 +27,7 @@ function Shell() {
   // Some pages draw their own phone header: on the landscape (Today, journeys)
   // or a back button (journey forms, goals).
   const { pathname, search } = useLocation();
-  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|thirty-days|timeline|settings|vision|community|notifications|messages|companion)/.test(pathname);
+  const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|thirty-days|showing-up|timeline|settings|vision|community|notifications|messages|companion)/.test(pathname);
   // The journal editor puts its formatting bar where the bottom navigation sits.
   const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname) || /^\/companion\/c\//.test(pathname) || (pathname === "/journeys/new" && search.includes("ai=1"));
 
@@ -46,6 +47,7 @@ function Shell() {
         </main>
         {!hideBottomNav && <BottomNav />}
         <WelcomeBack />
+        <BadgeEarned />
       </div>
     </CreateProvider>
   );

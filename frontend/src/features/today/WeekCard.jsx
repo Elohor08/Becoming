@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+
 /** "This week" from Main.html: the last seven days, ending today. */
 
 const STATE_STYLE = {
@@ -45,9 +47,11 @@ export default function WeekCard({ week }) {
       </ol>
       <p className="m-0 text-meta text-ink-3">
         {week.note}{" "}
-        <span className="font-bold text-coral">
-          {week.month_days} {week.month_days === 1 ? "day" : "days"} in {week.month_name}
-        </span>
+        {week.show_count !== false && (
+          <Link to="/showing-up" className="font-bold text-coral underline-offset-2 hover:underline">
+            {week.month_days} {week.month_days === 1 ? "day" : "days"} in {week.month_name}
+          </Link>
+        )}
       </p>
     </section>
   );

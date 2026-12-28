@@ -17,6 +17,8 @@ from app.routers.journeys import journey_out
 from app.services.days import Today, iso, last_days, today_in
 from app.services.progress import progress_by_journey
 
+from app.routers.partners import waiting_nudge  # noqa: E402
+
 router = APIRouter(prefix="/api/today", tags=["Today"])
 
 WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -147,6 +149,7 @@ async def week_summary(db, user: dict, today: date) -> dict:
         "note": missed_note(missed),
         "month_name": MONTHS[today.month - 1],
         "month_days": sum(1 for key in showed if key >= iso(month_start)),
+        "show_count": {**{"today_count": True}, **(user.get("showing_up") or {})}["today_count"],
     }
 
 
@@ -173,5 +176,6 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
         "done_count": sum(1 for step in steps if step["done"]),
         "week": await week_summary(db, user, today),
         "journeys": [{**journey_out(j), **progress[j["_id"]]} for j in journey_docs],
+        "nudge": await waiting_nudge(db, user),
     }
 

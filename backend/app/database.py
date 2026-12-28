@@ -136,6 +136,10 @@ async def create_indexes(db) -> None:
     # Step 20: 30 Days of Becoming.
     await db.programmes.create_index([("owner_id", ASCENDING), ("round", ASCENDING)], unique=True)
     await db.programmes.create_index("start_date")
+    # Step 21: badges and partner nudges.
+    await db.badges.create_index([("owner_id", ASCENDING), ("key", ASCENDING)], unique=True)
+    await db.partner_nudges.create_index([("partnership_id", ASCENDING), ("from_id", ASCENDING), ("day", ASCENDING)], unique=True)
+    await db.partner_nudges.create_index([("to_id", ASCENDING), ("created_at", ASCENDING)])
 
 
 @asynccontextmanager

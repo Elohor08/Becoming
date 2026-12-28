@@ -46,6 +46,7 @@ async def touch(db, user: dict, now: datetime | None = None) -> None:
     changes: dict = {"last_active_at": now}
     if last is not None and (now - last).days >= AWAY:
         changes["welcome_back"] = {"days": (now - last).days, "at": now}
+        changes["came_back_at"] = now  # Kept: the "Came back" badge (badges.py).
     # Only the first of several requests arriving together makes the change.
     await db.users.update_one({"_id": user["_id"], "last_active_at": stored}, {"$set": changes})
     user.update(changes)
@@ -128,7 +129,7 @@ async def state(db, user: dict, now: datetime | None = None) -> str:
         return "inactive"
     if away >= AWAY:
         return "needs_engagement"
-    back = (user.get("welcome_back") or {}).get("at") or user.get("returned_at")
+    back = (user.get("welcome_back") or {}).get("at") or user.get("came_back_at")
     if back and now - aware(back) < timedelta(days=AWAY):
         return "returning"
     if await habit_days(db, user["_id"], now.date()) >= CONSISTENT:

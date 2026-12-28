@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BookOpen, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
+import { Award, BookOpen, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -12,6 +12,7 @@ import { getPublicProfile } from "./profileService";
 const LINKS = [
   { to: "/timeline", label: "Becoming Timeline", detail: "How far you've come", icon: History },
   { to: "/my-becoming", label: "My Becoming", detail: "Who you're becoming", icon: Sparkles },
+  { to: "/showing-up", label: "Showing up", detail: "Your days and badges", icon: Award },
   { to: "/journeys", label: "Journeys", detail: "Stop by stop", icon: Route },
   { to: "/habits", label: "Habits", detail: "Your month at a glance", icon: CalendarCheck },
   { to: "/tasks", label: "Tasks", detail: "One-off things to do", icon: ListChecks },

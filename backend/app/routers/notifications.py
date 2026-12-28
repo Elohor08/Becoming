@@ -27,7 +27,7 @@ def _link(n: dict, actor: dict | None) -> str | None:
         return f"/community/posts/{n['post_id']}"
     if kind == "partner_invite":
         return "/community/connections"
-    if kind in ("partner_accepted", "partner_checkin") and n.get("partnership_id"):
+    if kind in ("partner_accepted", "partner_checkin", "partner_nudge", "partner_might_need") and n.get("partnership_id"):
         return f"/community/connections/partners/{n['partnership_id']}"
     if kind == "new_follower":
         return f"/u/{actor['username']}" if actor and actor.get("username") else None

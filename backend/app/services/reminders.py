@@ -283,6 +283,26 @@ async def _thirty(m: Member) -> None:
     m.sent += 1
 
 
+async def _might_need(m: Member) -> None:
+    """'Tell my partner when I might need one': after 6 PM on a day with a
+    missed planned habit, the partner hears about it once."""
+    from app.routers.partners import MIGHT_NEED_AFTER, _share, missed_today, nudge_prefs  # Avoids an import loop.
+    from app.services.notify import notify
+
+    if not _due(m.local, time(MIGHT_NEED_AFTER, 0)):
+        return
+    async for p in m.db.partnerships.find({"user_ids": m.user["_id"], "status": "active"}):
+        if not nudge_prefs(p, m.user["_id"])["tell"] or not _share(p, m.user["_id"])["habits"]:
+            continue
+        if not await missed_today(m.db, m.user, m.today):
+            continue
+        if not await m.once(f"might_need:{p['_id']}:{iso(m.today)}"):
+            continue
+        partner = next(u for u in p["user_ids"] if u != m.user["_id"])
+        await notify(m.db, partner, "partner_might_need", m.user["_id"], partnership_id=p["_id"])
+        m.sent += 1
+
+
 async def run(db, now: datetime | None = None) -> dict:
     """One run of the job. Safe to call twice: nothing is sent twice."""
     now = now or datetime.now(timezone.utc)
@@ -300,6 +320,7 @@ async def run(db, now: datetime | None = None) -> dict:
                 await kind(m)
         await _circle_digest(m)
         await _thirty(m)
+        await _might_need(m)
         reminded += m.sent
     emails = await send_due(db, now)
     return {"members": members, "reminders": reminded, "emails": emails}

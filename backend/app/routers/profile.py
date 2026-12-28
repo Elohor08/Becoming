@@ -21,6 +21,8 @@ from app.services.people import is_public
 from app.services.progress import progress_by_journey
 from app.usernames import is_taken, normalise, username_problem
 
+from app.routers.showing_up import profile_badges  # noqa: E402
+
 router = APIRouter(prefix="/api/profile", tags=["Profile"])
 
 COVER_SCENES = ["sunrise", "day", "dusk", "night"]
@@ -281,6 +283,7 @@ async def public_view(db, owner: dict, profile: dict, is_owner: bool, viewer_id=
         "following_count": await db.follows.count_documents({"follower_id": owner["_id"]}),
         "is_following": bool(viewer_id and await db.follows.find_one({"follower_id": viewer_id, "followee_id": owner["_id"]})),
         "shared_circles": await _shared_circles(db, owner["_id"], viewer_id) if viewer_id and not is_owner else [],
+        "badges": await profile_badges(db, owner),
     }
 
 

@@ -6,6 +6,7 @@ import { Avatar, Button, Dialog, LoadError, Skeleton, useToast } from "../../../
 import { useAccount } from "../../auth/AccountContext";
 import { getReach } from "../../messages/messageService";
 import { CARD } from "../CommunityLayout";
+import { MightNeedBanner, NudgeSwitches, SendNudge } from "./NudgeParts";
 import { addPartnerCheckin, endPartnership, getPartnerCheckins, getPartnerPage, setPartnerShare } from "./partnerService";
 
 const DAY = new Intl.DateTimeFormat("en", { day: "numeric" });
@@ -163,6 +164,9 @@ export default function PartnerPage() {
 
   const person = data.person;
   const first = person.name.split(" ")[0];
+  const nudgeSwitches = (
+    <NudgeSwitches id={id} first={first} prefs={data.my_nudges} onChange={(next) => setData((d) => ({ ...d, my_nudges: next }))} />
+  );
 
   return (
     <>
@@ -216,6 +220,14 @@ export default function PartnerPage() {
             )}
           </div>
         </header>
+
+        {data.nudge?.might_need && !data.nudge.sent_today && <MightNeedBanner first={first} />}
+        {data.nudge?.allowed && (
+          <div className="grid items-start gap-3 md:grid-cols-[minmax(0,1fr)_398px] md:gap-4">
+            <SendNudge id={id} person={person} first={first} nudge={data.nudge} onSent={(r) => setData((d) => ({ ...d, nudge: { ...d.nudge, ...r } }))} />
+            {nudgeSwitches}
+          </div>
+        )}
 
         {/* Goals this week */}
         <section aria-labelledby="goals-week" className="flex flex-col gap-2.5">
@@ -271,6 +283,7 @@ export default function PartnerPage() {
           </section>
 
           <div className="flex flex-col gap-3 md:gap-4">
+            {!data.nudge?.allowed && nudgeSwitches}
             {/* What you share */}
             <section aria-labelledby="you-share" className={`flex flex-col p-4 ${CARD} rounded-none md:rounded-card`}>
               <h2 id="you-share" className="m-0 border-b border-divider pb-2 text-[15px] font-semibold text-navy">

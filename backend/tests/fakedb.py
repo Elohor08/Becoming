@@ -46,6 +46,10 @@ def matches(doc: dict, flt: dict) -> bool:
             if not any(matches(doc, option) for option in cond):
                 return False
             continue
+        if key == "$and":
+            if not all(matches(doc, option) for option in cond):
+                return False
+            continue
         value = _norm(doc.get(key))
         if isinstance(cond, dict) and any(k.startswith("$") for k in cond):
             for op, arg in cond.items():
@@ -81,7 +85,14 @@ class Cursor:
         self.docs = docs
 
     def sort(self, key, direction=1):
-        self.docs.sort(key=lambda d: _norm(d.get(key)), reverse=direction == -1)
+        keys = key if isinstance(key, list) else [(key, direction)]
+        for field, way in reversed(keys):
+            # Missing values sort first, like MongoDB.
+            self.docs.sort(key=lambda d: (d.get(field) is not None, _norm(d.get(field)) if d.get(field) is not None else 0), reverse=way == -1)
+        return self
+
+    def skip(self, count):
+        self.docs = self.docs[count:]
         return self
 
     def limit(self, count):
@@ -132,6 +143,10 @@ class Collection:
 
     async def count_documents(self, flt):
         return sum(1 for d in self.docs if matches(d, flt))
+
+    async def distinct(self, field, flt=None):
+        # Like the real database (strict API mode), which refuses "distinct".
+        raise AssertionError("distinct is not allowed in strict API mode; use find instead")
 
     async def insert_one(self, doc):
         doc = copy.deepcopy(doc)

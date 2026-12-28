@@ -33,6 +33,11 @@ import NotificationPrefsPage from "./features/settings/NotificationPrefsPage";
 import UnsubscribePage from "./features/settings/UnsubscribePage";
 import ThirtyDaysPage from "./features/thirty/ThirtyDaysPage";
 import ShowingUpPage from "./features/showing/ShowingUpPage";
+import AdminLayout, { AdminMore } from "./features/admin/AdminLayout";
+import AdminOverview from "./features/admin/AdminOverview";
+import AdminMembers from "./features/admin/AdminMembers";
+import AdminMember from "./features/admin/AdminMember";
+import AdminAudit from "./features/admin/AdminAudit";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
 import VisionReviewPage from "./features/vision/VisionReviewPage";
@@ -103,6 +108,22 @@ export default function App() {
                 </AccountGate>
               }
             />
+
+            {/* The admin tools: their own layout, role check and emailed code. */}
+            <Route
+              path="/admin"
+              element={
+                <AccountGate require="verified">
+                  <AdminLayout />
+                </AccountGate>
+              }
+            >
+              <Route index element={<AdminOverview />} />
+              <Route path="members" element={<AdminMembers />} />
+              <Route path="members/:id" element={<AdminMember />} />
+              <Route path="audit" element={<AdminAudit />} />
+              <Route path="more" element={<AdminMore />} />
+            </Route>
 
             {/* The board editor is full screen, with its own top bar. */}
             <Route

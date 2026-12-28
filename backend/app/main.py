@@ -41,6 +41,7 @@ from app.routers.unsubscribe import router as unsubscribe_router
 from app.routers.engagement import router as engagement_router
 from app.routers.programmes import router as programmes_router
 from app.routers.showing_up import router as showing_up_router
+from app.routers.admin import router as admin_router
 from app.routers.ai_assist import router as ai_assist_router
 
 app = FastAPI(
@@ -85,6 +86,7 @@ app.include_router(unsubscribe_router)
 app.include_router(engagement_router)
 app.include_router(programmes_router)
 app.include_router(showing_up_router)
+app.include_router(admin_router)
 app.include_router(ai_assist_router)
 
 app.add_middleware(

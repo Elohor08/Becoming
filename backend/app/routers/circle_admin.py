@@ -25,6 +25,7 @@ from app.routers.comments import remove_comment
 from app.routers.posts import _utc, remove_post
 from app.routers.reports import REASONS
 from app.services.circle_access import MANAGERS, MODERATORS, load_circle, recount_members, require_role
+from app.services import audit
 from app.services.notify import notify, snippet
 from app.services.owned import object_id
 from app.services.people import person_cards
@@ -53,6 +54,7 @@ async def log(db, circle, moderator_id, action: str, target_user_id=None, **extr
             **extra,
         }
     )
+    await audit.from_circle(db, circle, moderator_id, action, target_user_id, reason=extra.get("reason"), role=extra.get("role"))
 
 
 def _status(member: dict, now: datetime) -> str:

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Award, BookOpen, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
+import { Award, BookOpen, ShieldCheck, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -8,6 +8,7 @@ import { useAccount } from "../auth/AccountContext";
 import ProfileView, { CARD } from "./ProfileView";
 import { ProfileSkeleton } from "./PublicProfilePage";
 import { getPublicProfile } from "./profileService";
+import { getAdminMe } from "../admin/adminService";
 
 const LINKS = [
   { to: "/timeline", label: "Becoming Timeline", detail: "How far you've come", icon: History },
@@ -36,9 +37,17 @@ export default function MePage() {
       .catch((err) => setError(err.message));
   }, [user?.username]);
 
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    getAdminMe()
+      .then((me) => setAdmin(me.admin))
+      .catch(() => {});
+  }, []);
+  const links = admin ? [...LINKS, { to: "/admin", label: "Admin tools", detail: "For the Becoming team", icon: ShieldCheck }] : LINKS;
+
   const yourThings = (
     <nav aria-label="Your things" className={`mx-4 overflow-hidden md:mx-0 ${CARD}`}>
-      {LINKS.map(({ to, label, detail, icon: Icon }, index) => (
+      {links.map(({ to, label, detail, icon: Icon }, index) => (
         <Link key={to} to={to} className={`flex items-center gap-3 px-4 py-3 text-navy no-underline hover:bg-hover ${index ? "border-t border-divider" : ""}`}>
           <span className="flex h-9 w-9 flex-none items-center justify-center rounded-row bg-sand text-coral">
             <Icon size={17} strokeWidth={1.8} aria-hidden="true" />

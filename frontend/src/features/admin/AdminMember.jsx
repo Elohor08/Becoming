@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ChevronLeft } from "lucide-react";
+import { Avatar, Button, LoadError, Skeleton } from "../../components/ui";
+import { useAdmin } from "./AdminLayout";
+import { CARD, H2, PageHeader, PrivacyNote, StateChip, shortDate } from "./adminParts";
+import { getMember } from "./adminService";
+
+const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const TIME = new Intl.DateTimeFormat("en-GB", { hour: "numeric", minute: "2-digit" });
+
+function lastActive(value) {
+  if (!value) return "not yet";
+  const d = new Date(value);
+  return d.toDateString() === new Date().toDateString() ? `today ${TIME.format(d)}` : shortDate(value);
+}
+
+/** AdminMember.html (desktop) and AdminMemberM.html (phone). */
+export default function AdminMember() {
+  const { id } = useParams();
+  const { relock } = useAdmin();
+  const [m, setM] = useState(null);
+  const [error, setError] = useState(null);
+
+  const load = useCallback(() => {
+    setError(null);
+    getMember(id)
+      .then(setM)
+      .catch((err) => (relock(err), setError(err)));
+  }, [id, relock]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const crumb = (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-meta text-ink-2">
+      <Link to="/admin/members" className="inline-flex min-h-8 items-center gap-1 text-ink-2 no-underline hover:text-navy">
+        <ChevronLeft size={14} strokeWidth={1.8} className="md:hidden" aria-hidden="true" />
+        Members
+      </Link>
+      {m && <span className="hidden md:inline">/ {m.name}</span>}
+    </nav>
+  );
+
+  if (error) {
+    return (
+      <>
+        <PageHeader title="Member activity" crumb={crumb} />
+        {error.status === 404 ? (
+          <div className={`${CARD} p-8 text-center`}>
+            <p className="m-0 font-semibold text-navy">We couldn&rsquo;t find that member.</p>
+            <Button to="/admin/members" variant="secondary" size="sm" className="mt-3">
+              Back to Members
+            </Button>
+          </div>
+        ) : (
+          <LoadError what="this member" onRetry={load} />
+        )}
+      </>
+    );
+  }
+
+  const first = m?.name.split(" ")[0];
+  return (
+    <>
+      <PageHeader
+        title="Member activity"
+        crumb={crumb}
+        intro={m ? `A summary built from activity metadata. What ${first} writes or keeps private is not visible.` : null}
+      />
+      {!m ? (
+        <Skeleton className="h-[320px] rounded-[22px]" />
+      ) : (
+        <div className="flex flex-col gap-4 md:gap-5">
+          <section aria-labelledby="member-name" className={`${CARD} flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between md:p-6`}>
+            <div className="flex items-center gap-4">
+              <Avatar name={m.name} photoId={m.photo_id} size="lg" tone="amber" />
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <h2 id="member-name" className="m-0 font-display text-[24px] font-extrabold tracking-[-0.02em] text-navy md:text-[28px]">
+                  {m.name}
+                </h2>
+                <span className="text-meta text-ink-2">
+                  {m.email} · Joined {m.joined ? WHEN.format(new Date(m.joined)) : "—"} · Last active {lastActive(m.last_active)}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <StateChip state={m.state} small />
+                  <Channel on={m.channels.email} label="Email" />
+                  <Channel on={m.channels.in_app} label="In-app" />
+                </div>
+              </div>
+            </div>
+            {m.username && (
+              <Button to={`/u/${m.username}`} variant="secondary" size="sm">
+                View public profile
+              </Button>
+            )}
+          </section>
+
+          <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_436px]">
+            <div className="flex flex-col gap-4 md:gap-5">
+              <section aria-labelledby="summary-title" className={`${CARD} flex flex-col gap-4 p-5`}>
+                <h2 id="summary-title" className={H2}>
+                  Activity summary
+                </h2>
+                <ul className="m-0 grid list-none grid-cols-2 gap-2.5 p-0 md:grid-cols-3">
+                  {m.summary.map((s) => (
+                    <li key={s.label} className="flex flex-col gap-1.5 rounded-2xl bg-[#FFF4EA] p-3.5">
+                      <span className="text-xs text-ink-2">{s.label}</span>
+                      <span className="font-display text-[22px] font-extrabold leading-none text-navy md:text-[24px]">{s.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+              <section aria-labelledby="recent-title" className={`${CARD} flex flex-col gap-3 p-5`}>
+                <h2 id="recent-title" className={H2}>
+                  Recent activity
+                </h2>
+                {m.recent.length === 0 ? (
+                  <p className="m-0 text-sm text-ink-2">Nothing yet.</p>
+                ) : (
+                  <ul className="m-0 list-none p-0">
+                    {m.recent.map((r, i) => (
+                      <li key={i} className="flex gap-6 border-t border-divider py-3 text-sm">
+                        <span className="w-16 flex-none text-ink-2">{shortDate(r.date)}</span>
+                        <span className="text-navy">{r.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+            <div className="flex flex-col gap-4 md:gap-5">
+              <section aria-labelledby="messages-title" className={`${CARD} flex flex-col gap-2 p-5`}>
+                <h2 id="messages-title" className={H2}>
+                  Messages from Becoming
+                </h2>
+                {m.messages.length === 0 ? (
+                  <p className="m-0 text-sm text-ink-2">None yet.</p>
+                ) : (
+                  <ul className="m-0 list-none p-0">
+                    {m.messages.map((msg, i) => (
+                      <li key={i} className="flex items-center justify-between gap-3 border-t border-divider py-3">
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-sm font-bold text-navy">{msg.title}</span>
+                          <span className="text-xs text-ink-2">
+                            {msg.source} · {msg.channels} · {shortDate(msg.date)}
+                          </span>
+                        </span>
+                        <span className={`flex-none rounded-xl px-2.5 py-1.5 text-xs font-bold ${msg.status === "Opened" ? "bg-[#E3F0E6] text-[#17573D]" : "bg-sand text-navy"}`}>
+                          {msg.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              <PrivacyNote />
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Channel({ on, label }) {
+  return (
+    <span className="rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-bold text-navy">
+      {label}: {on ? "on" : "off"}
+    </span>
+  );
+}

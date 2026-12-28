@@ -140,6 +140,13 @@ async def create_indexes(db) -> None:
     await db.badges.create_index([("owner_id", ASCENDING), ("key", ASCENDING)], unique=True)
     await db.partner_nudges.create_index([("partnership_id", ASCENDING), ("from_id", ASCENDING), ("day", ASCENDING)], unique=True)
     await db.partner_nudges.create_index([("to_id", ASCENDING), ("created_at", ASCENDING)])
+    # Admin tools (Step 22).
+    await db.audit_log.create_index([("at", ASCENDING)])
+    await db.audit_log.create_index([("actor_id", ASCENDING), ("at", ASCENDING)])
+    await db.audit_log.create_index([("community_id", ASCENDING), ("at", ASCENDING)])
+    await db.admin_codes.create_index("user_id")
+    await db.users.create_index("engagement_state")
+    await db.users.create_index("last_active_at")
 
 
 @asynccontextmanager

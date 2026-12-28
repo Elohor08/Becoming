@@ -8,6 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, status
 
 from app.config import settings
 from app.services import reminders
+from app.services.admin_stats import refresh_states
 
 router = APIRouter(prefix="/api/jobs", tags=["Jobs"])
 
@@ -18,4 +19,7 @@ async def tick(request: Request, x_jobs_secret: str | None = Header(default=None
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Jobs aren't set up.")
     if not x_jobs_secret or not hmac.compare_digest(x_jobs_secret, settings.JOBS_SECRET):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed.")
-    return await reminders.run(request.app.state.db)
+    result = await reminders.run(request.app.state.db)
+    # Engagement states for the admin tools, a few hundred members a run.
+    result["states"] = await refresh_states(request.app.state.db, limit=500)
+    return result

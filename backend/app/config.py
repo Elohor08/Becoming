@@ -61,6 +61,11 @@ class Settings:
     # (.github/workflows/reminders.yml). Without it, reminders don't run.
     JOBS_SECRET = os.getenv("JOBS_SECRET")
 
+    # The first super admins (Step 22): comma-separated email addresses. The
+    # account with that verified email becomes a super admin the first time
+    # it opens the admin tools. Others are appointed from inside the app.
+    ADMIN_EMAILS = [e.lower() for e in _list("ADMIN_EMAILS", "")]
+
     RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false"
 
 

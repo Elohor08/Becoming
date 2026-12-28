@@ -16,6 +16,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
+from app.services import audit
 from app.routers.posts import posts_out, remove_post
 from app.services.blocks import blocked_ids
 from app.services.notify import notify
@@ -296,6 +297,7 @@ async def update_circle(circle_id: str, data: CircleInput, user: CurrentUser, re
     changes = {**_fields(data), "updated_at": datetime.now(timezone.utc)}
     await db.circles.update_one({"_id": circle["_id"]}, {"$set": changes})
     circle.update(changes)
+    await audit.from_circle(db, circle, user["_id"], "settings")
     return await details_out(db, circle, user)
 
 

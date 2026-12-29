@@ -28,6 +28,7 @@ from pymongo.errors import DuplicateKeyError
 
 from app.routers.habits import scheduled_on
 from app.services import automations, engagement
+from app.services import events as ev_service
 from app.services import rules as platform
 from app.services.days import iso, parse_day, zone
 from app.services.outbox import queue_email, send_due
@@ -241,6 +242,39 @@ async def _challenges(m: Member) -> None:
         )
 
 
+def _clock(moment: datetime) -> str:
+    hour = moment.hour % 12 or 12
+    return f"{hour}:{moment.minute:02d} {'AM' if moment.hour < 12 else 'PM'}".replace(":00 ", " ")
+
+
+async def _events(m: Member) -> None:
+    """Events you registered for: a reminder the day before and an hour before."""
+    async for reg in m.db.event_registrations.find({"user_id": m.user["_id"]}):
+        ev = await m.db.circle_events.find_one({"_id": reg["event_id"], "cancelled_at": None})
+        if not ev:
+            continue
+        start = ev_service.utc(ev["starts_at"])
+        left = start - m.now
+        if left <= timedelta(0) or left > ev_service.DAY_BEFORE:
+            continue
+        which = "hour" if left <= ev_service.HOUR_BEFORE else "day"
+        if reg.get(f"reminded_{which}") or (which == "day" and reg.get("reminded_hour")):
+            continue
+        await m.db.event_registrations.update_one({"_id": reg["_id"]}, {"$set": {f"reminded_{which}": m.now}})
+        local = start.astimezone(zone(m.user.get("timezone")))
+        if which == "hour":
+            when = "in about an hour" if left > timedelta(minutes=40) else "soon"
+        else:
+            day = "today" if local.date() == m.today else "tomorrow" if local.date() == m.today + timedelta(days=1) else local.strftime("%A")
+            when = f"{day} at {_clock(local)}"
+        circle = await m.db.circles.find_one({"_id": ev["circle_id"]}) or {}
+        await m.send(
+            "events", "event_reminder", link=f"/community/circles/{ev['circle_id']}",
+            subject=f"{ev['title']}: {when}", line=f"“{ev['title']}” in {circle.get('name', 'your circle')} starts {when}.",
+            extra={"title": ev["title"], "when": when, "circle_id": str(ev["circle_id"]), "circle": circle.get("name"), "event_id": str(ev["_id"])},
+        )
+
+
 async def _circle_digest(m: Member) -> None:
     """Email only: the in-app list already shows replies as they happen."""
     choice = m.notifications["circles"]
@@ -352,7 +386,7 @@ async def run(db, now: datetime | None = None) -> dict:
         if is_paused(m.general, m.today):
             continue
         members += 1
-        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges"), (_becoming, "becoming")):
+        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges"), (_events, "events"), (_becoming, "becoming")):
             if m.on(setting):
                 await kind(m)
         await _circle_digest(m)

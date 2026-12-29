@@ -202,6 +202,10 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
                 "is_mine": post["author_id"] == viewer["_id"],
                 "circle": {"id": str(circle["_id"]), "name": circle["name"], "colour": circle.get("colour", "blue")} if circle else None,
                 "checkin": bool(post.get("checkin_week")),
+                # Pinned by the circle's admins (Step 28): announcements,
+                # discussions and the introductions thread.
+                "pinned": bool(post.get("pinned_at")),
+                "kind": post.get("kind"),
                 "reply_count": post.get("reply_count", 0),
                 "top_reply": {"author": reply_authors.get(top["author_id"], {}).get("name"), "body": top["body"]} if top and top["author_id"] in reply_authors else None,
                 "created_at": _utc(post["created_at"]),
@@ -298,6 +302,7 @@ async def remove_post(db, post: dict) -> None:
         await db.comments.delete_many({"post_id": post["_id"]})
     await db.reactions.delete_many({"post_id": post["_id"]})
     await db.saved_posts.delete_many({"post_id": post["_id"]})
+    await db.post_views.delete_many({"post_id": post["_id"]})
     await db.posts.delete_many({"_id": post["_id"]})
     await remove_upload_id(db, post.get("image_upload_id"), post["author_id"])
 

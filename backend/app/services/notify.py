@@ -53,6 +53,12 @@ KINDS = {
     "report_returned": (None, "circles"),
     # Campaigns and announcements (Step 24, services/campaigns.py writes these itself).
     "team_message": ("becoming", "you"),
+    # Circle activities and events (Step 28).
+    "circle_announcement": ("circles", "circles"),
+    "event_new": ("events", "circles"),
+    "event_reminder": ("events", "circles"),
+    "event_message": ("events", "circles"),
+    "event_cancelled": ("events", "circles"),
 }
 
 # What the email says when someone chose email for these. Circle activity

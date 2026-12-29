@@ -75,6 +75,7 @@ import ModerationPage from "./features/community/manage/ModerationPage";
 import ManageHome from "./features/community/manage/OverviewPage";
 import ManageAnalyticsPage from "./features/community/manage/AnalyticsPage";
 import ManageLogPage from "./features/community/manage/LogPage";
+import ManageActivitiesPage from "./features/community/manage/ActivitiesPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import MessagesPage from "./features/messages/MessagesPage";
 import AILayout from "./features/ai/AILayout";
@@ -211,6 +212,7 @@ export default function App() {
                 <Route path="members" element={<MembersPage />} />
                 <Route path="requests" element={<RequestsPage />} />
                 <Route path="moderation" element={<ModerationPage />} />
+                <Route path="activities" element={<ManageActivitiesPage />} />
                 <Route path="analytics" element={<ManageAnalyticsPage />} />
                 <Route path="log" element={<ManageLogPage />} />
               </Route>

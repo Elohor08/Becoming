@@ -20,6 +20,7 @@ import {
 } from "../communityService";
 import { POST_TYPES } from "../postTypes";
 import JoinButton from "./JoinCircle";
+import CircleEvents from "./CircleEvents";
 import { CategoryDot, CircleTile, VisibilityLabel, memberLine } from "./circleStyle";
 
 const ROLE_LABELS = { owner: "Owner", admin: "Admin", moderator: "Moderator" };
@@ -27,6 +28,11 @@ const ROLE_LABELS = { owner: "Owner", admin: "Admin", moderator: "Moderator" };
 function dayLabel(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" });
+}
+
+function dayName(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "long" });
 }
 
 function PostsSkeleton() {
@@ -143,7 +149,7 @@ function CheckinCard({ circle, summary, onPrepare }) {
     <section aria-labelledby="checkin-title" className={`flex flex-col gap-2.5 p-4 ${CARD}`}>
       <span className="text-xs text-ink-3">Weekly check-in · {dayLabel(summary.saturday)}</span>
       <h2 id="checkin-title" className="m-0 text-[15px] font-semibold text-navy">
-        What did you ship this week?
+        {summary.prompt || "What did you ship this week?"}
       </h2>
       <div className="h-1.5 overflow-hidden rounded-full bg-sand" aria-hidden="true">
         <div className="h-full rounded-full bg-coral" style={{ width: `${share}%` }} />
@@ -596,6 +602,7 @@ export default function CircleDetailsPage() {
     <>
       <RequestsCard circle={circle} onDecided={(count) => setCircle((c) => ({ ...c, member_count: count, pending_requests: Math.max(0, c.pending_requests - 1) }))} />
       {isMember && <CheckinCard circle={circle} summary={checkin} onPrepare={() => open("progress", true)} />}
+      {isMember && <CircleEvents circleId={circle.id} />}
       {canSeeOverview && <RulesCard circle={circle} />}
     </>
   );
@@ -642,7 +649,7 @@ export default function CircleDetailsPage() {
         {isMember && checkin?.enabled && current === "discussions" && canAdd(circle) && (
           <div className="flex items-center gap-3 border-y border-line bg-cream px-4 py-3 md:hidden">
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-sm font-semibold text-navy">Saturday check-in</span>
+              <span className="text-sm font-semibold text-navy">{dayName(checkin.day ?? checkin.saturday)} check-in</span>
               <span className="text-xs text-ink-2">
                 {checkin.done_this_week
                   ? "You've checked in this week"
@@ -664,6 +671,11 @@ export default function CircleDetailsPage() {
             {isMember && current === "discussions" && (
               <div className="hidden md:block">
                 <Composer circle={circle} onOpen={open} />
+              </div>
+            )}
+            {isMember && current === "discussions" && (
+              <div className="px-4 md:hidden">
+                <CircleEvents circleId={circle.id} />
               </div>
             )}
             {isMember && ["discussions", "checkins", "resources"].includes(current) && (

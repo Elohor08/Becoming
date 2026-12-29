@@ -10,7 +10,13 @@ export const POST_TYPES = [
   { key: "new_journey", label: "Starting a new journey", chip: "bg-[#E0F2FE] text-[#0369A1]" },
 ];
 
-export const postType = (key) => POST_TYPES.find((t) => t.key === key) ?? POST_TYPES[0];
+// Posts only a circle's admins make (Step 28). Not offered when writing a post.
+const SYSTEM_TYPES = [
+  { key: "announcement", label: "Announcement", chip: "bg-coral-tint text-coral" },
+  { key: "introductions", label: "Introductions", chip: "bg-[#F0EAFB] text-[#6D28D9]" },
+];
+
+export const postType = (key) => [...POST_TYPES, ...SYSTEM_TYPES].find((t) => t.key === key) ?? POST_TYPES[0];
 
 /** "3h", "Yesterday", "4d", "12 Dec" for a post's time. */
 export function postTime(timestamp, now = new Date()) {

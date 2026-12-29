@@ -35,6 +35,7 @@ const ROWS = [
   { key: "circles", title: "Growth Circle discussions", description: "Replies and new check-ins", fixed: "Daily digest" },
   { key: "accountability", title: "Accountability check-ins", description: "From your partner", fixed: "As they happen" },
   { key: "challenges", title: "Challenges", description: "Daily check-in prompts", fixed: "9 AM" },
+  { key: "events", title: "Workshops and events", description: "Registration and reminders", fixed: "Day before and 1 hour before" },
   {
     key: "becoming",
     title: "Encouragement from Becoming",

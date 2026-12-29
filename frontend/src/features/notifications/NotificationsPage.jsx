@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CalendarClock, Check, Compass, Flag, Handshake, Heart, MessageSquare, NotebookPen, Repeat, Shield, Target, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
+import { Bell, CalendarClock, CalendarX, Check, Compass, Flag, Handshake, Heart, Megaphone, MessageSquare, NotebookPen, Repeat, Shield, Target, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
 import { acceptPartner, declinePartner } from "../community/connections/partnerService";
@@ -39,6 +39,11 @@ const LOOK = {
 };
 
 LOOK.thirty_days = { icon: Flag, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+LOOK.circle_announcement = { icon: Megaphone, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
+LOOK.event_new = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
+LOOK.event_reminder = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
+LOOK.event_message = { icon: MessageSquare, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
+LOOK.event_cancelled = { icon: CalendarX, tone: "bg-sand text-ink-2" };
 // From the Becoming team (Step 23).
 LOOK.role_invite = { icon: Shield, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
 LOOK.team_warning = { icon: Shield, tone: "bg-[#FDE2E0] text-[#B42318]" };
@@ -186,6 +191,35 @@ function Message({ n }) {
           Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
         </>
       );
+    case "circle_announcement":
+      return <>{who} posted an announcement in {circle}{quote}</>;
+    case "event_new":
+      return (
+        <>
+          New event in {circle}: <B>{n.snippet}</B>
+          {n.extra?.starts_at && `, ${eventTime(n.extra.starts_at)}`}
+        </>
+      );
+    case "event_reminder":
+      return (
+        <>
+          <B>{n.extra?.title}</B> starts {n.extra?.when}
+          {n.extra?.circle && ` in ${n.extra.circle}`}
+        </>
+      );
+    case "event_message":
+      return (
+        <>
+          {who} sent a message about <B>{n.extra?.title}</B>
+          {quote}
+        </>
+      );
+    case "event_cancelled":
+      return (
+        <>
+          <B>{n.snippet}</B> in {circle} was cancelled
+        </>
+      );
     case "thirty_days":
       return (
         <>
@@ -235,6 +269,12 @@ function Message({ n }) {
     default:
       return <>Something new happened.</>;
   }
+}
+
+function eventTime(iso) {
+  const date = new Date(iso);
+  const day = date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return `${day} at ${date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 }
 
 function when(timestamp, now = new Date()) {

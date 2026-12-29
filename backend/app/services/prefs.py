@@ -21,6 +21,7 @@ NOTIFICATION_KEYS = [
     "circles",  # Growth Circle discussions
     "accountability",  # Accountability check-ins
     "challenges",  # Challenge check-in prompts
+    "events",  # Circle events you registered for: the day before and an hour before
     "comments",  # Replies to you
     "encouragements",  # Encouragements from people
     "followers",  # New followers

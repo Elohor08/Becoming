@@ -253,6 +253,10 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         "member_count": circle.get("member_count", 0),
         "active_this_week": active,
         "weekly_checkins": circle.get("weekly_checkins", False),
+        "checkin_day": circle.get("checkin_day", 5),
+        "checkin_prompt": circle.get("checkin_prompt"),
+        "mods_announce": bool(circle.get("mods_announce")),
+        "can_announce": role in MANAGERS or (role == "moderator" and bool(circle.get("mods_announce"))),
         "rules_required": circle.get("rules_required", False),
         "join_question": circle.get("join_question"),
         "membership": "member" if joined else "pending" if pending else "none",
@@ -521,7 +525,20 @@ async def circle_posts(
             return (1 + post.get("encourage_count", 0) + 2 * post.get("reply_count", 0)) / math.pow(days + 1, 0.8)
 
         posts.sort(key=helpful, reverse=True)
+    if tab == "discussions":
+        # Pinned posts first: the announcement, then pinned discussions.
+        pinned = [p async for p in db.posts.find({"circle_id": circle["_id"], "pinned_at": {"$ne": None}}) if p["author_id"] not in blocked]
+        pinned.sort(key=lambda p: (p.get("kind") != "announcement", -_ts(p["pinned_at"])))
+        posts = pinned + [p for p in posts if not p.get("pinned_at")][: MAX_POSTS - len(pinned)]
+        # "Seen by": members who opened the circle while it was pinned.
+        for p in pinned:
+            if p.get("kind") == "announcement":
+                await db.post_views.update_one({"post_id": p["_id"], "user_id": user["_id"]}, {"$setOnInsert": {"seen_at": datetime.now(timezone.utc)}}, upsert=True)
     return await posts_out(db, posts[:MAX_POSTS], user, top_replies=True)
+
+
+def _ts(value: datetime) -> float:
+    return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).timestamp()
 
 
 @router.get("/{circle_id}/checkin")
@@ -538,10 +555,14 @@ async def checkin_summary(circle_id: str, user: CurrentUser, today: Today, reque
     active = {d["author_id"] async for d in db.posts.find(flt)} | {d["author_id"] async for d in db.comments.find(flt)}
     checked = {p["author_id"] for p in last_week}
     mine = await db.posts.find_one({"circle_id": circle["_id"], "checkin_week": iso(monday), "author_id": user["_id"]})
+    day = monday + timedelta(days=circle.get("checkin_day", 5))
     return {
         "enabled": circle.get("weekly_checkins", False),
         "week_start": iso(monday),
-        "saturday": iso(monday + timedelta(days=5)),
+        # The day the group checks in (Saturday unless the admins chose another).
+        "saturday": iso(day),
+        "day": iso(day),
+        "prompt": circle.get("checkin_prompt"),
         "checked_in_last_week": len(checked),
         "active_last_week": len(active | checked),
         "done_this_week": bool(mine),

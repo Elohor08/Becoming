@@ -54,3 +54,8 @@ export const getReplies = (postId) => apiRequest(`/api/posts/${postId}/comments`
 export const addReply = (postId, body, parentId) => apiRequest(`/api/posts/${postId}/comments`, json("POST", { body, parent_id: parentId || null }));
 export const deleteReply = (id) => apiRequest(`/api/comments/${id}`, { method: "DELETE" });
 export const setReplyEncouraged = (id, on) => apiRequest(`/api/comments/${id}/encourage`, { method: on ? "PUT" : "DELETE" });
+
+// Circle events, for members (Step 28)
+export const getCircleEvents = (id) => apiRequest(`/api/circles/${id}/events`);
+export const registerForEvent = (id, eventId, answer = null) => apiRequest(`/api/circles/${id}/events/${eventId}/register`, json("POST", { answer }));
+export const leaveEvent = (id, eventId) => apiRequest(`/api/circles/${id}/events/${eventId}/register`, { method: "DELETE" });

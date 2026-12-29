@@ -1,4 +1,5 @@
-import { apiRequest } from "../../services/api";
+import { API_URL, ApiError, apiRequest } from "../../services/api";
+import { getToken } from "../../services/session";
 
 const json = (method, body) => ({ method, body: JSON.stringify(body) });
 const name = (username) => encodeURIComponent(username);
@@ -38,3 +39,25 @@ export function getActivityLog(id, { actor, kind, days } = {}) {
   return apiRequest(`${base(id)}/log?${query}`);
 }
 export const getManaging = () => apiRequest("/api/circles/managing");
+
+// Activities and events (CommActivities.html)
+export const getActivities = (id) => apiRequest(`${base(id)}/activities`);
+export const createPinned = (id, body) => apiRequest(`${base(id)}/posts`, json("POST", body));
+export const setPinned = (id, postId, pinned) => apiRequest(`${base(id)}/posts/${postId}/pin`, json("PUT", { pinned }));
+export const setCheckin = (id, body) => apiRequest(`${base(id)}/checkin`, json("PUT", body));
+export const setModsAnnounce = (id, on) => apiRequest(`${base(id)}/mods-announce`, json("PUT", { on }));
+export const createEvent = (id, body) => apiRequest(`${base(id)}/events`, json("POST", body));
+export const updateEvent = (id, eventId, body) => apiRequest(`${base(id)}/events/${eventId}`, json("PUT", body));
+export const getEvent = (id, eventId) => apiRequest(`${base(id)}/events/${eventId}`);
+export const cancelEvent = (id, eventId) => apiRequest(`${base(id)}/events/${eventId}/cancel`, { method: "POST" });
+export const messageRegistrants = (id, eventId, body) => apiRequest(`${base(id)}/events/${eventId}/message`, json("POST", { body }));
+export async function downloadRegistrations(id, eventId, filename) {
+  const response = await fetch(`${API_URL}${base(id)}/events/${eventId}/registrations.csv`, { headers: { Authorization: `Bearer ${getToken()}` } });
+  if (!response.ok) throw new ApiError("The export didn't work. Please try again.", response.status);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

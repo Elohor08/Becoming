@@ -483,6 +483,7 @@ GROUPS = {
     "roles": {"role"},
     "reports": {"dismiss_report", "escalate", "returned"},
     "settings": {"settings"},
+    "activities": {"activity", "pin", "unpin", "event", "event_cancelled", "event_message"},
 }
 
 
@@ -510,6 +511,12 @@ def title(a: dict) -> str:
         "escalate": "Escalated to Becoming team",
         "returned": "Returned by Becoming team",
         "settings": "Changed settings",
+        "activity": "Posted announcement" if a.get("what") == "announcement" else "Started introductions" if a.get("what") == "introductions" else "Pinned discussion",
+        "pin": "Pinned post",
+        "unpin": "Unpinned post",
+        "event": "Planned event",
+        "event_cancelled": "Cancelled event",
+        "event_message": "Messaged registrants",
     }.get(action, action)
 
 
@@ -520,7 +527,7 @@ async def activity_log(
     user: CurrentUser,
     removed_only: bool = False,
     actor: str | None = None,
-    kind: Literal["content", "members", "roles", "reports", "settings"] | None = None,
+    kind: Literal["content", "members", "roles", "reports", "settings", "activities"] | None = None,
     days: int = 0,
 ):
     """The circle's activity log (CommLog.html). Entries can't be edited or

@@ -120,6 +120,7 @@ export default function ManageLayout() {
     { to: "members", label: "Members", short: "Members", count: circle.member_count },
     { to: "requests", label: "Join requests", short: "Requests", count: circle.pending_requests || null },
     { to: "moderation", label: "Moderation", short: "Moderation", count: circle.open_reports || null },
+    ...(admin || circle.can_announce ? [{ to: "activities", label: admin ? "Activities and events" : "Announcements", short: admin ? "Activities" : "Announcements" }] : []),
     ...(admin
       ? [
           { to: "analytics", label: "Analytics", short: "Analytics" },

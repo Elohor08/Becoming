@@ -10,6 +10,7 @@ import asyncio
 import re
 from datetime import date, datetime, timedelta, timezone
 
+from app.services import events as ev_service
 from app.services.days import iso, parse_day
 from app.services.notify import snippet
 from app.services.people import person_cards
@@ -17,6 +18,7 @@ from app.services.people import person_cards
 WEEKS = 14
 MAX_DOCS = 20000
 WELCOME_DAYS = 7
+DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def _utc(value: datetime) -> datetime:
@@ -99,7 +101,8 @@ def _weeks(created: date, today: date, count: int = WEEKS) -> list[date]:
 async def _coming_up(db, circle: dict, today: date, data: dict) -> list[dict]:
     items = []
     if circle.get("weekly_checkins"):
-        saturday = today + timedelta(days=(5 - today.weekday()) % 7)
+        weekday = circle.get("checkin_day", 5)
+        saturday = today + timedelta(days=(weekday - today.weekday()) % 7)
         number = (saturday - _day(circle["created_at"])).days // 7 + 1
         monday = today - timedelta(days=today.weekday())
         last_monday = monday - timedelta(days=7)
@@ -109,7 +112,7 @@ async def _coming_up(db, circle: dict, today: date, data: dict) -> list[dict]:
             {
                 "kind": "checkin",
                 "date": iso(saturday),
-                "title": f"Saturday check-in #{max(1, number)}",
+                "title": f"{DAYS[weekday]} check-in #{max(1, number)}",
                 "detail": f"Group check-in · {len(checked)} of {len(active | checked)} joined last week" if active | checked else "Group check-in",
             }
         )
@@ -129,6 +132,21 @@ async def _coming_up(db, circle: dict, today: date, data: dict) -> list[dict]:
                 "date": iso(today if running else start),
                 "title": ch["title"] if running else f"{ch['title']} starts",
                 "detail": f"Challenge · {'running, ' if running else ''}{joined} joined",
+            }
+        )
+    now = datetime.now(timezone.utc)
+    rows = await ev_service.upcoming(db, circle["_id"], now, limit=4)
+    numbers = await ev_service.counts(db, [e["_id"] for e in rows])
+    for e in rows:
+        reg = numbers.get(e["_id"], (0, 0))[0]
+        items.append(
+            {
+                "kind": "event",
+                "id": str(e["_id"]),
+                "date": iso(ev_service.utc(e["starts_at"]).date()),
+                "starts_at": ev_service.utc(e["starts_at"]),
+                "title": e["title"],
+                "detail": f"{'Online event' if e['mode'] == 'online' else 'In person'} · {reg} registered",
             }
         )
     items.sort(key=lambda i: i["date"])
@@ -185,6 +203,7 @@ async def overview(db, circle: dict, viewer_id, today: date) -> dict:
                 "author": authors.get(p["author_id"], "A former member"),
                 "replies": p.get("reply_count", 0),
                 "checkin": bool(p.get("checkin_week")),
+                "pinned": bool(p.get("pinned_at")),
             }
             for p in top
         ],
@@ -218,6 +237,9 @@ async def analytics(db, circle: dict, months: int, today: date) -> dict:
     counts = await asyncio.gather(*(db.challenge_participants.count_documents({"challenge_id": c["_id"]}) for c in challenges))
     biggest = max(zip(counts, [c["title"] for c in challenges]), default=(0, None))
     checkins = sum(1 for p in data["posts"] if p.get("checkin_week") and _day(p["created_at"]) >= today - timedelta(days=29))
+    event_ids = [e["_id"] async for e in db.circle_events.find({"circle_id": cid})]
+    since = _start(today - timedelta(days=29))
+    registrations = await db.event_registrations.count_documents({"event_id": {"$in": event_ids}, "created_at": {"$gte": since}}) if event_ids else 0
 
     weeks = (today - start).days // 7 + 1
     ends = _weeks(created, today, max(2, min(weeks, 53)))
@@ -269,6 +291,7 @@ async def analytics(db, circle: dict, months: int, today: date) -> dict:
             "challenge_people": sum(counts),
             "challenge_label": biggest[1] if biggest[0] else None,
             "checkins": checkins,
+            "registrations": registrations,
         },
         "series": series,
         "retention": {"month": iso(cohort_month) if cohort_month else None, "joined": len(cohort), "rows": retention},
@@ -296,6 +319,7 @@ async def moderator_home(db, circle: dict, me: dict, user: dict, today: date) ->
             if m["user_id"] in cards
         ],
         "rules": rules_list(circle.get("rules")),
+        "can_announce": me["role"] in ("owner", "admin") or bool(circle.get("mods_announce")),
     }
 
 

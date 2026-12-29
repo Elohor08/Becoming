@@ -58,6 +58,8 @@ OWNED = [
     ("partner_nudges", "from_id"),
     ("challenge_checkins", "user_id"),
     ("challenge_participants", "user_id"),
+    ("event_registrations", "user_id"),
+    ("post_views", "user_id"),
     ("ai_settings", "user_id"),
     ("ai_conversations", "owner_id"),
     ("ai_messages", "owner_id"),

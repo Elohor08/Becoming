@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Route, ShieldAlert, Trash2 } from "lucide-react";
+import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Pin, Route, ShieldAlert, Trash2 } from "lucide-react";
 import { Avatar, Button, Dialog, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useFileUrl } from "../../services/files";
@@ -172,7 +172,15 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
           />
         </header>
 
-        <span className={`mt-2.5 inline-flex rounded-lg px-[7px] py-0.5 text-[11px] font-semibold ${type.chip}`}>{type.label}</span>
+        <span className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          <span className={`inline-flex rounded-lg px-[7px] py-0.5 text-[11px] font-semibold ${type.chip}`}>{type.label}</span>
+          {post.pinned && (
+            <span className="inline-flex items-center gap-1 rounded-lg bg-cream px-[7px] py-0.5 text-[11px] font-semibold text-navy">
+              <Pin size={11} strokeWidth={2} aria-hidden="true" />
+              Pinned
+            </span>
+          )}
+        </span>
         <p className="mb-0 mt-2.5 whitespace-pre-line break-words text-[15px] leading-relaxed text-navy">{post.body}</p>
         {post.link && (
           <a

@@ -141,6 +141,7 @@ export default function ModeratorHome() {
                 [true, "Review reports, and remove posts and replies"],
                 [true, "Warn and mute members, and escalate serious incidents"],
                 [true, "Welcome new members and answer join requests"],
+                [home.can_announce, `Post announcements${home.owner_name ? ` (allowed by ${home.owner_name.split(" ")[0]})` : ""}`],
                 [false, "Change settings, roles or rules"],
                 [false, "See other communities or community analytics"],
               ].map(([ok, text]) => (

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import PhoneBackBar from "../../../components/layout/PhoneBackBar";
 import { Button, Input, Select, Textarea, useToast } from "../../../components/ui";
@@ -45,7 +45,9 @@ function Section({ title, aside, children }) {
 export default function ChallengeFormPage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const [form, setForm] = useState(EMPTY);
+  const [params] = useSearchParams();
+  // From a circle's Activities page: that circle is already chosen.
+  const [form, setForm] = useState(() => ({ ...EMPTY, circle_id: params.get("circle") ?? "" }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [circles, setCircles] = useState([]);

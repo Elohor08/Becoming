@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { ChevronRight, Flag, Heart, Pin, Users } from "lucide-react";
-import { LoadError, Skeleton } from "../../../components/ui";
+import { Button, LoadError, Skeleton } from "../../../components/ui";
 import LineChart from "../../admin/LineChart";
 import { getManageOverview } from "../../safety/safetyService";
 import { CategoryDot } from "../circles/circleStyle";
@@ -90,10 +90,10 @@ function OverviewPage() {
                         {d.author} · {d.replies} {d.replies === 1 ? "reply" : "replies"}
                       </span>
                     </Link>
-                    {d.checkin && (
+                    {(d.pinned || d.checkin) && (
                       <span className="inline-flex flex-none items-center gap-1 rounded-[10px] bg-cream px-2.5 py-1.5 text-xs font-semibold text-navy">
                         <Pin size={12} strokeWidth={1.8} aria-hidden="true" />
-                        Check-in
+                        {d.pinned ? "Pinned" : "Check-in"}
                       </span>
                     )}
                   </li>
@@ -183,7 +183,14 @@ function Waiting({ waiting }) {
 function ComingUp({ items }) {
   return (
     <section className={`p-5 ${CARD}`}>
-      <CardHead title="Coming up" />
+      <CardHead
+        title="Coming up"
+        action={
+          <Button to="../activities" variant="secondary" size="sm">
+            Plan activity
+          </Button>
+        }
+      />
       {items.length ? (
         <ul className="m-0 list-none p-0">
           {items.map((item) => {
@@ -202,8 +209,8 @@ function ComingUp({ items }) {
             );
             return (
               <li key={`${item.kind}${item.id ?? ""}`} className="border-t border-divider">
-                {item.kind === "challenge" ? (
-                  <Link to={`/community/challenges/${item.id}`} className="flex items-center gap-3.5 py-3.5 no-underline hover:no-underline">
+                {item.kind !== "checkin" ? (
+                  <Link to={item.kind === "challenge" ? `/community/challenges/${item.id}` : "../activities"} className="flex items-center gap-3.5 py-3.5 no-underline hover:no-underline">
                     {body}
                   </Link>
                 ) : (
@@ -214,7 +221,7 @@ function ComingUp({ items }) {
           })}
         </ul>
       ) : (
-        <p className="m-0 text-sm text-ink-2">Nothing planned yet. Turn on weekly check-ins in Settings, or start a challenge for this circle.</p>
+        <p className="m-0 text-sm text-ink-2">Nothing planned yet. Plan an event, a weekly check-in or a challenge for this circle.</p>
       )}
     </section>
   );

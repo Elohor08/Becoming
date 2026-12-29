@@ -100,19 +100,12 @@ const InsightsPage = lazyPage(() => import("./features/ai/InsightsPage"));
 const AIHistoryPage = lazyPage(() => import("./features/ai/ListPages"), "HistoryPage");
 const AISavedPage = lazyPage(() => import("./features/ai/ListPages"), "SavedPage");
 const SearchPage = lazyPage(() => import("./features/search/SearchPage"));
-import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
+const LegalPage = lazyPage(() => import("./features/legal/LegalPage"));
+
 
 // Signed in: start fetching Today straight away, while the account loads.
 if (getToken()) TodayPage.preload();
 
-// Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
-const APP_PAGES = [];
-
-const PUBLIC_PAGES = [
-  ["/privacy", "Privacy"],
-  ["/terms", "Terms"],
-  ["/guidelines", "Community guidelines"],
-];
 
 export default function App() {
   return (
@@ -132,9 +125,9 @@ export default function App() {
             <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/m/:slug" element={<MilestonePublicPage />} />
-            {PUBLIC_PAGES.map(([path, title]) => (
-              <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
-            ))}
+            <Route path="/privacy" element={<LegalPage page="privacy" />} />
+            <Route path="/terms" element={<LegalPage page="terms" />} />
+            <Route path="/guidelines" element={<LegalPage page="guidelines" />} />
 
             <Route
               path="/onboarding"
@@ -258,9 +251,6 @@ export default function App() {
               <Route path="/invitations/:id" element={<RoleInvitePage />} />
               <Route path="/messages" element={<MessagesPage />} />
               <Route path="/messages/:id" element={<MessagesPage />} />
-              {APP_PAGES.map(([path, title]) => (
-                <Route key={path} path={path} element={<AppPlaceholder title={title} />} />
-              ))}
             </Route>
 
             <Route path="/dashboard" element={<Navigate to="/home" replace />} />

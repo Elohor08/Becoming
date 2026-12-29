@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MIN_AGE } from "../legal/content";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button, Checkbox, Input } from "../../components/ui";
@@ -80,7 +81,7 @@ export default function SignupPage() {
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address like name@example.com." : null,
     password: password.length < 8 ? "Your password needs at least 8 characters." : null,
     confirmPassword: confirmPassword !== password ? "Your passwords don't match." : null,
-    agreed: !agreed ? "Please agree to the Terms and Community guidelines to continue." : null,
+    agreed: !agreed ? "Please confirm your age and agree to the Terms and Community guidelines to continue." : null,
   };
 
   const usernameTaken =
@@ -232,7 +233,7 @@ export default function SignupPage() {
           required
           error={submitted ? errors.agreed : null}
         >
-          I agree to the{" "}
+          I&rsquo;m {MIN_AGE} or older and agree to the{" "}
           <Link to="/terms" target="_blank" rel="noopener" className={linkClass + " font-normal"}>
             Terms
           </Link>{" "}

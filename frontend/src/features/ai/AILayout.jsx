@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { Bookmark, Clock, Plus, Shield, TrendingUp, UsersRound } from "lucide-react";
 import CompanionIcon from "../../components/brand/CompanionIcon";
@@ -6,6 +6,7 @@ import { Button, LoadError, Skeleton } from "../../components/ui";
 import { getAIStatus } from "./aiService";
 import IntroPage from "./IntroPage";
 import { AIMark, CARD, UsageBox } from "./parts";
+import { PageLoading } from "../../lib/lazyPage";
 
 const MENU = [
   { to: "/companion", label: "Chat", icon: CompanionIcon, end: true },
@@ -78,7 +79,7 @@ export default function AILayout() {
   if (failed) body = <LoadError what="Becoming AI" onRetry={reload} className="m-4 md:m-0" />;
   else if (!status) body = <Skeleton className="m-4 h-[420px] rounded-card md:m-0" />;
   else if (!status.consented) body = <IntroPage status={status} onDone={reload} />;
-  else body = <Outlet context={{ status, reload, setUsage }} />;
+  else body = <Suspense fallback={<PageLoading />}><Outlet context={{ status, reload, setUsage }} /></Suspense>;
 
   return (
     <div className="mx-auto w-full max-w-[1176px] md:px-6 md:pb-16 md:pt-5">

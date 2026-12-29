@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useAccount } from "../../features/auth/AccountContext";
 import { UnreadProvider, useUnread } from "../../features/notifications/UnreadContext";
@@ -10,6 +11,7 @@ import { RoleInvitePrompt } from "../../features/roles/RoleInvite";
 import BadgeEarned from "../../features/showing/BadgeEarned";
 import InstallPrompt from "./InstallPrompt";
 import { TeamMessageTracker } from "../../features/engagement/TeamMessage";
+import { PageLoading } from "../../lib/lazyPage";
 
 /**
  * Layout for signed-in pages: top navigation on desktop, top bar plus bottom
@@ -47,7 +49,7 @@ function Shell() {
         {!ownPhoneHeader && <PhoneTopBar counts={counts} />}
         <main id="main" className="pb-24 md:pb-0">
           <InstallPrompt />
-          <Outlet context={{ user }} />
+          <Suspense fallback={<PageLoading />}><Outlet context={{ user }} /></Suspense>
         </main>
         {!hideBottomNav && <BottomNav />}
         <WelcomeBack />

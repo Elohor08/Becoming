@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
 import { ChevronRight, Flag, Lock, Settings, Shield, UserPlus } from "lucide-react";
 import PhoneBackBar from "../../../components/layout/PhoneBackBar";
@@ -9,6 +9,7 @@ import { getManaging } from "../../safety/safetyService";
 import { CircleTile } from "../circles/circleStyle";
 import CircleSwitcher from "./CircleSwitcher";
 import { AccessCard, shortDay } from "./manageParts";
+import { PageLoading } from "../../../lib/lazyPage";
 
 export const RANK = { owner: 0, admin: 1, moderator: 2, member: 3 };
 export const ROLE_LABELS = { owner: "Owner", admin: "Admin", moderator: "Moderator", member: "Member" };
@@ -208,7 +209,7 @@ export default function ManageLayout() {
           </ul>
         </nav>
 
-        <Outlet context={{ circle, reload }} />
+        <Suspense fallback={<PageLoading />}><Outlet context={{ circle, reload }} /></Suspense>
       </div>
     </>
   );

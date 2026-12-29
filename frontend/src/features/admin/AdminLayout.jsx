@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { Suspense, createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { ChevronLeft, Flag, Globe, Heart, History, LayoutGrid, Lock, MessageSquare, MoreHorizontal, Repeat, Shield, Sparkles, TrendingUp, Users } from "lucide-react";
 import { SunMark } from "../../components/brand/SunLogo";
@@ -6,6 +6,7 @@ import { Button, LoadError, Skeleton, initials } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import AdminGate from "./AdminGate";
 import { CODE_NEEDED, getAdminMe, getEngagementCount, getPass } from "./adminService";
+import { PageLoading } from "../../lib/lazyPage";
 
 const AdminContext = createContext(null);
 
@@ -192,7 +193,7 @@ function Shell({ me }) {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pb-28 pt-4 md:px-8 md:pb-12 md:pt-7">
-        <Outlet />
+        <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
       </main>
 
       {/* Phone tabs */}

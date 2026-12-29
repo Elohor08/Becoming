@@ -6,6 +6,7 @@ action: a habit ticked, a task done or a journal line written. Counted per
 calendar month; no streaks to lose.
 """
 
+import asyncio
 from datetime import date
 
 from fastapi import APIRouter, Request
@@ -156,16 +157,26 @@ async def week_summary(db, user: dict, today: date) -> dict:
 @router.get("")
 async def today_summary(user: CurrentUser, today: Today, request: Request):
     db = request.app.state.db
-    profile = await db.profiles.find_one({"user_id": user["_id"]}) or {}
-    journey_docs = [j async for j in db.journeys.find({"owner_id": user["_id"], "status": "active"}).sort("created_at", 1)]
-    journey_titles = {j["_id"]: j["title"] for j in journey_docs}
-    progress = await progress_by_journey(db, user["_id"], [j["_id"] for j in journey_docs])
 
-    steps = (
-        await habit_steps(db, user, today, journey_titles)
-        + await task_steps(db, user, today, journey_titles)
-        + [await journal_step(db, user, today)]
+    async def active_journeys():
+        return [j async for j in db.journeys.find({"owner_id": user["_id"], "status": "active"}).sort("created_at", 1)]
+
+    # Lookups that don't depend on each other run at the same time (Step 37).
+    profile, journey_docs, journal, week, nudge = await asyncio.gather(
+        db.profiles.find_one({"user_id": user["_id"]}),
+        active_journeys(),
+        journal_step(db, user, today),
+        week_summary(db, user, today),
+        waiting_nudge(db, user),
     )
+    profile = profile or {}
+    journey_titles = {j["_id"]: j["title"] for j in journey_docs}
+    progress, habits, tasks = await asyncio.gather(
+        progress_by_journey(db, user["_id"], [j["_id"] for j in journey_docs]),
+        habit_steps(db, user, today, journey_titles),
+        task_steps(db, user, today, journey_titles),
+    )
+    steps = habits + tasks + [journal]
 
     return {
         "date": iso(today),
@@ -174,8 +185,8 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
         "statement": profile.get("statement") or None,
         "steps": steps,
         "done_count": sum(1 for step in steps if step["done"]),
-        "week": await week_summary(db, user, today),
+        "week": week,
         "journeys": [{**journey_out(j), **progress[j["_id"]]} for j in journey_docs],
-        "nudge": await waiting_nudge(db, user),
+        "nudge": nudge,
     }
 

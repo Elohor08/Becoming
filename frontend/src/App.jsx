@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import AppShell from "./components/layout/AppShell";
@@ -5,93 +6,102 @@ import { ToastProvider } from "./components/ui";
 import OfflineBanner from "./components/layout/OfflineBanner";
 import { AccountProvider } from "./features/auth/AccountContext";
 import AccountGate from "./features/auth/AccountGate";
-import ForgotPasswordPage from "./features/auth/ForgotPasswordPage";
-import LoginPage from "./features/auth/LoginPage";
-import ResetPasswordPage from "./features/auth/ResetPasswordPage";
-import SignupPage from "./features/auth/SignupPage";
-import VerifyEmailPage from "./features/auth/VerifyEmailPage";
-import ConfirmEmailChangePage from "./features/auth/ConfirmEmailChangePage";
-import LandingPage from "./features/landing/LandingPage";
-import OnboardingPage from "./features/onboarding/OnboardingPage";
-import OrganisationsPage from "./features/organisations/OrganisationsPage";
-import GoalDetailsPage from "./features/goals/GoalDetailsPage";
-import JourneyDetailsPage from "./features/journeys/JourneyDetailsPage";
-import JourneyFormPage from "./features/journeys/JourneyFormPage";
-import JourneysPage from "./features/journeys/JourneysPage";
-import YearPlanPage from "./features/plan/YearPlanPage";
-import PlanSetupPage from "./features/plan/PlanSetupPage";
-import PlanCheckinPage from "./features/plan/PlanCheckinPage";
-import QuarterEndPage from "./features/plan/QuarterEndPage";
-import MilestonePublicPage from "./features/share/MilestonePublicPage";
-import TodayPage from "./features/today/TodayPage";
-import HabitDetailsPage from "./features/habits/HabitDetailsPage";
-import HabitsPage from "./features/habits/HabitsPage";
-import JournalEntryPage from "./features/journal/JournalEntryPage";
-import JournalPage from "./features/journal/JournalPage";
-import TasksPage from "./features/tasks/TasksPage";
-import EditProfilePage from "./features/profile/EditProfilePage";
-import MePage from "./features/profile/MePage";
-import PublicProfilePage from "./features/profile/PublicProfilePage";
-import MyBecomingPage from "./features/identities/MyBecomingPage";
-import TimelinePage from "./features/timeline/TimelinePage";
-import SettingsPage from "./features/settings/SettingsPage";
-import NotificationPrefsPage from "./features/settings/NotificationPrefsPage";
-import UnsubscribePage from "./features/settings/UnsubscribePage";
-import ThirtyDaysPage from "./features/thirty/ThirtyDaysPage";
-import ShowingUpPage from "./features/showing/ShowingUpPage";
-import AdminLayout, { AdminMore } from "./features/admin/AdminLayout";
-import AdminOverview from "./features/admin/AdminOverview";
-import AdminMembers from "./features/admin/AdminMembers";
-import AdminMember from "./features/admin/AdminMember";
-import AdminAudit from "./features/admin/AdminAudit";
-import AdminCommunities from "./features/admin/AdminCommunities";
-import AdminRoles from "./features/admin/AdminRoles";
-import AdminAppoint from "./features/admin/AdminAppoint";
-import AdminReports from "./features/admin/AdminReports";
-import AdminEngagement from "./features/admin/AdminEngagement";
-import AdminCampaign from "./features/admin/AdminCampaign";
-import AdminCampaignResults from "./features/admin/AdminCampaignResults";
-import AdminComms from "./features/admin/AdminComms";
-import AdminAutomations from "./features/admin/AdminAutomations";
-import AdminAutomationEdit from "./features/admin/AdminAutomationEdit";
-import AdminAnalytics from "./features/admin/AdminAnalytics";
-import AdminInsights from "./features/admin/AdminInsights";
-import RoleInvitePage from "./features/roles/RoleInvite";
-import VisionBoardsPage from "./features/vision/VisionBoardsPage";
-import VisionEditorPage from "./features/vision/VisionEditorPage";
-import VisionReviewPage from "./features/vision/VisionReviewPage";
-import CommunityLayout from "./features/community/CommunityLayout";
-import ExplorePage from "./features/community/ExplorePage";
-import FeedPage from "./features/community/FeedPage";
-import SavedPage from "./features/community/SavedPage";
-import DiscussionsPage from "./features/community/DiscussionsPage";
-import DiscussionPage from "./features/community/DiscussionPage";
-import CirclesPage from "./features/community/circles/CirclesPage";
-import CircleDetailsPage from "./features/community/circles/CircleDetailsPage";
-import CircleFormPage from "./features/community/circles/CircleFormPage";
-import ConnectionsPage from "./features/community/connections/ConnectionsPage";
-import PartnerPage from "./features/community/connections/PartnerPage";
-import ChallengesPage from "./features/community/challenges/ChallengesPage";
-import ChallengeDetailsPage from "./features/community/challenges/ChallengeDetailsPage";
-import ChallengeFormPage from "./features/community/challenges/ChallengeFormPage";
-import ManageLayout from "./features/community/manage/ManageLayout";
-import MembersPage from "./features/community/manage/MembersPage";
-import RequestsPage from "./features/community/manage/RequestsPage";
-import ModerationPage from "./features/community/manage/ModerationPage";
-import ManageHome from "./features/community/manage/OverviewPage";
-import ManageAnalyticsPage from "./features/community/manage/AnalyticsPage";
-import ManageLogPage from "./features/community/manage/LogPage";
-import ManageActivitiesPage from "./features/community/manage/ActivitiesPage";
-import NotificationsPage from "./features/notifications/NotificationsPage";
-import MessagesPage from "./features/messages/MessagesPage";
-import AILayout from "./features/ai/AILayout";
-import CompanionHome from "./features/ai/CompanionHome";
-import ConversationPage from "./features/ai/ConversationPage";
-import AISettingsPage from "./features/ai/AISettingsPage";
-import MemoryPage from "./features/ai/MemoryPage";
-import InsightsPage from "./features/ai/InsightsPage";
-import { HistoryPage as AIHistoryPage, SavedPage as AISavedPage } from "./features/ai/ListPages";
+import { lazyPage, PageLoading } from "./lib/lazyPage";
+import { getToken } from "./services/session";
+
+// Every page below downloads the first time it's opened (lib/lazyPage).
+const ForgotPasswordPage = lazyPage(() => import("./features/auth/ForgotPasswordPage"));
+const LoginPage = lazyPage(() => import("./features/auth/LoginPage"));
+const ResetPasswordPage = lazyPage(() => import("./features/auth/ResetPasswordPage"));
+const SignupPage = lazyPage(() => import("./features/auth/SignupPage"));
+const VerifyEmailPage = lazyPage(() => import("./features/auth/VerifyEmailPage"));
+const ConfirmEmailChangePage = lazyPage(() => import("./features/auth/ConfirmEmailChangePage"));
+const LandingPage = lazyPage(() => import("./features/landing/LandingPage"));
+const OnboardingPage = lazyPage(() => import("./features/onboarding/OnboardingPage"));
+const OrganisationsPage = lazyPage(() => import("./features/organisations/OrganisationsPage"));
+const GoalDetailsPage = lazyPage(() => import("./features/goals/GoalDetailsPage"));
+const JourneyDetailsPage = lazyPage(() => import("./features/journeys/JourneyDetailsPage"));
+const JourneyFormPage = lazyPage(() => import("./features/journeys/JourneyFormPage"));
+const JourneysPage = lazyPage(() => import("./features/journeys/JourneysPage"));
+const YearPlanPage = lazyPage(() => import("./features/plan/YearPlanPage"));
+const PlanSetupPage = lazyPage(() => import("./features/plan/PlanSetupPage"));
+const PlanCheckinPage = lazyPage(() => import("./features/plan/PlanCheckinPage"));
+const QuarterEndPage = lazyPage(() => import("./features/plan/QuarterEndPage"));
+const MilestonePublicPage = lazyPage(() => import("./features/share/MilestonePublicPage"));
+const TodayPage = lazyPage(() => import("./features/today/TodayPage"));
+const HabitDetailsPage = lazyPage(() => import("./features/habits/HabitDetailsPage"));
+const HabitsPage = lazyPage(() => import("./features/habits/HabitsPage"));
+const JournalEntryPage = lazyPage(() => import("./features/journal/JournalEntryPage"));
+const JournalPage = lazyPage(() => import("./features/journal/JournalPage"));
+const TasksPage = lazyPage(() => import("./features/tasks/TasksPage"));
+const EditProfilePage = lazyPage(() => import("./features/profile/EditProfilePage"));
+const MePage = lazyPage(() => import("./features/profile/MePage"));
+const PublicProfilePage = lazyPage(() => import("./features/profile/PublicProfilePage"));
+const MyBecomingPage = lazyPage(() => import("./features/identities/MyBecomingPage"));
+const TimelinePage = lazyPage(() => import("./features/timeline/TimelinePage"));
+const SettingsPage = lazyPage(() => import("./features/settings/SettingsPage"));
+const NotificationPrefsPage = lazyPage(() => import("./features/settings/NotificationPrefsPage"));
+const UnsubscribePage = lazyPage(() => import("./features/settings/UnsubscribePage"));
+const ThirtyDaysPage = lazyPage(() => import("./features/thirty/ThirtyDaysPage"));
+const ShowingUpPage = lazyPage(() => import("./features/showing/ShowingUpPage"));
+const AdminLayout = lazyPage(() => import("./features/admin/AdminLayout"));
+const AdminMore = lazyPage(() => import("./features/admin/AdminLayout"), "AdminMore");
+const AdminOverview = lazyPage(() => import("./features/admin/AdminOverview"));
+const AdminMembers = lazyPage(() => import("./features/admin/AdminMembers"));
+const AdminMember = lazyPage(() => import("./features/admin/AdminMember"));
+const AdminAudit = lazyPage(() => import("./features/admin/AdminAudit"));
+const AdminCommunities = lazyPage(() => import("./features/admin/AdminCommunities"));
+const AdminRoles = lazyPage(() => import("./features/admin/AdminRoles"));
+const AdminAppoint = lazyPage(() => import("./features/admin/AdminAppoint"));
+const AdminReports = lazyPage(() => import("./features/admin/AdminReports"));
+const AdminEngagement = lazyPage(() => import("./features/admin/AdminEngagement"));
+const AdminCampaign = lazyPage(() => import("./features/admin/AdminCampaign"));
+const AdminCampaignResults = lazyPage(() => import("./features/admin/AdminCampaignResults"));
+const AdminComms = lazyPage(() => import("./features/admin/AdminComms"));
+const AdminAutomations = lazyPage(() => import("./features/admin/AdminAutomations"));
+const AdminAutomationEdit = lazyPage(() => import("./features/admin/AdminAutomationEdit"));
+const AdminAnalytics = lazyPage(() => import("./features/admin/AdminAnalytics"));
+const AdminInsights = lazyPage(() => import("./features/admin/AdminInsights"));
+const RoleInvitePage = lazyPage(() => import("./features/roles/RoleInvite"));
+const VisionBoardsPage = lazyPage(() => import("./features/vision/VisionBoardsPage"));
+const VisionEditorPage = lazyPage(() => import("./features/vision/VisionEditorPage"));
+const VisionReviewPage = lazyPage(() => import("./features/vision/VisionReviewPage"));
+const CommunityLayout = lazyPage(() => import("./features/community/CommunityLayout"));
+const ExplorePage = lazyPage(() => import("./features/community/ExplorePage"));
+const FeedPage = lazyPage(() => import("./features/community/FeedPage"));
+const SavedPage = lazyPage(() => import("./features/community/SavedPage"));
+const DiscussionsPage = lazyPage(() => import("./features/community/DiscussionsPage"));
+const DiscussionPage = lazyPage(() => import("./features/community/DiscussionPage"));
+const CirclesPage = lazyPage(() => import("./features/community/circles/CirclesPage"));
+const CircleDetailsPage = lazyPage(() => import("./features/community/circles/CircleDetailsPage"));
+const CircleFormPage = lazyPage(() => import("./features/community/circles/CircleFormPage"));
+const ConnectionsPage = lazyPage(() => import("./features/community/connections/ConnectionsPage"));
+const PartnerPage = lazyPage(() => import("./features/community/connections/PartnerPage"));
+const ChallengesPage = lazyPage(() => import("./features/community/challenges/ChallengesPage"));
+const ChallengeDetailsPage = lazyPage(() => import("./features/community/challenges/ChallengeDetailsPage"));
+const ChallengeFormPage = lazyPage(() => import("./features/community/challenges/ChallengeFormPage"));
+const ManageLayout = lazyPage(() => import("./features/community/manage/ManageLayout"));
+const MembersPage = lazyPage(() => import("./features/community/manage/MembersPage"));
+const RequestsPage = lazyPage(() => import("./features/community/manage/RequestsPage"));
+const ModerationPage = lazyPage(() => import("./features/community/manage/ModerationPage"));
+const ManageHome = lazyPage(() => import("./features/community/manage/OverviewPage"));
+const ManageAnalyticsPage = lazyPage(() => import("./features/community/manage/AnalyticsPage"));
+const ManageLogPage = lazyPage(() => import("./features/community/manage/LogPage"));
+const ManageActivitiesPage = lazyPage(() => import("./features/community/manage/ActivitiesPage"));
+const NotificationsPage = lazyPage(() => import("./features/notifications/NotificationsPage"));
+const MessagesPage = lazyPage(() => import("./features/messages/MessagesPage"));
+const AILayout = lazyPage(() => import("./features/ai/AILayout"));
+const CompanionHome = lazyPage(() => import("./features/ai/CompanionHome"));
+const ConversationPage = lazyPage(() => import("./features/ai/ConversationPage"));
+const AISettingsPage = lazyPage(() => import("./features/ai/AISettingsPage"));
+const MemoryPage = lazyPage(() => import("./features/ai/MemoryPage"));
+const InsightsPage = lazyPage(() => import("./features/ai/InsightsPage"));
+const AIHistoryPage = lazyPage(() => import("./features/ai/ListPages"), "HistoryPage");
+const AISavedPage = lazyPage(() => import("./features/ai/ListPages"), "SavedPage");
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
+
+// Signed in: start fetching Today straight away, while the account loads.
+if (getToken()) TodayPage.preload();
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
 const APP_PAGES = [
@@ -110,6 +120,7 @@ export default function App() {
       <AccountProvider>
         <ToastProvider>
           <OfflineBanner />
+          <Suspense fallback={<PageLoading />}>
           <Routes>
             <Route path="/" element={<LandingPage />} />
             <Route path="/organisations" element={<OrganisationsPage />} />
@@ -253,6 +264,7 @@ export default function App() {
             <Route path="/dashboard" element={<Navigate to="/home" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Suspense>
         </ToastProvider>
       </AccountProvider>
     </BrowserRouter>

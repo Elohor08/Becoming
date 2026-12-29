@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Bell, Bookmark, Flag, House, Link2, MessageSquare, Plus, Search, Users } from "lucide-react";
 import IconLinkButton from "../../components/layout/IconLinkButton";
 import { Avatar, Button } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import { useUnread } from "../notifications/UnreadContext";
+import { PageLoading } from "../../lib/lazyPage";
 
 /**
  * The Community section (CommunityFeed.html, CommunityFeedM.html): a side
@@ -125,7 +127,7 @@ export default function CommunityLayout() {
           </div>
           <div className="min-w-0">
             {heading.intro && <p className="m-0 px-4 pt-4 text-sm text-ink-2 md:hidden">{heading.intro}</p>}
-            <Outlet />
+            <Suspense fallback={<PageLoading />}><Outlet /></Suspense>
           </div>
         </div>
       </div>

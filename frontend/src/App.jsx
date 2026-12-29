@@ -48,6 +48,8 @@ import AdminCampaignResults from "./features/admin/AdminCampaignResults";
 import AdminComms from "./features/admin/AdminComms";
 import AdminAutomations from "./features/admin/AdminAutomations";
 import AdminAutomationEdit from "./features/admin/AdminAutomationEdit";
+import AdminAnalytics from "./features/admin/AdminAnalytics";
+import AdminInsights from "./features/admin/AdminInsights";
 import RoleInvitePage from "./features/roles/RoleInvite";
 import VisionBoardsPage from "./features/vision/VisionBoardsPage";
 import VisionEditorPage from "./features/vision/VisionEditorPage";
@@ -144,6 +146,8 @@ export default function App() {
               <Route path="automations" element={<AdminAutomations />} />
               <Route path="automations/new" element={<AdminAutomationEdit />} />
               <Route path="automations/:key" element={<AdminAutomationEdit />} />
+              <Route path="analytics" element={<AdminAnalytics />} />
+              <Route path="insights" element={<AdminInsights />} />
               <Route path="audit" element={<AdminAudit />} />
               <Route path="more" element={<AdminMore />} />
             </Route>

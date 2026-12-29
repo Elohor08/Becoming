@@ -149,15 +149,17 @@ export default function AdminCampaign() {
         const key = rest ? "campaign_rest" : state?.audience?.key || params.get("group") || (kind === "announcement" ? "everyone" : "gone_quiet");
         const start = t.templates.find((x) => x.groups.includes(key)) ?? t.templates[0];
         setAudience({ key, ref: rest || params.get("ref") || null, user_ids: state?.audience?.user_ids ?? null });
+        // A draft from AI insights (AdminAI.html "Use in campaign") starts the message.
+        const draft = state?.draft;
         setForm({
           ...BLANK,
           kind,
           name: "",
-          subject: start.subject,
-          body: start.body,
-          button: start.button,
+          subject: draft?.subject ?? start.subject,
+          body: draft?.body ?? start.body,
+          button: draft?.button ?? start.button,
           target: start.target,
-          template: start.key,
+          template: draft ? null : start.key,
           stop_when: QUIET.includes(key) ? "back" : "never",
           send_mode: kind === "announcement" ? "now" : "at",
         });

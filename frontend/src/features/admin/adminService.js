@@ -130,3 +130,9 @@ export const testAutomation = (key, body) => post(`/api/admin/automations/${key}
 export const saveRules = (rules) => put("/api/admin/engagement-rules", rules);
 export const saveLimits = (limits) => put("/api/admin/message-limits", limits);
 export const saveAsAutomation = (campaignId) => post(`/api/admin/campaigns/${campaignId}/automation`);
+
+// Analytics and AI insights (Step 26)
+export const getAnalytics = (params) => adminRequest(`/api/admin/analytics${query(params)}`);
+export const getInsights = () => adminRequest("/api/admin/insights");
+export const refreshInsights = () => post("/api/admin/insights/refresh");
+export const dismissInsight = (id) => post(`/api/admin/insights/${id}/dismiss`);

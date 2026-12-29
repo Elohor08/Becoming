@@ -3,10 +3,13 @@ import { useEffect, useRef, useState } from "react";
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const label = (iso) => DAY.format(new Date(`${iso}T00:00:00`));
 
+// The top of the scale is four whole, round steps (4, 8, 20, 40, 200…) so
+// every tick label is an exact number and none gets skipped.
 function niceMax(value) {
-  if (value <= 4) return 4;
-  const step = 10 ** Math.floor(Math.log10(value));
-  return Math.ceil(value / step) * step;
+  const raw = Math.max(1, value / 4);
+  const power = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw);
+  return Math.max(1, Math.round(step)) * 4;
 }
 
 /**
@@ -34,7 +37,7 @@ export default function LineChart({ title, lines, data, height = 240, labelOf = 
   const x = (i) => pad.left + (data.length < 2 ? innerW / 2 : (i / (data.length - 1)) * innerW);
   const y = (v) => pad.top + innerH - (v / top) * innerH;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(top * f));
-  const every = Math.max(1, Math.ceil(data.length / (width < 500 ? 3 : 5)));
+  const every = Math.max(1, Math.ceil(data.length / (width < 500 ? 3 : width < 800 ? 6 : 10)));
 
   function move(event) {
     const rect = event.currentTarget.getBoundingClientRect();

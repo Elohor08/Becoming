@@ -50,6 +50,7 @@ from app.routers.admin_engagement import router as admin_engagement_router
 from app.routers.admin_comms import member_router as team_messages_router
 from app.routers.admin_comms import router as admin_comms_router
 from app.routers.admin_automations import router as admin_automations_router
+from app.routers.admin_analytics import router as admin_analytics_router
 from app.routers.ai_assist import router as ai_assist_router
 
 app = FastAPI(
@@ -101,6 +102,7 @@ app.include_router(admin_reports_router)
 app.include_router(admin_engagement_router)
 app.include_router(admin_comms_router)
 app.include_router(admin_automations_router)
+app.include_router(admin_analytics_router)
 app.include_router(team_messages_router)
 app.include_router(role_invites_router)
 app.include_router(ai_assist_router)

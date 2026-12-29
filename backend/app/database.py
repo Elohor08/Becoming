@@ -156,6 +156,9 @@ async def create_indexes(db) -> None:
     await db.admin_codes.create_index("user_id")
     await db.users.create_index("engagement_state")
     await db.users.create_index("last_active_at")
+    # Step 32: public milestone share links.
+    await db.milestone_shares.create_index("slug", unique=True)
+    await db.milestone_shares.create_index("milestone_id")
 
 
 @asynccontextmanager

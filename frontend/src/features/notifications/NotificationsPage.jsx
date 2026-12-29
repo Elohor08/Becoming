@@ -44,6 +44,7 @@ LOOK.event_new = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_reminder = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_message = { icon: MessageSquare, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_cancelled = { icon: CalendarX, tone: "bg-sand text-ink-2" };
+LOOK.milestone_cheer = { icon: Heart, tone: "bg-[#FBEDE6] text-[#C2410C]" };
 // Year plan (Step 30).
 LOOK.plan_checkin = { icon: NotebookPen, tone: "bg-[#FDF0D5] text-[#6E4210]" };
 LOOK.quarter_done = { icon: Flag, tone: "bg-[#FDF0D5] text-[#6E4210]" };
@@ -192,6 +193,12 @@ function Message({ n }) {
       return (
         <>
           Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
+        </>
+      );
+    case "milestone_cheer":
+      return (
+        <>
+          {who} cheered you on for <B>{n.extra?.title}</B>
         </>
       );
     case "plan_checkin":

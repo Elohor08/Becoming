@@ -16,6 +16,7 @@ from app.deps import CurrentUser
 from app.routers.journeys import milestone_out
 from app.routers.uploads import MAX_EVIDENCE, evidence_entry, owned_upload, remove_evidence_of, remove_upload_id
 from app.services.activity import record
+from app.services.share_links import forget_shares
 from app.services.days import Today, iso
 from app.services.owned import get_owned
 from app.services.notify import notify
@@ -157,5 +158,6 @@ async def delete_milestone(milestone_id: str, user: CurrentUser, request: Reques
     db = request.app.state.db
     milestone = await get_owned(db.milestones, milestone_id, user, "milestone")
     await remove_evidence_of(db, [milestone])
+    await forget_shares(db, [milestone["_id"]])
     await db.milestones.delete_many({"_id": milestone["_id"]})
     return Response(status_code=status.HTTP_204_NO_CONTENT)

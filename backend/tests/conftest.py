@@ -31,6 +31,7 @@ from app.routers.comments import router as comments_router
 from app.routers.circle_admin import router as circle_admin_router
 from app.routers.circle_activities import members_router as circle_events_router, router as circle_activities_router
 from app.routers.plan import router as plan_router
+from app.routers.shares import router as shares_router
 from app.routers.notifications import router as notifications_router
 from app.routers.messages import router as messages_router
 from app.routers.partners import router as partners_router
@@ -104,7 +105,7 @@ def client(db, outbox, monkeypatch):
     app = FastAPI()
     app.include_router(auth.router)
     app.include_router(onboarding_router)
-    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router, follows_router, posts_router, community_router, circles_router, comments_router, circle_admin_router, circle_activities_router, circle_events_router, plan_router, notifications_router, reports_router, messages_router, partners_router, challenges_router, ai_router, ai_memory_router, ai_assist_router, ai_reviews_router, jobs_router, unsubscribe_router, engagement_router, programmes_router, showing_up_router, admin_router, admin_communities_router, admin_roles_router, admin_reports_router, role_invites_router, admin_engagement_router, admin_comms_router, team_messages_router, admin_automations_router, admin_analytics_router):
+    for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, vision_router, uploads_router, follows_router, posts_router, community_router, circles_router, comments_router, circle_admin_router, circle_activities_router, circle_events_router, plan_router, shares_router, notifications_router, reports_router, messages_router, partners_router, challenges_router, ai_router, ai_memory_router, ai_assist_router, ai_reviews_router, jobs_router, unsubscribe_router, engagement_router, programmes_router, showing_up_router, admin_router, admin_communities_router, admin_roles_router, admin_reports_router, role_invites_router, admin_engagement_router, admin_comms_router, team_messages_router, admin_automations_router, admin_analytics_router):
         app.include_router(extra)
     app.state.db = db
     return TestClient(app)

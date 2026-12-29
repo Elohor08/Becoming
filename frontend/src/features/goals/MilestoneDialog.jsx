@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Share2 } from "lucide-react";
 import { Button, Checkbox, Dialog, Input, Select, Textarea } from "../../components/ui";
 import { localToday } from "../../lib/dates";
 import { deleteFile } from "../../services/files";
 import { EvidenceField } from "./Evidence";
 import { setMilestoneStatus } from "./goalService";
+import ShareDialog from "../share/ShareDialog";
 
 /**
  * Complete a milestone (MilestoneDialog.html / MilestoneDialogM.html).
@@ -18,6 +19,7 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
   const [saving, setSaving] = useState(false);
   const [files, setFiles] = useState([]);
   const [uploading, setUploading] = useState([]);
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     if (!open || !milestone) return;
@@ -67,13 +69,21 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
   }
 
   return (
+    <>
+    <ShareDialog open={open && sharing} milestone={milestone} eyebrow="Share your milestone" onClose={() => (setSharing(false), onClose())} />
     <Dialog
-      open={open}
+      open={open && !sharing}
       onClose={cancel}
       eyebrow={goalTitle ? `Goal: ${goalTitle}` : undefined}
       title="Complete milestone"
       footer={
         <>
+          {milestone?.completed_on && (
+            <Button variant="secondary" size="sm" onClick={() => setSharing(true)} className="!h-11 md:mr-auto md:!h-10">
+              <Share2 size={15} strokeWidth={2} aria-hidden="true" />
+              Share
+            </Button>
+          )}
           <Button variant="secondary" size="sm" onClick={cancel} className="!h-11 flex-1 md:!h-10 md:flex-none">
             Cancel
           </Button>
@@ -129,5 +139,6 @@ export default function MilestoneDialog({ open, onClose, onSaved, milestone, goa
         )}
       </form>
     </Dialog>
+    </>
   );
 }

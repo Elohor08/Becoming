@@ -21,6 +21,7 @@ import YearPlanPage from "./features/plan/YearPlanPage";
 import PlanSetupPage from "./features/plan/PlanSetupPage";
 import PlanCheckinPage from "./features/plan/PlanCheckinPage";
 import QuarterEndPage from "./features/plan/QuarterEndPage";
+import MilestonePublicPage from "./features/share/MilestonePublicPage";
 import TodayPage from "./features/today/TodayPage";
 import HabitDetailsPage from "./features/habits/HabitDetailsPage";
 import HabitsPage from "./features/habits/HabitsPage";
@@ -117,6 +118,7 @@ export default function App() {
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
+            <Route path="/m/:slug" element={<MilestonePublicPage />} />
             {PUBLIC_PAGES.map(([path, title]) => (
               <Route key={path} path={path} element={<PublicPlaceholder title={title} />} />
             ))}

@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
+from app.services.share_links import forget_shares
 from app.services.activity import record
 from app.services.days import Today, iso
 from app.routers.uploads import evidence_out, owned_upload, remove_evidence_of, remove_upload_id
@@ -390,7 +391,9 @@ async def delete_journey(journey_id: str, user: CurrentUser, request: Request):
     just no longer linked to it."""
     db = request.app.state.db
     journey = await get_owned(db.journeys, journey_id, user, "journey")
-    await remove_evidence_of(db, [m async for m in db.milestones.find({"journey_id": journey["_id"], "owner_id": user["_id"]})])
+    gone = [m async for m in db.milestones.find({"journey_id": journey["_id"], "owner_id": user["_id"]})]
+    await remove_evidence_of(db, gone)
+    await forget_shares(db, [m["_id"] for m in gone])
     await remove_upload_id(db, journey.get("cover_upload_id"), user["_id"])
     await db.milestones.delete_many({"journey_id": journey["_id"], "owner_id": user["_id"]})
     await db.goals.delete_many({"journey_id": journey["_id"], "owner_id": user["_id"]})

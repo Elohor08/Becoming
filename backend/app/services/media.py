@@ -76,6 +76,19 @@ async def upload(data: bytes, folder: str) -> dict:
     return result
 
 
+async def upload_public(data: bytes, folder: str) -> dict:
+    """Stores a picture anyone can open (share pictures only: the member
+    chose to make it public). Returns Cloudinary's details, with secure_url."""
+    _require()
+    params = {"folder": f"becoming/{folder}", "timestamp": int(time.time())}
+    form = {**{k: str(v) for k, v in params.items()}, "api_key": settings.CLOUDINARY_API_KEY, "signature": _sign(params)}
+    async with httpx.AsyncClient(timeout=60) as client:
+        response = await client.post(f"{API}/{settings.CLOUDINARY_CLOUD_NAME}/image/upload", data=form, files={"file": ("share.png", data)})
+    if response.status_code >= 400:
+        raise HTTPException(status_code=502, detail="We couldn't save your share picture just now. Try again in a moment.")
+    return response.json()
+
+
 async def upload_document(data: bytes, folder: str, kind: str) -> dict:
     """Stores a checked document privately; returns Cloudinary's details."""
     _require()
@@ -95,12 +108,12 @@ async def upload_document(data: bytes, folder: str, kind: str) -> dict:
     return response.json()
 
 
-async def destroy(public_id: str, resource: str = "image") -> None:
+async def destroy(public_id: str, resource: str = "image", kind: str = "authenticated") -> None:
     """Removes a file from Cloudinary. Quietly ignores failures: the
     database record is what the app relies on."""
     if not configured():
         return
-    params = {"public_id": public_id, "timestamp": int(time.time()), "type": "authenticated"}
+    params = {"public_id": public_id, "timestamp": int(time.time()), "type": kind}
     form = {**{k: str(v) for k, v in params.items()}, "api_key": settings.CLOUDINARY_API_KEY, "signature": _sign(params)}
     try:
         async with httpx.AsyncClient(timeout=30) as client:

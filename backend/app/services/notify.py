@@ -39,6 +39,7 @@ KINDS = {
     "partner_might_need": ("accountability", "people"),
     # Reminders and journey updates (Step 18). Tab "you": shown under All.
     "next_stop": ("milestones", "you"),
+    "milestone_cheer": ("encouragements", "people"),
     "habit_reminder": ("reminders", "you"),
     "deadline": ("deadlines", "you"),
     "weekly_reflection": ("weekly_summary", "you"),
@@ -76,9 +77,10 @@ EMAILS = {
     "partner_checkin": ("{name} wrote a check-in", "{name} wrote a check-in{quote}"),
     "partner_nudge": ("{name} nudged you", "{name} nudged you{quote}"),
     "next_stop": ("Your next stop is ready", "Your next stop is ready: {snippet}"),
+    "milestone_cheer": ("{name} cheered you on", "{name} cheered you on for {snippet}."),
 }
 EMAIL_LINKS = {"new_follower": "/notifications", "partner_invite": "/community/connections"}
-GROUPED = {"post_encouraged", "comment_encouraged", "join_request", "partner_checkin"}
+GROUPED = {"post_encouraged", "comment_encouraged", "milestone_cheer", "join_request", "partner_checkin"}
 MAX_ACTORS = 5
 SNIPPET = 90
 

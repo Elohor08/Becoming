@@ -1,5 +1,4 @@
 import { Switch } from "../../../components/ui";
-import Avatar from "../../../components/ui/Avatar";
 import StepHeading from "./StepHeading";
 
 const STARTERS = ["I want to become someone who…", "A year from now, I'll be…", "I'm becoming the kind of person who…"];
@@ -62,15 +61,11 @@ export default function StatementStep({ draft, update, errors }) {
         </div>
       </div>
 
-      {/* SAMPLE TEXT from the design. Replace with a real member's statement, used with their permission, before launch. */}
-      <figure className="m-0 hidden gap-3 rounded-2xl bg-cream p-4 md:flex">
-        <Avatar name="Tunde K" tone="blue" size="sm" className="!h-9 !w-9 font-semibold" />
-        <span className="flex flex-col gap-1">
-          <blockquote className="m-0 text-sm leading-normal">
-            “I'm becoming a backend engineer who writes software that hospitals in Nigeria can rely on.”
-          </blockquote>
-          <figcaption className="text-xs text-ink-3">Tunde, member since March</figcaption>
-        </span>
+      <figure className="m-0 hidden flex-col gap-1 rounded-2xl bg-cream p-4 md:flex">
+        <figcaption className="text-xs font-semibold text-ink-3">For example</figcaption>
+        <blockquote className="m-0 text-sm leading-normal">
+          “I'm becoming a backend engineer who writes software that hospitals can rely on.”
+        </blockquote>
       </figure>
 
       <div className="border-t border-divider pt-1">

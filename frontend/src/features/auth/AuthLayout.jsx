@@ -1,5 +1,4 @@
 import SunLogo from "../../components/brand/SunLogo";
-import Avatar from "../../components/ui/Avatar";
 
 /**
  * Log in / sign up layout from Login.html and SignUp.html: the form on the
@@ -26,19 +25,13 @@ export default function AuthLayout({ title, subtitle, children }) {
         </main>
       </div>
       <aside className="hidden flex-[1_1_480px] items-end bg-sand p-12 lg:flex">
-        {/* SAMPLE TEXT from the design. Replace with a real member's quote, used with their permission, before launch. */}
-        <figure className="m-0 flex max-w-[440px] flex-col gap-4">
-          <blockquote className="m-0 text-[26px] font-semibold leading-[1.3] tracking-[-0.01em]">
-            “Six months ago I couldn't centre a div. Last week a barbershop in Yaba paid me to build their booking page.”
-          </blockquote>
-          <figcaption className="flex items-center gap-2.5">
-            <Avatar name="Ibrahim Musa" tone="green" className="bg-[#DDEDE4] font-semibold" />
-            <span className="flex flex-col leading-[1.3]">
-              <span className="text-sm font-semibold">Ibrahim Musa</span>
-              <span className="text-meta text-ink-3">Becoming a Freelance Developer</span>
-            </span>
-          </figcaption>
-        </figure>
+        {/* Swap for a real member's quote (with their permission) once there is one. */}
+        <div className="flex max-w-[440px] flex-col gap-4">
+          <p className="m-0 text-[26px] font-semibold leading-[1.3] tracking-[-0.01em]">
+            Decide who you want to become. Take one small step each day, alongside people going the same way.
+          </p>
+          <p className="m-0 text-sm font-semibold text-ink-3">How Becoming works</p>
+        </div>
       </aside>
     </div>
   );

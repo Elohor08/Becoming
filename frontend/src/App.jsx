@@ -99,15 +99,14 @@ const MemoryPage = lazyPage(() => import("./features/ai/MemoryPage"));
 const InsightsPage = lazyPage(() => import("./features/ai/InsightsPage"));
 const AIHistoryPage = lazyPage(() => import("./features/ai/ListPages"), "HistoryPage");
 const AISavedPage = lazyPage(() => import("./features/ai/ListPages"), "SavedPage");
+const SearchPage = lazyPage(() => import("./features/search/SearchPage"));
 import { AppPlaceholder, PublicPlaceholder } from "./pages/PlaceholderPage";
 
 // Signed in: start fetching Today straight away, while the account loads.
 if (getToken()) TodayPage.preload();
 
 // Signed-in pages not built yet. Routes follow design/BUILD-PLAN.md.
-const APP_PAGES = [
-  ["/search", "Search"],
-];
+const APP_PAGES = [];
 
 const PUBLIC_PAGES = [
   ["/privacy", "Privacy"],
@@ -199,6 +198,7 @@ export default function App() {
               <Route path="/plan/setup" element={<PlanSetupPage />} />
               <Route path="/plan/checkin" element={<PlanCheckinPage />} />
               <Route path="/plan/week" element={<PlanWeekPage />} />
+              <Route path="/search" element={<SearchPage />} />
               <Route path="/plan/quarter" element={<QuarterEndPage />} />
               <Route path="/journeys/new" element={<JourneyFormPage />} />
               <Route path="/journeys/:id" element={<JourneyDetailsPage />} />

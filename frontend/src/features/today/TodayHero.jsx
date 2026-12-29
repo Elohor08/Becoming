@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Search } from "lucide-react";
 import Landscape, { PATH_POINTS } from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
 import Avatar from "../../components/ui/Avatar";
@@ -43,6 +43,13 @@ export default function TodayHero({ name, photoId, dateLabel, statement, done = 
       <div className="absolute inset-x-[18px] top-3.5 flex items-center justify-between md:hidden">
         <SunLogo to="/home" markSize={26} textClassName="text-lg" />
         <div className="flex gap-2">
+          <Link
+            to="/search"
+            aria-label="Search"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-navy"
+          >
+            <Search size={16} strokeWidth={1.7} aria-hidden="true" />
+          </Link>
           <Link
             to="/messages"
             aria-label="Messages"

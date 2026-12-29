@@ -75,7 +75,7 @@ function PhoneHeader({ title }) {
       <header className="flex items-center gap-2.5 border-b border-line bg-white px-3 py-2.5">
         <Avatar name={user?.name} photoId={user?.photo_id} size="sm" tone="forest" />
         <h1 className="m-0 flex-1 font-display text-lg font-bold text-navy">{title}</h1>
-        <IconLinkButton to="/community/explore" label="Search people" icon={Search} ringClass="border-white" />
+        <IconLinkButton to="/search" label="Search" icon={Search} ringClass="border-white" />
         <IconLinkButton to="/notifications" label="Notifications" count={count} icon={Bell} ringClass="border-white" />
       </header>
       <nav aria-label="Community" className="overflow-x-auto border-b border-line bg-white">

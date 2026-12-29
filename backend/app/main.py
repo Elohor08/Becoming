@@ -31,6 +31,7 @@ from app.routers.circle_admin import router as circle_admin_router
 from app.routers.plan import router as plan_router
 from app.routers.shares import router as shares_router
 from app.routers.push import router as push_router
+from app.routers.search import router as search_router
 from app.routers.circle_activities import members_router as circle_events_router, router as circle_activities_router
 from app.routers.notifications import router as notifications_router
 from app.routers.reports import router as reports_router
@@ -91,6 +92,7 @@ app.include_router(circle_events_router)
 app.include_router(plan_router)
 app.include_router(shares_router)
 app.include_router(push_router)
+app.include_router(search_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(messages_router)

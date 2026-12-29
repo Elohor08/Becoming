@@ -53,6 +53,10 @@ export default function TopNav({ user, counts = {} }) {
               className="h-10 w-full rounded-full border-0 bg-white pl-9 pr-3.5 text-sm text-ink placeholder:text-ink-3"
             />
           </form>
+          {/* Tablets have no room for the box: a button opens the search page. */}
+          <span className="hidden md:flex lg:hidden">
+            <IconLinkButton to="/search" label="Search" icon={Search} />
+          </span>
           <IconLinkButton to="/messages" label="Messages" count={counts.messages} icon={MessageSquare} />
           <IconLinkButton to="/notifications" label="Notifications" count={counts.notifications} icon={Bell} />
           <Link

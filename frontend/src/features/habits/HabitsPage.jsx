@@ -10,6 +10,8 @@ import SuggestPanel from "../ai/SuggestPanel";
 import { listJourneys } from "../journeys/journeyService";
 import { localToday, parseDay } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
+import { markTicked } from "../../lib/install";
+import { isOffline, queueTick, settledTick, SYNCED_EVENT } from "../../lib/offline";
 import { HabitList, MonthGrid, WeekGrid } from "./HabitGrids";
 import {
   CARD,
@@ -121,6 +123,12 @@ export default function HabitsPage() {
     load();
   }, [load, version]);
 
+  // Ticks from while offline went through: show the server's counts.
+  useEffect(() => {
+    window.addEventListener(SYNCED_EVENT, load);
+    return () => window.removeEventListener(SYNCED_EVENT, load);
+  }, [load]);
+
   const weeks = useMemo(() => (grid ? weeksOf(grid.days) : []), [grid]);
   // Default to the week with today in it, or the first week of the month.
   useEffect(() => {
@@ -134,17 +142,51 @@ export default function HabitsPage() {
     );
   }, [grid, weeks]);
 
+  // Offline: show the tick straight away; lib/offline sends it later.
+  function tickHere(habit, date, done) {
+    setGrid((current) => {
+      const index = current.days.findIndex((d) => d.date === date);
+      if (index < 0) return current;
+      return {
+        ...current,
+        habits: current.habits.map((h) => {
+          if (h.id !== habit.id) return h;
+          const before = h.cells[index];
+          const after = done ? "done" : date === current.today ? "open" : "missed";
+          const cells = h.cells.map((c, i) => (i === index ? after : c));
+          const counts = { done: h.done, missed: h.missed, left: h.left };
+          if (before === "done") counts.done -= 1;
+          if (before === "missed") counts.missed -= 1;
+          if (before === "open") counts.left -= 1;
+          if (after === "done") counts.done += 1;
+          if (after === "missed") counts.missed += 1;
+          if (after === "open") counts.left += 1;
+          return { ...h, cells, ...counts };
+        }),
+      };
+    });
+  }
+
   async function toggle(habit, date, state) {
     const key = `${habit.id}-${date}`;
     const done = state !== "done";
+    const change = { kind: "habit", id: habit.id, date, done, was: state === "done" };
     setBusyKey(key);
     try {
+      if (navigator.onLine === false) throw new TypeError("offline");
       await (done ? tickHabit(habit.id, date) : untickHabit(habit.id, date));
+      settledTick(change);
       await load();
     } catch (err) {
-      toast.show(err.message || "That didn't save. Please try again.", {
-        tone: "error",
-      });
+      if (isOffline(err)) {
+        queueTick(change);
+        tickHere(habit, date, done);
+        if (done) markTicked();
+      } else {
+        toast.show(err.message || "That didn't save. Please try again.", {
+          tone: "error",
+        });
+      }
     } finally {
       setBusyKey(null);
     }

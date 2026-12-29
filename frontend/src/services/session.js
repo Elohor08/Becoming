@@ -15,4 +15,8 @@ export function setToken(token, { remember = true } = {}) {
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
+  // Offline ticks and the saved Today belong to whoever was signed in (lib/offline.js).
+  localStorage.removeItem("becoming_offline_ticks");
+  localStorage.removeItem("becoming_offline_today");
+  localStorage.removeItem("becoming_offline_me");
 }

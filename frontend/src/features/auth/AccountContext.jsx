@@ -5,6 +5,18 @@ import { getCurrentUser } from "./authService";
 
 const AccountContext = createContext(null);
 
+// The last account details this device saw, so Becoming still opens signed
+// in without a connection (lib/offline.js). Cleared on sign-out.
+const SAVED_ME = "becoming_offline_me";
+
+function savedMe() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVED_ME));
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Holds the signed-in person ({ name, username, email, email_verified, onboarded }).
  * `user` is null when signed out, undefined while loading.
@@ -20,6 +32,11 @@ export function AccountProvider({ children }) {
     try {
       const data = await getCurrentUser();
       setUser(data);
+      try {
+        localStorage.setItem(SAVED_ME, JSON.stringify(data));
+      } catch {
+        // Storage blocked: offline start just won't work.
+      }
       return data;
     } catch (error) {
       if (error.status === 401) {
@@ -27,14 +44,21 @@ export function AccountProvider({ children }) {
         setUser(null);
         return null;
       }
-      // Network trouble: keep whatever we had rather than signing them out.
-      setUser((current) => current ?? null);
+      // Network trouble: keep whatever we had (or what this device saw last)
+      // rather than signing them out.
+      setUser((current) => current ?? (error.status ? null : savedMe()));
       throw error;
     }
   }, []);
 
   useEffect(() => {
     if (getToken()) refresh().catch(() => {});
+    // Opened offline: check properly once the connection is back.
+    const online = () => {
+      if (getToken()) refresh().catch(() => {});
+    };
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
   }, [refresh]);
 
   // Any request that finds the sign-in has ended signs the person out here,

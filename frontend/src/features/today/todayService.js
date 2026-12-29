@@ -3,7 +3,9 @@ import { apiRequest } from "../../services/api";
 
 export const getToday = () => apiRequest("/api/today");
 
-export const tickHabit = (id) => apiRequest(`/api/habits/${id}/log`, { method: "POST", body: JSON.stringify({}) }).then(markTicked);
+// The day is sent so a tick lands on the day Today showed, even just after midnight.
+export const tickHabit = (id, date) =>
+  apiRequest(`/api/habits/${id}/log`, { method: "POST", body: JSON.stringify(date ? { date } : {}) }).then(markTicked);
 
 export const untickHabit = (id, date) => apiRequest(`/api/habits/${id}/log/${date}`, { method: "DELETE" });
 

@@ -13,6 +13,9 @@ import TodayAICard from "../ai/TodayAICard";
 import ThirtyCard from "../thirty/ThirtyCard";
 import PlanCard from "../plan/PlanCard";
 import { getToday, setTaskDone, tickHabit, untickHabit } from "./todayService";
+import { markTicked } from "../../lib/install";
+import { isOffline, queueTick, savedToday, saveToday, settledTick, SYNCED_EVENT, syncTicks, pendingTicks, withPending } from "../../lib/offline";
+import { WifiOff } from "lucide-react";
 
 /**
  * Today. Desktop: design/screens/01-home/Main.html. Phone: Mobile.html.
@@ -24,6 +27,28 @@ function localDateLabel() {
   return new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
 }
 
+function localISODate(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** "You're offline" note over a Today saved on this device. */
+function SavedNote({ at, date, dateLabel }) {
+  const when = new Date(at);
+  const time = when.toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true }).toUpperCase();
+  const sameDay = date === localISODate();
+  return (
+    <p role="status" className="m-0 flex items-start gap-2 rounded-2xl border border-[#EEDDB8] bg-[#FFFBF2] px-3.5 py-2.5 text-meta text-[#6E4210]">
+      <WifiOff size={16} strokeWidth={1.8} className="mt-0.5 flex-none" aria-hidden="true" />
+      <span>
+        {sameDay
+          ? `Showing Today as it was at ${time}.`
+          : `Showing ${dateLabel}, saved before you lost your connection.`}
+      </span>
+    </p>
+  );
+}
+
 export default function TodayPage() {
   const { user } = useAccount();
   const { openCreate, version } = useCreate();
@@ -31,20 +56,43 @@ export default function TodayPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [savedAt, setSavedAt] = useState(null); // Showing the copy kept on this device.
   const desktop = useIsDesktop();
+  const userId = user?.id;
 
   const load = useCallback(async () => {
     try {
-      setData(await getToday());
+      const fresh = await getToday();
+      if (userId) saveToday(userId, fresh);
+      setData(withPending(fresh));
+      setSavedAt(null);
       setError("");
+      if (pendingTicks().length) syncTicks();
     } catch (err) {
-      setError(err.message);
+      const saved = isOffline(err) && userId ? savedToday(userId) : null;
+      if (saved) {
+        setData(withPending(saved.data));
+        setSavedAt(saved.at);
+        setError("");
+      } else {
+        setError(err.message);
+      }
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     load();
   }, [load, version]);
+
+  // Ticks from while offline went through: show the server's own counts.
+  useEffect(() => {
+    window.addEventListener(SYNCED_EVENT, load);
+    window.addEventListener("online", load);
+    return () => {
+      window.removeEventListener(SYNCED_EVENT, load);
+      window.removeEventListener("online", load);
+    };
+  }, [load]);
 
   function updateStep(step, done) {
     setData((current) => ({
@@ -62,16 +110,25 @@ export default function TodayPage() {
     const done = !step.done;
     updateStep(step, done); // Feels instant; undone below if saving fails.
     setBusyId(key);
+    const change = { kind: step.kind, id: step.id, date: data.date, done, was: step.done };
     try {
+      if (savedAt || navigator.onLine === false) throw new TypeError("offline");
       if (step.kind === "habit") {
-        await (done ? tickHabit(step.id) : untickHabit(step.id, data.date));
+        await (done ? tickHabit(step.id, data.date) : untickHabit(step.id, data.date));
       } else {
         await setTaskDone(step.id, done);
       }
+      settledTick(change);
       load(); // Refresh the week and counts quietly.
     } catch (err) {
-      updateStep(step, step.done);
-      toast.show(err.message || "That didn't save. Please try again.", { tone: "error" });
+      if (isOffline(err)) {
+        // Kept on this device; sent when the connection comes back.
+        queueTick(change);
+        if (done) markTicked();
+      } else {
+        updateStep(step, step.done);
+        toast.show(err.message || "That didn't save. Please try again.", { tone: "error" });
+      }
     } finally {
       setBusyId(null);
     }
@@ -98,21 +155,22 @@ export default function TodayPage() {
           <>
             <div className="flex flex-col gap-3.5 md:flex-row md:flex-wrap md:items-start md:gap-7">
               <div className="flex flex-col gap-3.5 md:flex-[3_1_520px] md:gap-4">
-                {data && <TeamMessageCard />}
-                {data && <PlanCard />}
+                {savedAt && <SavedNote at={savedAt} date={data.date} dateLabel={data.date_label} />}
+                {data && !savedAt && <TeamMessageCard />}
+                {data && !savedAt && <PlanCard />}
                 {data?.nudge && <NudgeCard nudge={data.nudge} onDone={() => setData((d) => ({ ...d, nudge: null }))} />}
                 {data ? <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} /> : <StepsSkeleton />}
               </div>
               {data && (
                 <aside className="hidden flex-col gap-5 md:flex md:flex-[2_1_340px]">
                   <WeekCard week={data.week} />
-                  {desktop && <ThirtyCard />}
-                  {desktop && <TodayAICard />}
+                  {desktop && !savedAt && <ThirtyCard />}
+                  {desktop && !savedAt && <TodayAICard />}
                 </aside>
               )}
             </div>
-            {data && !desktop && <ThirtyCard />}
-            {data && !desktop && <TodayAICard />}
+            {data && !desktop && !savedAt && <ThirtyCard />}
+            {data && !desktop && !savedAt && <TodayAICard />}
             {data && <JourneyCards journeys={data.journeys} />}
           </>
         )}

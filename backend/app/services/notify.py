@@ -59,6 +59,8 @@ KINDS = {
     "event_reminder": ("events", "circles"),
     "event_message": ("events", "circles"),
     "event_cancelled": ("events", "circles"),
+    "plan_checkin": ("plan", "you"),
+    "quarter_done": ("plan", "you"),
 }
 
 # What the email says when someone chose email for these. Circle activity

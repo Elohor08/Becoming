@@ -162,6 +162,7 @@ def _milestone_card(m: dict, year: int, suggested: dict) -> dict:
         "completed_on": m.get("completed_on"),
         "quarter": planned,
         "suggested": None if planned else suggested.get(m["_id"]),
+        "carried": m.get("carried_from") is not None,
     }
 
 
@@ -413,12 +414,23 @@ def _target(h: dict) -> int:
     return 7
 
 
+async def active_plan(db, user_id, today: date) -> tuple[int, dict | None]:
+    """The plan being lived: next year's once it's saved (from November),
+    otherwise this year's, so November and December still show this year."""
+    year = plan_year(today)
+    plan = await _plan(db, user_id, year)
+    if (not plan or not plan.get("saved_at")) and year != today.year:
+        current = await _plan(db, user_id, today.year)
+        if current and current.get("saved_at"):
+            return today.year, current
+    return year, plan if plan and plan.get("saved_at") else None
+
+
 @router.get("")
 async def my_plan(user: CurrentUser, today: Today, request: Request):
     db = request.app.state.db
-    year = plan_year(today)
-    plan = await _plan(db, user["_id"], year)
-    if not plan or not plan.get("saved_at"):
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
         return {"year": year, "saved": False}
     material = await _material(db, user, year, today)
     by_id = {j["id"]: j for j in material["journeys"]}
@@ -459,7 +471,14 @@ async def my_plan(user: CurrentUser, today: Today, request: Request):
     q_start = date(year, (q - 1) * 3 + 1, 1)
     in_q = [m for j in focus for m in j["milestones"] if m["quarter"] == q]
     checkin = next_checkin(year, today)
+    month = checkin_month(year, today)
+    done_checkin = await db.plan_checkins.find_one({"owner_id": user["_id"], "month": month}) if month else None
+    closed = plan.get("closed_quarters", [])
+    ready = q - 1 if started and q > 1 and (q - 1) not in closed and (today - q_start).days <= 31 else None
     return {
+        "checkin_ready": month,
+        "checkin_done": bool(done_checkin),
+        "quarter_ready": ready,
         "year": year,
         "saved": True,
         "today": iso(today),
@@ -480,3 +499,302 @@ async def my_plan(user: CurrentUser, today: Today, request: Request):
         "next_checkin": iso(checkin),
         "checkin_month": (checkin.replace(day=1) - timedelta(days=1)).strftime("%B"),
     }
+
+
+# --- Monthly check-in ------------------------------------------------------------
+
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+ORDINAL = {1: "1st", 2: "2nd", 3: "3rd"}
+
+
+def checkin_month(year: int, today: date) -> str | None:
+    """The month a check-in looks back at: last month in the first week of a
+    month, otherwise this month so far. None before the plan's year starts."""
+    day = today.replace(day=1) - timedelta(days=1) if today.day <= 7 else today
+    if day.year < year or today < date(year, 1, 1):
+        return None
+    if day.year > year:
+        day = date(year, 12, 1)
+    return f"{day:%Y-%m}"
+
+
+def _month_window(month: str, today: date) -> tuple[date, date]:
+    y, m = int(month[:4]), int(month[5:])
+    start = date(y, m, 1)
+    end = (date(y + (m == 12), m % 12 + 1, 1) - timedelta(days=1))
+    return start, min(end, today)
+
+
+def _scheduled(h: dict, start: date, end: date) -> int:
+    begin = max(start, _date(h.get("start_date")) or start)
+    if begin > end:
+        return 0
+    days = (end - begin).days + 1
+    if h.get("frequency") == "weekly":
+        return max(1, round((h.get("times_per_week") or 1) * days / 7))
+    return sum(1 for i in range(days) if scheduled_on({**h, "paused": False}, begin + timedelta(days=i)))
+
+
+async def _focus_habits(db, user_id, plan: dict) -> list[dict]:
+    ids = plan.get("focus_ids", [])
+    return [h async for h in db.habits.find({"owner_id": user_id, "archived": False, "journey_id": {"$in": ids}}).sort("created_at", 1)] if ids else []
+
+
+def _lighter_day(h: dict, ticks: set) -> int | None:
+    """For "make it lighter": the scheduled day ticked least often."""
+    days = h.get("days", [])
+    if h.get("frequency") != "days" or len(days) < 2:
+        return None
+    counts = {d: sum(1 for t in ticks if date.fromisoformat(t).weekday() == d) for d in days}
+    return min(days, key=lambda d: (counts[d], -d))
+
+
+async def _checkin_facts(db, user: dict, year: int, plan: dict, month: str, today: date) -> dict:
+    start, end = _month_window(month, today)
+    habits = await _focus_habits(db, user["_id"], plan)
+    ticks = await done_dates(db, [h["_id"] for h in habits], start, end)
+    rows = []
+    for h in habits:
+        target = _scheduled(h, start, end)
+        got = ticks.get(h["_id"], set())
+        rows.append({"habit": h, "target": target, "done": min(len(got), target) if target else len(got), "ticks": got})
+    done = sum(r["done"] for r in rows)
+    target = sum(r["target"] for r in rows)
+    # Whole weeks (Monday to Sunday) inside the month, and how many were on track.
+    weeks = on_track = 0
+    monday = start + timedelta(days=(7 - start.weekday()) % 7)
+    while monday + timedelta(days=6) <= end:
+        sunday = monday + timedelta(days=6)
+        want = sum(_scheduled(r["habit"], monday, sunday) for r in rows)
+        got = sum(min(sum(1 for t in r["ticks"] if iso(monday) <= t <= iso(sunday)), _scheduled(r["habit"], monday, sunday)) for r in rows)
+        weeks += 1
+        on_track += 1 if want and got >= 0.8 * want else 0
+        monday += timedelta(days=7)
+    showed = len({t for r in rows for t in r["ticks"]})
+    focus = plan.get("focus_ids", [])
+    reached = [m async for m in db.milestones.find({"owner_id": user["_id"], "journey_id": {"$in": focus}, "completed_on": {"$gte": iso(start), "$lte": iso(end)}})] if focus else []
+    return {"rows": rows, "done": done, "target": target, "weeks": weeks, "on_track": on_track, "showed": showed, "reached": reached, "start": start, "end": end}
+
+
+def _summary(facts: dict, month_name: str, quarter: dict) -> str:
+    rated = [r for r in facts["rows"] if r["target"] >= 2]
+    parts = []
+    if rated:
+        best = max(rated, key=lambda r: r["done"] / r["target"])
+        worst = min(rated, key=lambda r: r["done"] / r["target"])
+        if best["done"] / best["target"] >= 0.7:
+            parts.append(f"Your {best['habit']['title']} held strong ({best['done']} of {best['target']}).")
+        if worst is not best and worst["done"] / worst["target"] < 0.6:
+            parts.append(f"{worst['habit']['title']} slipped ({worst['done']} of {worst['target']}).")
+    elif not facts["rows"]:
+        parts.append(f"No weekly actions in {month_name} yet.")
+    if quarter["total"]:
+        parts.append(f"{quarter['done']} of {quarter['total']} Q{quarter['q']} {'milestone' if quarter['total'] == 1 else 'milestones'} reached, with {quarter['weeks_left']} {'week' if quarter['weeks_left'] == 1 else 'weeks'} left in Q{quarter['q']}.")
+    return " ".join(parts) or f"A quiet {month_name}. One small step a week is enough to get going again."
+
+
+async def _focus_cards(db, user: dict, year: int, plan: dict, today: date) -> tuple[list[dict], list[dict]]:
+    material = await _material(db, user, year, today)
+    by_id = {j["id"]: j for j in material["journeys"]}
+    focus = [by_id[str(i)] for i in plan.get("focus_ids", []) if str(i) in by_id]
+    later = [by_id[str(i)] for i in plan.get("later_ids", []) if str(i) in by_id]
+    return focus, later
+
+
+class Adjustment(BaseModel):
+    kind: str = Field(pattern=r"^(lighter|move|bring|add_action)$")
+    id: str | None = None
+
+
+class CheckinInput(BaseModel):
+    month: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
+    worked: str | None = Field(default=None, max_length=2000)
+    blocked: str | None = Field(default=None, max_length=2000)
+    adjustments: list[Adjustment] = Field(default_factory=list, max_length=10)
+
+    @field_validator("worked", "blocked")
+    @classmethod
+    def tidy(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
+@router.get("/checkin")
+async def get_checkin(user: CurrentUser, today: Today, request: Request, month: str | None = None):
+    db = request.app.state.db
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Save your plan first.")
+    month = month if month and re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month) and month <= f"{today:%Y-%m}" and month.startswith(str(year)) else checkin_month(year, today)
+    if not month:
+        return {"year": year, "available": False, "first": iso(first_saturday(year, 2))}
+    facts = await _checkin_facts(db, user, year, plan, month, today)
+    m = int(month[5:])
+    month_name = MONTH_NAMES[m - 1]
+    focus, later = await _focus_cards(db, user, year, plan, today)
+    q = current_quarter(year, today)
+    q_ms = [{**ms, "scene": j["scene"]} for j in focus for ms in j["milestones"] if ms["quarter"] == q]
+    q_end = quarter_end(year, q)
+    quarter = {"q": q, "done": sum(1 for x in q_ms if x["done"]), "total": len(q_ms), "weeks_left": max(0, (q_end - today).days // 7)}
+
+    offers = []
+    rated = [r for r in facts["rows"] if r["target"] >= 2 and r["done"] / r["target"] < 0.6]
+    for r in sorted(rated, key=lambda r: r["done"] / r["target"])[:1]:
+        drop = _lighter_day(r["habit"], r["ticks"])
+        if drop is not None:
+            n = len(r["habit"]["days"])
+            offers.append({"kind": "lighter", "id": str(r["habit"]["_id"]), "title": f"Make {r['habit']['title']} lighter", "detail": f"{n} days → {n - 1} a week (no more {DAY_NAMES[drop]}s)"})
+    if q < 4:
+        for x in [x for x in q_ms if not x["done"]][:2]:
+            offers.append({"kind": "move", "id": x["id"], "title": f"Move \u201c{x['title']}\u201d to Q{q + 1}", "detail": "If it needs more time"})
+    for j in later[:2]:
+        n = len(focus) + 1
+        offers.append({"kind": "bring", "id": j["id"], "title": f"Bring {j['title']} into the plan", "detail": f"It would become your {ORDINAL.get(n, f'{n}th')} focus journey"})
+    offers.append({"kind": "add_action", "id": None, "title": "Add a weekly action", "detail": "For any focus journey"})
+
+    saved = await db.plan_checkins.find_one({"owner_id": user["_id"], "month": month})
+    next_month = MONTH_NAMES[m % 12]
+    reached = facts["reached"]
+    return {
+        "year": year,
+        "available": True,
+        "month": month,
+        "month_name": month_name,
+        "next_month": next_month,
+        "today": iso(today),
+        "tiles": {
+            "actions": {"done": facts["done"], "target": facts["target"]},
+            "milestones": {"count": len(reached), "titles": [x["title"] for x in reached][:3]},
+            "weeks": {"on_track": facts["on_track"], "total": facts["weeks"]},
+            "showed_up": facts["showed"],
+        },
+        "summary": _summary(facts, month_name, quarter),
+        "quarter": {**quarter, "milestones": [{k: x[k] for k in ("id", "title", "scene", "done", "due_date")} for x in q_ms]},
+        "offers": offers,
+        "saved": {"worked": saved.get("worked"), "blocked": saved.get("blocked"), "adjustments": saved.get("adjustments", []), "saved_at": saved["created_at"]} if saved else None,
+    }
+
+
+@router.post("/checkin")
+async def save_checkin(data: CheckinInput, user: CurrentUser, today: Today, request: Request):
+    db = request.app.state.db
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Save your plan first.")
+    if not data.month.startswith(str(year)) or data.month > f"{today:%Y-%m}":
+        raise HTTPException(status_code=422, detail="Check in on a month of this year's plan that has started.")
+    q = current_quarter(year, today)
+    changed = 0
+    applied = []
+    for adj in data.adjustments:
+        if adj.kind == "lighter" and adj.id:
+            habit = await db.habits.find_one({"_id": object_id(adj.id, "habit"), "owner_id": user["_id"]})
+            if not habit:
+                raise HTTPException(status_code=404, detail="We couldn't find that habit.")
+            start, end = _month_window(data.month, today)
+            ticks = (await done_dates(db, [habit["_id"]], start, end)).get(habit["_id"], set())
+            drop = _lighter_day(habit, ticks)
+            if drop is not None:
+                await db.habits.update_one({"_id": habit["_id"]}, {"$set": {"days": [d for d in habit["days"] if d != drop]}})
+                changed += 1
+                applied.append({"kind": "lighter", "id": adj.id, "dropped": drop})
+        elif adj.kind == "move" and adj.id and q < 4:
+            ms = await db.milestones.find_one({"_id": object_id(adj.id, "milestone"), "owner_id": user["_id"], "completed_on": None})
+            if ms:
+                await db.milestones.update_one({"_id": ms["_id"]}, {"$set": {"quarter": q + 1, "quarter_year": year, "due_date": iso(quarter_end(year, q + 1))}})
+                applied.append({"kind": "move", "id": adj.id, "to": q + 1})
+        elif adj.kind == "bring" and adj.id:
+            jid = object_id(adj.id, "journey")
+            if jid in plan.get("later_ids", []):
+                plan["later_ids"] = [i for i in plan["later_ids"] if i != jid]
+                plan["focus_ids"] = [*plan.get("focus_ids", []), jid]
+                await db.year_plans.update_one({"_id": plan["_id"]}, {"$set": {"later_ids": plan["later_ids"], "focus_ids": plan["focus_ids"]}})
+                applied.append({"kind": "bring", "id": adj.id})
+        elif adj.kind == "add_action":
+            applied.append({"kind": "add_action"})
+    now = datetime.now(timezone.utc)
+    await db.plan_checkins.update_one(
+        {"owner_id": user["_id"], "month": data.month},
+        {"$set": {"year": year, "worked": data.worked, "blocked": data.blocked, "adjustments": applied, "date": iso(today), "updated_at": now}, "$setOnInsert": {"created_at": now}},
+        upsert=True,
+    )
+    return {"month": data.month, "changed_habits": changed, "applied": applied}
+
+
+# --- End of quarter ----------------------------------------------------------------
+
+
+class CloseInput(BaseModel):
+    carry: list[str] = Field(default_factory=list, max_length=60)
+
+
+def _quarter_start(year: int, q: int) -> date:
+    return date(year, (q - 1) * 3 + 1, 1)
+
+
+@router.get("/quarter")
+async def quarter_review(user: CurrentUser, today: Today, request: Request, q: int | None = None):
+    db = request.app.state.db
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Save your plan first.")
+    now_q = current_quarter(year, today)
+    closed = plan.get("closed_quarters", [])
+    if q is None or not 1 <= q <= 4:
+        q = now_q - 1 if now_q > 1 and (now_q - 1) not in closed and (today - _quarter_start(year, now_q)).days <= 31 else now_q
+    start, end = _quarter_start(year, q), quarter_end(year, q)
+    focus, _ = await _focus_cards(db, user, year, plan, today)
+    reached, open_ = [], []
+    for j in focus:
+        for ms in j["milestones"]:
+            if ms["quarter"] != q:
+                continue
+            row = {"id": ms["id"], "title": ms["title"], "scene": j["scene"], "journey": j["title"], "due_date": ms["due_date"], "completed_on": ms["completed_on"]}
+            if ms["done"]:
+                due = _date(ms["due_date"]) or end
+                done_on = _date(ms["completed_on"])
+                row["weeks_early"] = max(0, (due - done_on).days // 7) if done_on else 0
+                reached.append(row)
+            else:
+                open_.append(row)
+    habits = await _focus_habits(db, user["_id"], plan)
+    ticks = await done_dates(db, [h["_id"] for h in habits], start, min(end, today))
+    nxt = q + 1 if q < 4 else None
+    up_next = []
+    if nxt:
+        for j in focus:
+            for ms in j["milestones"]:
+                if ms["quarter"] == nxt and not ms["done"]:
+                    up_next.append({"id": ms["id"], "title": ms["title"], "scene": j["scene"], "carried": ms["carried"]})
+    return {
+        "year": year,
+        "quarter": q,
+        "ended": today > end,
+        "closed": q in closed,
+        "reached": reached,
+        "open": open_,
+        "actions_done": sum(len(t) for t in ticks.values()),
+        "next": nxt,
+        "up_next": up_next,
+    }
+
+
+@router.post("/quarter/{q}/close")
+async def close_quarter(q: int, data: CloseInput, user: CurrentUser, today: Today, request: Request):
+    """"Start Q2": carry what wasn't reached, and mark the quarter done."""
+    db = request.app.state.db
+    if not 1 <= q <= 4:
+        raise HTTPException(status_code=404, detail="We couldn't find that quarter.")
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
+        raise HTTPException(status_code=404, detail="Save your plan first.")
+    carried = 0
+    if q < 4:
+        for raw in dict.fromkeys(data.carry):
+            ms = await db.milestones.find_one({"_id": object_id(raw, "milestone"), "owner_id": user["_id"], "quarter": q, "quarter_year": year, "completed_on": None})
+            if ms:
+                await db.milestones.update_one({"_id": ms["_id"]}, {"$set": {"quarter": q + 1, "due_date": iso(quarter_end(year, q + 1)), "carried_from": q}})
+                carried += 1
+    closed = sorted({*plan.get("closed_quarters", []), q})
+    await db.year_plans.update_one({"_id": plan["_id"]}, {"$set": {"closed_quarters": closed}})
+    return {"quarter": q, "carried": carried}

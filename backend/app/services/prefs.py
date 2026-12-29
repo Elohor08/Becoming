@@ -22,6 +22,7 @@ NOTIFICATION_KEYS = [
     "accountability",  # Accountability check-ins
     "challenges",  # Challenge check-in prompts
     "events",  # Circle events you registered for: the day before and an hour before
+    "plan",  # Year plan: the monthly check-in and the end of a quarter
     "comments",  # Replies to you
     "encouragements",  # Encouragements from people
     "followers",  # New followers

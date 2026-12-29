@@ -27,7 +27,8 @@ from app.services.owned import object_id
 router = APIRouter(prefix="/api/timeline", tags=["Timeline"])
 
 STREAK_MARKS = [7, 14, 21, 30, 50, 100, 200, 365]
-TYPES = ["milestone", "goal_completed", "habit_streak", "journey_started", "journey_completed", "journal_highlight"]
+TYPES = ["milestone", "goal_completed", "habit_streak", "journey_started", "journey_completed", "journal_highlight", "plan_checkin"]
+MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 RANGES = {"30d": 30, "90d": 90, "year": 365}
 
 
@@ -166,6 +167,22 @@ async def build_items(db, user: dict, today: date) -> tuple[list[dict], dict]:
                 "entry_id": str(entry["_id"]),
                 "private": True,
                 **journey_bits(entry.get("journey_id")),
+            }
+        )
+
+    # Year plan check-ins: a private entry with the month only, never the answers.
+    async for c in db.plan_checkins.find({"owner_id": owner}):
+        items.append(
+            {
+                "id": f"checkin-{c['_id']}",
+                "type": "plan_checkin",
+                "date": c.get("date") or c["month"] + "-28",
+                "title": f"{MONTH_NAMES[int(c['month'][5:]) - 1]} check-in",
+                "month": c["month"],
+                "private": True,
+                "journey_id": None,
+                "journey_title": None,
+                "category": None,
             }
         )
 

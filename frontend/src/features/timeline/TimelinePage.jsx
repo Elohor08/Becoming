@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronRight, Download, Flag, Flame, Lock, Paperclip, Route, SlidersHorizontal, Target, Trophy } from "lucide-react";
+import { BookOpen, CalendarCheck, ChevronRight, Download, Flag, Flame, Lock, Paperclip, Route, SlidersHorizontal, Target, Trophy } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Checkbox, Dialog, EmptyState, LoadError, Select, Skeleton } from "../../components/ui";
 import { CATEGORIES } from "../../lib/categories";
@@ -26,6 +26,7 @@ const TYPES = {
   journey_started: { label: "Journey started", icon: Route, dot: "bg-sand text-ink-2", link: "Open journey" },
   journey_completed: { label: "Journey completed", icon: Trophy, dot: "bg-coral text-white", link: "Open journey" },
   journal_highlight: { label: "Journal highlight", icon: BookOpen, dot: "bg-[#F6EBD5] text-[#A16207]", link: "Open entry" },
+  plan_checkin: { label: "Monthly check-in", icon: CalendarCheck, dot: "bg-[#FDF0D5] text-[#6E4210]", link: "Open check-in" },
 };
 const ALL_TYPES = Object.keys(TYPES);
 const TYPE_FILTERS = [
@@ -34,6 +35,7 @@ const TYPE_FILTERS = [
   { label: "Habit streaks", types: ["habit_streak"] },
   { label: "Journeys started and completed", types: ["journey_started", "journey_completed"] },
   { label: "Journal highlights", types: ["journal_highlight"], hint: "Visible only to you" },
+  { label: "Monthly check-ins", types: ["plan_checkin"], hint: "Visible only to you" },
 ];
 const CHIPS = [
   { label: "All", types: ALL_TYPES },
@@ -56,6 +58,7 @@ function itemLink(item) {
   if (item.type === "milestone" || item.type === "goal_completed") return item.goal_id && `/goals/${item.goal_id}`;
   if (item.type === "habit_streak") return `/habits/${item.habit_id}`;
   if (item.type === "journal_highlight") return `/journal/${item.entry_id}`;
+  if (item.type === "plan_checkin") return `/plan/checkin?month=${item.month}`;
   return item.journey_id && `/journeys/${item.journey_id}`;
 }
 

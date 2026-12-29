@@ -275,6 +275,35 @@ async def _events(m: Member) -> None:
         )
 
 
+async def _plan(m: Member) -> None:
+    """Year plan: the monthly check-in on the first Saturday of a month (from
+    February), and the end of a quarter on the first day of the next."""
+    from app.routers.plan import active_plan, current_quarter, first_saturday
+
+    if not _due(m.local, NINE):
+        return
+    year, plan = await active_plan(m.db, m.user["_id"], m.today)
+    if not plan or m.today.year != year:
+        return
+    last = m.today.replace(day=1) - timedelta(days=1)
+    if plan.get("monthly_checkin", True) and m.today.month > 1 and m.today == first_saturday(year, m.today.month):
+        month = f"{last:%Y-%m}"
+        done = await m.db.plan_checkins.find_one({"owner_id": m.user["_id"], "month": month})
+        if not done and await m.once(f"plan_checkin:{month}"):
+            name = MONTHS[last.month - 1]
+            await m.send(
+                "plan", "plan_checkin", link="/plan/checkin", subject=f"Your {name} check-in",
+                line=f"15 minutes to look back at {name} and adjust your plan.", extra={"month": name},
+            )
+    q = current_quarter(year, m.today)
+    if q > 1 and m.today == date(year, (q - 1) * 3 + 1, 1) and (q - 1) not in plan.get("closed_quarters", []):
+        if await m.once(f"quarter_done:{year}:{q - 1}"):
+            await m.send(
+                "plan", "quarter_done", link="/plan/quarter", subject=f"Quarter {q - 1} is done",
+                line=f"A quarter of your year, walked. See what you reached and start Q{q}.", extra={"quarter": q - 1, "next": q},
+            )
+
+
 async def _circle_digest(m: Member) -> None:
     """Email only: the in-app list already shows replies as they happen."""
     choice = m.notifications["circles"]
@@ -386,7 +415,7 @@ async def run(db, now: datetime | None = None) -> dict:
         if is_paused(m.general, m.today):
             continue
         members += 1
-        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges"), (_events, "events"), (_becoming, "becoming")):
+        for kind, setting in ((_habits, "reminders"), (_deadlines, "deadlines"), (_weekly, "weekly_summary"), (_monthly, "monthly_review"), (_challenges, "challenges"), (_events, "events"), (_plan, "plan"), (_becoming, "becoming")):
             if m.on(setting):
                 await kind(m)
         await _circle_digest(m)

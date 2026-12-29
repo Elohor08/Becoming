@@ -44,6 +44,9 @@ LOOK.event_new = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_reminder = { icon: CalendarClock, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_message = { icon: MessageSquare, tone: "bg-[#E3EEF9] text-[#1F4E8C]" };
 LOOK.event_cancelled = { icon: CalendarX, tone: "bg-sand text-ink-2" };
+// Year plan (Step 30).
+LOOK.plan_checkin = { icon: NotebookPen, tone: "bg-[#FDF0D5] text-[#6E4210]" };
+LOOK.quarter_done = { icon: Flag, tone: "bg-[#FDF0D5] text-[#6E4210]" };
 // From the Becoming team (Step 23).
 LOOK.role_invite = { icon: Shield, tone: "bg-[#FBE3D3] text-[#8A2F0A]" };
 LOOK.team_warning = { icon: Shield, tone: "bg-[#FDE2E0] text-[#B42318]" };
@@ -189,6 +192,18 @@ function Message({ n }) {
       return (
         <>
           Day {n.extra?.day} of <B>{n.extra?.title}</B>: check in when you&rsquo;ve done today&rsquo;s step
+        </>
+      );
+    case "plan_checkin":
+      return (
+        <>
+          <B>Your {n.extra?.month} check-in is ready.</B> 15 minutes to look back and adjust your plan.
+        </>
+      );
+    case "quarter_done":
+      return (
+        <>
+          <B>Quarter {n.extra?.quarter} is done.</B> See what you reached and start Q{n.extra?.next}.
         </>
       );
     case "circle_announcement":

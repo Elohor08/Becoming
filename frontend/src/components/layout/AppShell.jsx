@@ -31,7 +31,7 @@ function Shell() {
   const { pathname, search } = useLocation();
   const ownPhoneHeader = pathname === "/home" || /^\/(journeys|goals\/|habits|tasks|journal|u\/|profile\/edit|my-becoming|thirty-days|showing-up|timeline|settings|vision|community|notifications|messages|companion|plan)/.test(pathname);
   // The journal editor puts its formatting bar where the bottom navigation sits.
-  const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname) || /^\/companion\/c\//.test(pathname) || (pathname === "/journeys/new" && search.includes("ai=1")) || pathname === "/plan/setup";
+  const hideBottomNav = /^\/(journal|messages)\/.+/.test(pathname) || /^\/companion\/c\//.test(pathname) || (pathname === "/journeys/new" && search.includes("ai=1")) || pathname === "/plan/setup" || pathname === "/plan/checkin";
 
   return (
     <CreateProvider>

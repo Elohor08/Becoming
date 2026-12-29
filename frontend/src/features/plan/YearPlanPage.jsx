@@ -64,6 +64,16 @@ export default function YearPlanPage() {
         </Link>
       </p>
 
+      {plan.quarter_ready && (
+        <Link to={`/plan/quarter?q=${plan.quarter_ready}`} className="flex items-center justify-between gap-3 rounded-[18px] bg-[#FDF0D5] px-4 py-3.5 text-navy no-underline hover:no-underline md:px-5">
+          <span className="flex flex-col">
+            <span className="text-[15px] font-semibold">Quarter {plan.quarter_ready} is done.</span>
+            <span className="text-[13px] text-ink-2">See what you reached and carry anything open into Q{plan.quarter_ready + 1}.</span>
+          </span>
+          <span className="flex-none text-sm font-semibold">Look back</span>
+        </Link>
+      )}
+
       <div className="hidden md:block">
         <VisionChips year={plan.year} vision={plan.vision} />
       </div>
@@ -140,6 +150,11 @@ export default function YearPlanPage() {
               <>
                 <h2 className="m-0 font-display text-[22px] font-bold tracking-[-0.02em] text-cream">Next: {dayMonth(plan.next_checkin)}</h2>
                 <p className="m-0 text-sm text-[#E9E2DA]">15 minutes to look back at {plan.checkin_month} and adjust.</p>
+                {plan.checkin_ready && (
+                  <Button to={`/plan/checkin?month=${plan.checkin_ready}`} variant="light" size="sm" className="mt-1 self-start">
+                    {plan.checkin_done ? "See your check-in" : Number(plan.today.slice(8)) <= 7 ? "Open check-in" : "Start early"}
+                  </Button>
+                )}
               </>
             ) : (
               <p className="m-0 text-sm text-[#E9E2DA]">Monthly check-ins are off. Turn them on in Edit plan.</p>

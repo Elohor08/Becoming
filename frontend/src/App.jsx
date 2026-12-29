@@ -19,6 +19,8 @@ import JourneyFormPage from "./features/journeys/JourneyFormPage";
 import JourneysPage from "./features/journeys/JourneysPage";
 import YearPlanPage from "./features/plan/YearPlanPage";
 import PlanSetupPage from "./features/plan/PlanSetupPage";
+import PlanCheckinPage from "./features/plan/PlanCheckinPage";
+import QuarterEndPage from "./features/plan/QuarterEndPage";
 import TodayPage from "./features/today/TodayPage";
 import HabitDetailsPage from "./features/habits/HabitDetailsPage";
 import HabitsPage from "./features/habits/HabitsPage";
@@ -179,6 +181,8 @@ export default function App() {
               <Route path="/journeys" element={<JourneysPage />} />
               <Route path="/plan" element={<YearPlanPage />} />
               <Route path="/plan/setup" element={<PlanSetupPage />} />
+              <Route path="/plan/checkin" element={<PlanCheckinPage />} />
+              <Route path="/plan/quarter" element={<QuarterEndPage />} />
               <Route path="/journeys/new" element={<JourneyFormPage />} />
               <Route path="/journeys/:id" element={<JourneyDetailsPage />} />
               <Route path="/journeys/:id/edit" element={<JourneyFormPage key="edit" />} />

@@ -9,7 +9,7 @@ seconds while a chat is open, every 30 seconds otherwise). Live delivery over
 WebSockets, "typing…" and push alerts come later.
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.deps import CurrentUser
 from app.routers.reports import REASONS
 from app.routers.uploads import owned_upload
+from app.services import push
 from app.services.blocks import blocked_ids, is_blocked
 from app.services.messaging import (
     DAILY_NEW_CHATS,
@@ -133,7 +134,30 @@ async def _deliver(db, convo: dict, sender: dict, kind: str, body: str | None, e
         await db.conversation_members.update_one(
             {"_id": their["_id"]}, {"$set": {"archived": False, "last_at": now}, "$inc": {"unread": 1}}
         )
+        await _alert(db, convo, sender, their, preview, now)
     return doc
+
+
+# Someone with the chat open asks for new messages every few seconds, which
+# marks it read; if that happened this recently, they're reading it now.
+READING = timedelta(seconds=20)
+
+
+async def _alert(db, convo: dict, sender: dict, their: dict, preview: str, now: datetime) -> None:
+    """A push to the other person's phones and computers (Settings →
+    Messages), unless the chat is muted or they're looking at it."""
+    if their.get("muted") or not push.configured():
+        return
+    read_at = their.get("read_at")
+    if read_at is not None and (read_at if read_at.tzinfo else read_at.replace(tzinfo=timezone.utc)) > now - READING:
+        return
+    name = sender.get("name") or "Someone"
+    count = (their.get("unread") or 0) + 1
+    if their.get("status") == "request":
+        title = f"{name} wants to message you"
+    else:
+        title = name if count == 1 else f"{name} · {count} new messages"
+    await push.push(db, their["user_id"], "messages", title, preview, f"/messages/{convo['_id']}", tag=f"message:{convo['_id']}", now=now)
 
 
 class Content(BaseModel):

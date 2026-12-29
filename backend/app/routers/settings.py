@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from app.auth import password_hasher
 from app.deps import CurrentUser
 from app.services import media
-from app.services.prefs import NOTIFICATION_KEYS, WHEN, merge
+from app.services.prefs import NOTIFICATION_KEYS, PUSH_ONLY, WHEN, merge
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
@@ -155,6 +155,8 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
             chosen = data.notifications[key].model_dump()
             if key not in WHEN or chosen["when"] not in WHEN[key]:
                 chosen["when"] = WHEN[key][0] if key in WHEN else None
+            if key in PUSH_ONLY:
+                chosen.update(in_app=False, email=False)
             notifications[key] = chosen
     values = {"privacy": privacy, "notifications": notifications, "updated_at": datetime.now(timezone.utc)}
     if data.general is not None:

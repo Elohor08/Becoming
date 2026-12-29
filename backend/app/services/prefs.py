@@ -3,8 +3,9 @@ screens/11-engagement-for-members/NotificationPrefs).
 
 Per kind of message: in-app on/off, email on/off, push on/off (only reaches
 devices the member turned push on for; services/push.py) and, for a few, when.
-General: quiet hours (no email in that window; it waits), pause everything
-(no reminders or emails until a date), one daily email summary, and
+"messages" is push only: messages have their own inbox and unread count.
+General: quiet hours (no email in that window; it waits, and no push), pause
+everything (no reminders, emails or push until a date), one daily email summary, and
 "unsubscribe from all non-essential email". Security and account emails
 (verification, password reset) never go through here.
 """
@@ -28,7 +29,11 @@ NOTIFICATION_KEYS = [
     "encouragements",  # Encouragements from people
     "followers",  # New followers
     "becoming",  # Encouragement from Becoming (engagement.py): at most 2 a week
+    "messages",  # New direct messages and message requests (push only)
 ]
+
+# Only reach people by push; in-app and email stay off.
+PUSH_ONLY = {"messages"}
 
 # When it comes, for the few that offer a choice. First is the default.
 WHEN = {
@@ -39,7 +44,8 @@ WHEN = {
 
 EMAIL_ON = {"deadlines", "weekly_summary", "monthly_review", "becoming"}
 DEFAULT_NOTIFICATIONS = {
-    key: {"in_app": True, "email": key in EMAIL_ON, "push": True, "when": WHEN[key][0] if key in WHEN else None} for key in NOTIFICATION_KEYS
+    key: {"in_app": key not in PUSH_ONLY, "email": key in EMAIL_ON, "push": True, "when": WHEN[key][0] if key in WHEN else None}
+    for key in NOTIFICATION_KEYS
 }
 DEFAULT_GENERAL = {
     "quiet_on": True,
@@ -59,6 +65,8 @@ def merge(saved: dict | None) -> tuple[dict, dict]:
         mine = {**DEFAULT_NOTIFICATIONS[key], **((saved.get("notifications") or {}).get(key) or {})}
         if key in WHEN and mine.get("when") not in WHEN[key]:
             mine["when"] = WHEN[key][0]
+        if key in PUSH_ONLY:
+            mine.update(in_app=False, email=False)
         notifications[key] = mine
     general = {**DEFAULT_GENERAL, **(saved.get("general") or {})}
     return notifications, general

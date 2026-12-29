@@ -47,6 +47,8 @@ const ROWS = [
   { key: "comments", title: "Replies to you", description: "On your posts and comments", fixed: "As they happen", people: true },
   { key: "encouragements", title: "Encouragements from people", description: "When someone encourages your post", fixed: "As they happen" },
   { key: "followers", title: "New followers", description: "When someone follows you", fixed: "As they happen" },
+  // Messages have their own inbox and unread count, so they only add push.
+  { key: "messages", title: "Messages", description: "New messages and message requests", fixed: "As they happen", pushOnly: true },
 ];
 
 const PAUSES = [
@@ -153,12 +155,16 @@ function WhatReachesYou({ settings, setChannel, desktop, pushReady }) {
                 <When row={row} value={n[row.key].when} onChange={(v) => setChannel(row.key, "when", v)} small />
               </div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Chip on={n[row.key].in_app} onChange={(v) => setChannel(row.key, "in_app", v)} label={`${row.title}: in-app`}>
-                  In-app
-                </Chip>
-                <Chip on={n[row.key].email && !settings.general.email_off} disabled={settings.general.email_off} onChange={(v) => setChannel(row.key, "email", v)} label={`${row.title}: email`}>
-                  Email
-                </Chip>
+                {!row.pushOnly && (
+                  <>
+                    <Chip on={n[row.key].in_app} onChange={(v) => setChannel(row.key, "in_app", v)} label={`${row.title}: in-app`}>
+                      In-app
+                    </Chip>
+                    <Chip on={n[row.key].email && !settings.general.email_off} disabled={settings.general.email_off} onChange={(v) => setChannel(row.key, "email", v)} label={`${row.title}: email`}>
+                      Email
+                    </Chip>
+                  </>
+                )}
                 <Chip on={pushReady && n[row.key].push} disabled={!pushReady} onChange={(v) => setChannel(row.key, "push", v)} label={pushLabel(row)}>
                   Push
                 </Chip>
@@ -194,17 +200,25 @@ function WhatReachesYou({ settings, setChannel, desktop, pushReady }) {
               <td className="px-3 py-3.5">
                 <When row={row} value={n[row.key].when} onChange={(v) => setChannel(row.key, "when", v)} />
               </td>
-              <td className="px-2 py-3.5 text-center">
-                <Toggle on={n[row.key].in_app} onChange={(v) => setChannel(row.key, "in_app", v)} label={`${row.title}: in-app`} />
-              </td>
-              <td className="px-2 py-3.5 text-center">
-                <Toggle
-                  on={n[row.key].email && !settings.general.email_off}
-                  disabled={settings.general.email_off}
-                  onChange={(v) => setChannel(row.key, "email", v)}
-                  label={`${row.title}: email`}
-                />
-              </td>
+              {row.pushOnly ? (
+                <td colSpan={2} className="px-2 py-3.5 text-center text-xs text-ink-3">
+                  In your inbox
+                </td>
+              ) : (
+                <>
+                  <td className="px-2 py-3.5 text-center">
+                    <Toggle on={n[row.key].in_app} onChange={(v) => setChannel(row.key, "in_app", v)} label={`${row.title}: in-app`} />
+                  </td>
+                  <td className="px-2 py-3.5 text-center">
+                    <Toggle
+                      on={n[row.key].email && !settings.general.email_off}
+                      disabled={settings.general.email_off}
+                      onChange={(v) => setChannel(row.key, "email", v)}
+                      label={`${row.title}: email`}
+                    />
+                  </td>
+                </>
+              )}
               <td className="px-2 py-3.5 text-center">
                 <Toggle on={pushReady && n[row.key].push} disabled={!pushReady} onChange={(v) => setChannel(row.key, "push", v)} label={pushLabel(row)} />
               </td>

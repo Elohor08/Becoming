@@ -5,8 +5,8 @@ Settings → Notifications; the browser hands us a "subscription", which we
 keep in push_subscriptions. When something they want by push happens, each of
 their devices gets a short title and line, and tapping it opens the page.
 
-Nothing is sent during their quiet hours (it isn't saved for later: the
-in-app notification is still there). Devices that were uninstalled or turned
+Nothing is sent during their quiet hours or while they've paused everything
+(it isn't saved for later: the in-app notification is still there). Devices that were uninstalled or turned
 off answer 404/410 and are forgotten. Needs VAPID_PUBLIC_KEY and
 VAPID_PRIVATE_KEY; without them push is simply off.
 """
@@ -17,7 +17,7 @@ import logging
 from datetime import datetime, timezone
 
 from app.config import settings
-from app.services.prefs import load, quiet_until
+from app.services.prefs import is_paused, load, local_today, quiet_until
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +79,8 @@ async def push(db, user, setting: str | None, title: str, body: str | None, link
     if setting is not None and not notifications.get(setting, {}).get("push", True):
         return False
     doc = user if isinstance(user, dict) else await db.users.find_one({"_id": user_id}, {"timezone": 1})
-    if quiet_until(general, (doc or {}).get("timezone"), now or datetime.now(timezone.utc)):
+    now = now or datetime.now(timezone.utc)
+    if quiet_until(general, (doc or {}).get("timezone"), now) or is_paused(general, local_today(doc or {}, now)):
         return False
     payload = json.dumps({"title": title, "body": body or "", "link": link or "/notifications", "tag": tag})
     if BACKGROUND:

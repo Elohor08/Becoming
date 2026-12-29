@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useParams } from "react-router-dom";
-import { ChevronRight, Settings, UserPlus } from "lucide-react";
+import { ChevronRight, Flag, Lock, Settings, Shield, UserPlus } from "lucide-react";
 import PhoneBackBar from "../../../components/layout/PhoneBackBar";
-import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../../components/ui";
+import { Button, LoadError, Skeleton, useToast } from "../../../components/ui";
 import { CARD } from "../CommunityLayout";
 import { getCircle } from "../communityService";
+import { getManaging } from "../../safety/safetyService";
 import { CircleTile } from "../circles/circleStyle";
+import CircleSwitcher from "./CircleSwitcher";
+import { AccessCard, shortDay } from "./manageParts";
 
 export const RANK = { owner: 0, admin: 1, moderator: 2, member: 3 };
 export const ROLE_LABELS = { owner: "Owner", admin: "Admin", moderator: "Moderator", member: "Member" };
@@ -13,16 +16,21 @@ export const ROLE_LABELS = { owner: "Owner", admin: "Admin", moderator: "Moderat
 /** Can someone with role `mine` act on someone with role `theirs`? */
 export const outranks = (mine, theirs) => RANK[mine] < RANK[theirs];
 
+const names = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+
 /**
- * /community/circles/:id/manage/* — the header and tabs shared by Members,
- * Join requests and Moderation (CircleMembers.html, CircleJoinRoles.html,
- * Moderation.html). The admin console tabs (Overview, Analytics…) come later.
+ * /community/circles/:id/manage/* — the header, community switcher and tabs
+ * for people who run a circle (CommOverview.html, CommSwitcher.html,
+ * CircleMembers.html, Moderation.html). Admins and owners get the full
+ * console; moderators get their own dashboard (ModeratorHome.html). Anyone
+ * else sees why they can't manage it (RoleExperiences.html).
  */
 export default function ManageLayout() {
   const { id } = useParams();
   const toast = useToast();
   const [circle, setCircle] = useState(null);
   const [error, setError] = useState(null);
+  const [managing, setManaging] = useState(null);
 
   const reload = useCallback(() => {
     setError(null);
@@ -31,8 +39,14 @@ export default function ManageLayout() {
       .catch(setError);
   }, [id]);
   useEffect(() => {
+    setCircle(null);
     reload();
   }, [reload]);
+  useEffect(() => {
+    getManaging()
+      .then(setManaging)
+      .catch(() => setManaging([]));
+  }, [id, circle?.pending_requests, circle?.open_reports]);
 
   async function invite() {
     const url = `${window.location.origin}/community/circles/${id}`;
@@ -44,19 +58,48 @@ export default function ManageLayout() {
     }
   }
 
-  if (error || (circle && !circle.can_moderate)) {
+  if (error && error.status !== 404) {
     return (
       <>
-        <PhoneBackBar title="Manage circle" fallback={`/community/circles/${id}`} />
+        <PhoneBackBar title="Manage community" fallback={`/community/circles/${id}`} />
         <div className={`m-4 md:mx-auto md:my-10 md:max-w-[640px] ${CARD}`}>
-          {error && error.status !== 404 ? (
-            <LoadError what="this circle" onRetry={reload} />
-          ) : (
-            <EmptyState title="You don't have access" action={<Button size="sm" to={error ? "/community/circles" : `/community/circles/${id}`}>{error ? "See Growth Circles" : "Back to the circle"}</Button>}>
-              {error ? "We couldn't find that circle." : "Only the circle's owner, admins and moderators can manage it."}
-            </EmptyState>
-          )}
+          <LoadError what="this circle" onRetry={reload} />
         </div>
+      </>
+    );
+  }
+  if (circle?.state === "suspended") {
+    return (
+      <>
+        <PhoneBackBar title="Access" fallback={`/community/circles/${id}`} />
+        <AccessCard icon={Flag} tone="bg-[#FCE4E1] text-danger" title="This community is suspended" action="Read the guidelines" to={`/community/circles/${id}`} variant="secondary">
+          The Becoming team paused {circle.name}
+          {circle.state_since ? ` on ${shortDay(circle.state_since)}` : ""}
+          {circle.state_reason ? ` for ${circle.state_reason.toLowerCase()}` : ""}. You can read past posts but not post or join. Your own journeys aren't affected.
+        </AccessCard>
+      </>
+    );
+  }
+  if (circle?.role_ended && !circle.can_moderate) {
+    const ended = circle.role_ended;
+    return (
+      <>
+        <PhoneBackBar title="Access" fallback={`/community/circles/${id}`} />
+        <AccessCard icon={Shield} tone="bg-[#FDEBC8] text-[#8A5A00]" title={`Your ${ended.role === "admin" ? "admin" : "moderator"} role has ended`} action="Go to the community" to={`/community/circles/${id}`}>
+          {ended.by ?? "The circle's admin"} changed the {ended.role === "admin" ? "admins" : "moderators"} of {circle.name} on {shortDay(ended.at)}. You're still a member, and everything you posted stays.
+        </AccessCard>
+      </>
+    );
+  }
+  if (error || (circle && !circle.can_moderate)) {
+    const mine = (managing ?? []).map((c) => c.name);
+    return (
+      <>
+        <PhoneBackBar title="Access" fallback="/community/circles" />
+        <AccessCard icon={Lock} tone="bg-cream text-navy" title="You don't have access to this community" action={mine.length ? "Back to your communities" : "See Growth Circles"} to={mine.length ? `/community/circles/${managing[0].id}/manage` : "/community/circles"}>
+          {mine.length ? `You manage ${names(mine)}. ` : ""}
+          {circle ? `If you need to help with ${circle.name}, ask its admin or the Becoming team.` : "We couldn't find that community."}
+        </AccessCard>
       </>
     );
   }
@@ -70,15 +113,24 @@ export default function ManageLayout() {
     );
   }
 
+  const admin = circle.can_manage;
+  const roleName = admin ? "Community admin" : "Moderator";
   const tabs = [
+    { to: ".", end: true, label: admin ? "Overview" : "Dashboard", short: admin ? "Overview" : "Dashboard" },
     { to: "members", label: "Members", short: "Members", count: circle.member_count },
     { to: "requests", label: "Join requests", short: "Requests", count: circle.pending_requests || null },
-    { to: "moderation", label: "Moderation", short: "Reports", count: circle.open_reports || null },
+    { to: "moderation", label: "Moderation", short: "Moderation", count: circle.open_reports || null },
+    ...(admin
+      ? [
+          { to: "analytics", label: "Analytics", short: "Analytics" },
+          { to: "log", label: "Activity log", short: "Log" },
+        ]
+      : []),
   ];
 
   return (
     <>
-      <PhoneBackBar title="Manage circle" fallback={`/community/circles/${id}`} />
+      <PhoneBackBar title="Manage community" subtitle={`${circle.name} · ${roleName}`} fallback={`/community/circles/${id}`} />
       <div className="mx-auto flex max-w-[1176px] flex-col gap-3 pb-10 md:px-6 md:pb-16 md:pt-5">
         <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-meta text-ink-3 md:flex">
           <Link to="/community" className="text-ink-3">
@@ -94,31 +146,44 @@ export default function ManageLayout() {
           </span>
         </nav>
 
-        <header className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3 md:px-0 md:pt-0">
-          <div className="flex items-center gap-3">
-            <CircleTile name={circle.name} colour={circle.colour} filled />
-            <div className="flex flex-col">
-              <span className="text-xs text-ink-3">Circle {circle.can_manage ? "admin" : "moderator"}</span>
-              <h1 className="m-0 font-display text-xl font-bold tracking-[-0.02em] text-navy md:text-[22px]">{circle.name}</h1>
+        <header className="hidden flex-wrap items-center justify-between gap-3 md:flex">
+          <div className="flex items-center gap-4">
+            <CircleTile name={circle.name} colour={circle.colour} size="lg" filled className="!h-14 !w-14 !text-lg" />
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center gap-2">
+                <span className="text-[13px] font-semibold text-coral">{roleName}</span>
+                <CircleSwitcher circles={managing} currentId={circle.id} />
+              </div>
+              <h1 className="m-0 font-display text-[30px] font-bold leading-tight tracking-[-0.02em] text-navy">{circle.name}</h1>
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {circle.can_manage && (
-              <Button to={`/community/circles/${id}/edit`} variant="secondary" size="sm">
+            {admin && (
+              <Button to={`/community/circles/${id}/edit`} variant="ghost" size="sm">
                 <Settings size={15} strokeWidth={1.8} aria-hidden="true" />
-                <span className="hidden md:inline">Settings and rules</span>
-                <span className="md:hidden">Settings</span>
+                Settings and rules
               </Button>
             )}
-            <Button variant="secondary" size="sm" onClick={invite} className="hidden md:inline-flex">
+            <Button variant="accent" onClick={invite}>
               <UserPlus size={15} strokeWidth={1.8} aria-hidden="true" />
               Invite members
             </Button>
-            <Button to={`/community/circles/${id}`} variant="ghost" size="sm" className="hidden md:inline-flex">
-              View circle
+            <Button to={`/community/circles/${id}`} variant="secondary">
+              View community
             </Button>
           </div>
         </header>
+        {(admin || (managing?.length ?? 0) > 1) && (
+          <div className="flex items-center gap-2 px-4 pt-3 md:hidden">
+            <CircleSwitcher circles={managing} currentId={circle.id} />
+            {admin && (
+              <Button to={`/community/circles/${id}/edit`} variant="secondary" size="sm">
+                <Settings size={15} strokeWidth={1.8} aria-hidden="true" />
+                Settings
+              </Button>
+            )}
+          </div>
+        )}
 
         <nav aria-label="Manage circle" className="overflow-x-auto px-4 md:px-0">
           <ul className="m-0 flex list-none gap-2 p-0">
@@ -126,6 +191,7 @@ export default function ManageLayout() {
               <li key={t.to} className="flex-none">
                 <NavLink
                   to={t.to}
+                  end={t.end}
                   className={({ isActive }) =>
                     `flex h-9 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold no-underline md:h-10 md:px-4 md:text-sm ${
                       isActive ? "bg-navy text-white" : "bg-white text-navy hover:bg-hover"

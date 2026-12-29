@@ -261,6 +261,7 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         "state": state,
         "state_reason": circle.get("suspended_reason") if state == "suspended" else None,
         "state_until": circle.get("suspended_until") if state == "suspended" else None,
+        "state_since": circle.get("suspended_at") if state == "suspended" else None,
         "can_manage": role in MANAGERS,
         "can_moderate": role in MODERATORS,
         "created_at": circle["created_at"],
@@ -282,10 +283,58 @@ async def details_out(db, circle: dict, user: dict) -> dict:
         out["moderators"] = [cards[i]["name"] for i in mods if i in cards]
     if joined:
         out["resource_count"] = await db.posts.count_documents({"circle_id": circle["_id"], "$or": [{"type": "resource"}, {"link": {"$ne": None}}]})
+    out["role_ended"] = None
+    if joined and role not in MODERATORS:
+        # A moderator or admin whose role was taken away (RoleExperiences.html).
+        last = [a async for a in db.moderation_actions.find({"circle_id": circle["_id"], "target_user_id": user["_id"], "action": "role"}).sort("created_at", -1).limit(1)]
+        if last and last[0].get("previous") in MODERATORS:
+            by = await db.users.find_one({"_id": last[0]["moderator_id"]})
+            out["role_ended"] = {"by": (by or {}).get("name"), "at": last[0]["created_at"], "role": last[0]["previous"]}
     if role in MODERATORS:
         out["pending_requests"] = await db.join_requests.count_documents({"circle_id": circle["_id"], "status": "pending"})
         reported = {(r["target_type"], r["target_id"]) async for r in db.reports.find({"circle_id": circle["_id"], "status": "open"})}
         out["open_reports"] = len(reported)
+    return out
+
+
+@router.get("/managing")
+async def managing(user: CurrentUser, request: Request):
+    """The circles you run or moderate, for the switcher (CommSwitcher.html)."""
+    from app.services.circle_stats import waiting
+
+    db = request.app.state.db
+    rows = [m async for m in db.circle_members.find({"user_id": user["_id"], "role": {"$in": list(MODERATORS)}, "status": {"$ne": "banned"}})]
+    circles = {c["_id"]: c async for c in db.circles.find({"_id": {"$in": [m["circle_id"] for m in rows]}})}
+    out = []
+    for m in rows:
+        c = circles.get(m["circle_id"])
+        if not c:
+            continue
+        out.append({"id": str(c["_id"]), "name": c["name"], "colour": c.get("colour", "blue"), "role": m["role"], "state": circle_state(c), "waiting": await waiting(db, c["_id"])})
+    out.sort(key=lambda c: (RANK_ORDER.get(c["role"], 9), c["name"].lower()))
+    return out
+
+
+RANK_ORDER = {"owner": 0, "admin": 1, "moderator": 2}
+
+SETTING_LABELS = {
+    "name": "Name",
+    "purpose": "Description",
+    "category": "Category",
+    "colour": "Colour",
+    "rules": "Rules",
+    "rules_required": "Agreeing to the rules",
+    "join_question": "Join question",
+}
+
+
+def _changes(before: dict, after: dict) -> list[str]:
+    """Plain words for what an admin changed, for the activity log."""
+    out = [label for key, label in SETTING_LABELS.items() if (before.get(key) or None) != (after.get(key) or None)]
+    if before.get("visibility") != after.get("visibility"):
+        out.append("New members need approval" if after.get("visibility") == "private" else "Anyone can join")
+    if bool(before.get("weekly_checkins")) != bool(after.get("weekly_checkins")):
+        out.append("Weekly check-ins turned " + ("on" if after.get("weekly_checkins") else "off"))
     return out
 
 
@@ -303,8 +352,13 @@ async def update_circle(circle_id: str, data: CircleInput, user: CurrentUser, re
     require_role(member, MANAGERS, "change the circle's settings")
     await _unique_name(db, data.name, ignore=circle["_id"])
     changes = {**_fields(data), "updated_at": datetime.now(timezone.utc)}
+    changed = _changes(circle, changes)
     await db.circles.update_one({"_id": circle["_id"]}, {"$set": changes})
     circle.update(changes)
+    if changed:
+        await db.moderation_actions.insert_one(
+            {"circle_id": circle["_id"], "moderator_id": user["_id"], "target_user_id": None, "action": "settings", "actor_role": member["role"], "changed": " · ".join(changed), "created_at": changes["updated_at"]}
+        )
     await audit.from_circle(db, circle, user["_id"], "settings")
     return await details_out(db, circle, user)
 

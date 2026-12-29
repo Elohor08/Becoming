@@ -318,6 +318,7 @@ function Details({ report, circle, note, setNote, busy, onDecide }) {
 
 function sentence(a) {
   const target = a.target ?? "";
+  if (a.action === "settings") return `${a.moderator} changed the settings${a.changed ? `: ${a.changed}` : ""}`;
   if (a.action === "role") return `${a.moderator} made ${target} ${a.role === "admin" ? "an admin" : `a ${(ROLE_LABELS[a.role] ?? a.role).toLowerCase()}`}`;
   if (a.action === "remove_content") return `${a.moderator} removed a ${a.content?.type === "comment" ? "reply" : "post"} by ${target}`;
   if (a.action === "mute" && a.days) return `${a.moderator} muted ${target} for ${a.days} ${a.days === 1 ? "day" : "days"}`;

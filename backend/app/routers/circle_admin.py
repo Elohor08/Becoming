@@ -25,7 +25,8 @@ from app.routers.comments import remove_comment
 from app.routers.posts import _utc, remove_post
 from app.routers.reports import REASONS
 from app.services.circle_access import MANAGERS, MODERATORS, load_circle, recount_members, require_role
-from app.services import audit
+from app.services import audit, circle_stats
+from app.services.days import Today
 from app.services.notify import notify, snippet
 from app.services.owned import object_id
 from app.services.people import person_cards
@@ -44,12 +45,15 @@ async def _staff(db, circle_id: str, user: dict, allowed=MODERATORS, action="man
 
 
 async def log(db, circle, moderator_id, action: str, target_user_id=None, **extra) -> None:
+    mine = await db.circle_members.find_one({"circle_id": circle["_id"], "user_id": moderator_id}) if moderator_id else None
     await db.moderation_actions.insert_one(
         {
             "circle_id": circle["_id"],
             "moderator_id": moderator_id,
             "target_user_id": target_user_id,
             "action": action,
+            # The role they had when they did it, for the activity log.
+            "actor_role": (mine or {}).get("role"),
             "created_at": datetime.now(timezone.utc),
             **extra,
         }
@@ -352,7 +356,7 @@ async def circle_reports(circle_id: str, request: Request, user: CurrentUser, st
 class Decision(BaseModel):
     target_type: Literal["post", "comment", "member"]
     target_id: str
-    decision: Literal["remove", "remove_and_member", "dismiss", "escalate"]
+    decision: Literal["remove", "remove_and_member", "dismiss", "escalate", "warn"]
     note: str | None = Field(default=None, max_length=500)
 
     @field_validator("note")
@@ -394,6 +398,22 @@ async def decide_report(circle_id: str, data: Decision, request: Request, user: 
         )
         await log(db, circle, user["_id"], "dismiss_report", author_id, reason=reason, note=data.note, target_type=data.target_type)
         return {"status": "dismissed"}
+
+    if data.decision == "warn":
+        # Warns the person who was reported and closes the reports
+        # (ModeratorHome.html). Their post stays up.
+        target = await db.circle_members.find_one({"circle_id": circle["_id"], "user_id": author_id})
+        if not target or target.get("status") == "banned":
+            raise HTTPException(status_code=422, detail="That person isn't in this circle any more.")
+        _outranks(me, target)
+        await db.circle_members.update_one({"_id": target["_id"]}, {"$inc": {"warnings": 1}})
+        await log(db, circle, user["_id"], "warn", author_id, reason=reason, note=data.note)
+        await notify(db, author_id, "mod_action", None, circle_id=circle["_id"], action="warn", reason=reason, note=data.note)
+        await db.reports.update_many(
+            {"circle_id": circle["_id"], "target_type": data.target_type, "target_id": target_id, "status": "open"},
+            {"$set": {"status": "resolved", "decided_by": user["_id"], "decided_at": now}},
+        )
+        return {"status": "resolved"}
 
     removes_member = data.target_type == "member" or data.decision == "remove_and_member"
     if removes_member and me["role"] not in MANAGERS:
@@ -457,22 +477,88 @@ ACTION_LABELS = {
 }
 
 
+GROUPS = {
+    "content": {"remove_content"},
+    "members": {"warn", "mute", "unmute", "remove", "ban", "unban"},
+    "roles": {"role"},
+    "reports": {"dismiss_report", "escalate", "returned"},
+    "settings": {"settings"},
+}
+
+
+def title(a: dict) -> str:
+    """What happened, in a few words (CommLog.html)."""
+    action = a["action"]
+    if action == "mute":
+        days = a.get("days") or 7
+        return f"Muted member for {days} {'day' if days == 1 else 'days'}"
+    if action == "role":
+        if a.get("role") == "moderator":
+            return "Appointed moderator" if a.get("previous") != "admin" else "Changed admin to moderator"
+        if a.get("role") == "admin":
+            return "Made admin"
+        return {"moderator": "Ended moderator role", "admin": "Ended admin role"}.get(a.get("previous"), "Changed role")
+    if action == "remove_content":
+        return "Removed reply" if (a.get("content") or {}).get("type") == "comment" else "Removed post"
+    return {
+        "warn": "Warned member",
+        "unmute": "Unmuted member",
+        "remove": "Removed member",
+        "ban": "Banned member",
+        "unban": "Unbanned member",
+        "dismiss_report": "Dismissed report",
+        "escalate": "Escalated to Becoming team",
+        "returned": "Returned by Becoming team",
+        "settings": "Changed settings",
+    }.get(action, action)
+
+
 @router.get("/log")
-async def activity_log(circle_id: str, request: Request, user: CurrentUser, removed_only: bool = False):
+async def activity_log(
+    circle_id: str,
+    request: Request,
+    user: CurrentUser,
+    removed_only: bool = False,
+    actor: str | None = None,
+    kind: Literal["content", "members", "roles", "reports", "settings"] | None = None,
+    days: int = 0,
+):
+    """The circle's activity log (CommLog.html). Entries can't be edited or
+    deleted. Filters: who did it, the kind of action and how far back."""
     db = request.app.state.db
     circle, _ = await _staff(db, circle_id, user, action="see the activity log")
+    if days not in (0, 7, 30, 90, 365):
+        raise HTTPException(status_code=422, detail="Choose 7, 30, 90 or 365 days.")
     flt: dict = {"circle_id": circle["_id"]}
     if removed_only:
         flt["action"] = "remove_content"
+    elif kind:
+        flt["action"] = {"$in": list(GROUPS[kind])}
+    if actor:
+        flt["moderator_id"] = object_id(actor, "person")
+    if days:
+        flt["created_at"] = {"$gte": datetime.now(timezone.utc) - timedelta(days=days)}
     rows = [a async for a in db.moderation_actions.find(flt).sort("created_at", -1).limit(200)]
     ids = [a["moderator_id"] for a in rows] + [a["target_user_id"] for a in rows if a.get("target_user_id")]
-    users = {u["_id"]: u["name"] async for u in db.users.find({"_id": {"$in": ids}})}
+    people = {u["_id"]: u async for u in db.users.find({"_id": {"$in": ids}})}
+    users = {k: u["name"] for k, u in people.items()}
+    roles = {m["user_id"]: m["role"] async for m in db.circle_members.find({"circle_id": circle["_id"], "user_id": {"$in": [a["moderator_id"] for a in rows]}})}
+
+    def actor_role(a: dict) -> str:
+        if a["action"] == "returned" or (not a.get("actor_role") and (people.get(a["moderator_id"]) or {}).get("admin_role")):
+            return "team"
+        return a.get("actor_role") or roles.get(a["moderator_id"]) or "moderator"
+
     return [
         {
             "id": str(a["_id"]),
             "action": a["action"],
+            "title": title(a),
             "label": ACTION_LABELS.get(a["action"], a["action"]),
             "moderator": users.get(a["moderator_id"], "A former moderator"),
+            "moderator_id": str(a["moderator_id"]) if a.get("moderator_id") else None,
+            "moderator_role": actor_role(a),
+            "changed": a.get("changed"),
             "target": users.get(a.get("target_user_id"), "a former member") if a.get("target_user_id") else None,
             "role": a.get("role"),
             "days": a.get("days"),
@@ -483,3 +569,40 @@ async def activity_log(circle_id: str, request: Request, user: CurrentUser, remo
         }
         for a in rows
     ]
+
+
+@router.get("/log/people")
+async def log_people(circle_id: str, request: Request, user: CurrentUser):
+    """Everyone who appears as "who" in the log, for its filter."""
+    db = request.app.state.db
+    circle, _ = await _staff(db, circle_id, user, action="see the activity log")
+    ids = list({a["moderator_id"] async for a in db.moderation_actions.find({"circle_id": circle["_id"]}).limit(2000) if a.get("moderator_id")})
+    people = [{"id": str(u["_id"]), "name": u["name"]} async for u in db.users.find({"_id": {"$in": ids}})]
+    return sorted(people, key=lambda p: p["name"].lower())
+
+
+# The admin console: overview and analytics (CommOverview.html,
+# CommAnalytics.html), and the moderator's own home (ModeratorHome.html).
+
+
+@router.get("/overview")
+async def overview(circle_id: str, request: Request, user: CurrentUser, today: Today):
+    db = request.app.state.db
+    circle, _ = await _staff(db, circle_id, user, MANAGERS, "see the overview")
+    return await circle_stats.overview(db, circle, user["_id"], today)
+
+
+@router.get("/analytics")
+async def analytics(circle_id: str, request: Request, user: CurrentUser, today: Today, months: int = 0):
+    db = request.app.state.db
+    circle, _ = await _staff(db, circle_id, user, MANAGERS, "see this circle's analytics")
+    if months not in (0, 3, 6):
+        raise HTTPException(status_code=422, detail="Choose 3 or 6 months, or since the circle started.")
+    return await circle_stats.analytics(db, circle, months, today)
+
+
+@router.get("/home")
+async def moderator_home(circle_id: str, request: Request, user: CurrentUser, today: Today):
+    db = request.app.state.db
+    circle, me = await _staff(db, circle_id, user, action="see the moderator dashboard")
+    return await circle_stats.moderator_home(db, circle, me, user, today)

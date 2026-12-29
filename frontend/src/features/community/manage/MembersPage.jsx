@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { Bell, Lock, MoreHorizontal, Search, Shield, UserMinus, Volume2, X } from "lucide-react";
 import { Avatar, Button, Dialog, EmptyState, LoadError, Select, Skeleton, useToast } from "../../../components/ui";
 import { identityHeading } from "../../../lib/identity";
@@ -73,7 +73,8 @@ export default function MembersPage() {
   const toast = useToast();
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
-  const [status, setStatus] = useState("");
+  const [params] = useSearchParams();
+  const [status, setStatus] = useState(params.get("status") ?? "");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [selectedId, setSelectedId] = useState(null);

@@ -72,6 +72,9 @@ import ManageLayout from "./features/community/manage/ManageLayout";
 import MembersPage from "./features/community/manage/MembersPage";
 import RequestsPage from "./features/community/manage/RequestsPage";
 import ModerationPage from "./features/community/manage/ModerationPage";
+import ManageHome from "./features/community/manage/OverviewPage";
+import ManageAnalyticsPage from "./features/community/manage/AnalyticsPage";
+import ManageLogPage from "./features/community/manage/LogPage";
 import NotificationsPage from "./features/notifications/NotificationsPage";
 import MessagesPage from "./features/messages/MessagesPage";
 import AILayout from "./features/ai/AILayout";
@@ -204,10 +207,12 @@ export default function App() {
               <Route path="/community/circles/:id" element={<CircleDetailsPage />} />
               <Route path="/community/circles/:id/edit" element={<CircleFormPage />} />
               <Route path="/community/circles/:id/manage" element={<ManageLayout />}>
-                <Route index element={<Navigate to="members" replace />} />
+                <Route index element={<ManageHome />} />
                 <Route path="members" element={<MembersPage />} />
                 <Route path="requests" element={<RequestsPage />} />
                 <Route path="moderation" element={<ModerationPage />} />
+                <Route path="analytics" element={<ManageAnalyticsPage />} />
+                <Route path="log" element={<ManageLogPage />} />
               </Route>
               <Route path="/community/posts/:id" element={<DiscussionPage />} />
               <Route path="/community/connections/partners/:id" element={<PartnerPage />} />

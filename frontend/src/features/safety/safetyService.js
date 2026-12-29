@@ -24,3 +24,17 @@ export const getCircleReports = (id, status = "open") => apiRequest(`${base(id)}
 export const decideReport = (id, body) => apiRequest(`${base(id)}/reports/decide`, json("POST", body));
 export const removeContent = (id, body) => apiRequest(`${base(id)}/content/remove`, json("POST", body));
 export const getModerationLog = (id, removedOnly = false) => apiRequest(`${base(id)}/log${removedOnly ? "?removed_only=true" : ""}`);
+
+// The admin console and the moderator's home (screens/13)
+export const getManageOverview = (id) => apiRequest(`${base(id)}/overview`);
+export const getManageAnalytics = (id, months = 0) => apiRequest(`${base(id)}/analytics?months=${months}`);
+export const getModeratorHome = (id) => apiRequest(`${base(id)}/home`);
+export const getLogPeople = (id) => apiRequest(`${base(id)}/log/people`);
+export function getActivityLog(id, { actor, kind, days } = {}) {
+  const query = new URLSearchParams();
+  if (actor) query.set("actor", actor);
+  if (kind) query.set("kind", kind);
+  if (days) query.set("days", days);
+  return apiRequest(`${base(id)}/log?${query}`);
+}
+export const getManaging = () => apiRequest("/api/circles/managing");

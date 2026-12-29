@@ -116,7 +116,10 @@ async def discoverable(db, user_ids, viewer_id) -> list:
     ids = [i for i in dict.fromkeys(user_ids) if i != viewer_id]
     if not ids:
         return []
+    from app.services.age import young_unless_followed  # Avoids an import loop.
+
     ready = {u["_id"] async for u in db.users.find({"_id": {"$in": ids}, "onboarded_at": {"$ne": None}})}
     shown = await visible_users(db, [i for i in ids if i in ready], viewer_id)
-    hidden = await hidden_from_discovery(db, list(shown))
-    return [i for i in ids if i in shown and i not in hidden]
+    hidden, young = await asyncio.gather(hidden_from_discovery(db, list(shown)), young_unless_followed(db, list(shown), viewer_id))
+    # Under-18s only show up for people they follow (Step 43).
+    return [i for i in ids if i in shown and i not in hidden and i not in young]

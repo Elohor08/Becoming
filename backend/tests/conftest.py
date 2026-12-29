@@ -121,10 +121,10 @@ def client(db, outbox, monkeypatch):
     return TestClient(app)
 
 
-def register(client, username="adaeze", email="adaeze@example.com", name="Adaeze Okafor", password="password123"):
+def register(client, username="adaeze", email="adaeze@example.com", name="Adaeze Okafor", password="password123", birth_date="1995-05-01"):
     response = client.post(
         "/auth/register",
-        json={"name": name, "username": username, "email": email, "password": password},
+        json={"name": name, "username": username, "email": email, "password": password, "birth_date": birth_date},
     )
     assert response.status_code == 201, response.text
     return response.json()

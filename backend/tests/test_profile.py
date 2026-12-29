@@ -141,11 +141,11 @@ def test_export_has_your_data_and_no_secrets(client, verified_user):
 def test_delete_account_needs_password_and_removes_everything(client, verified_user, db, outbox):
     make_journey(client, verified_user)
     assert client.post("/api/settings/delete-account", json={"password": "wrong-one"}, headers=h(verified_user)).status_code == 403
-    assert client.post("/api/settings/delete-account", json={"password": "password123"}, headers=h(verified_user)).status_code == 204
+    assert client.post("/api/settings/delete-account", json={"password": "password123", "birth_date": "1995-05-01"}, headers=h(verified_user)).status_code == 204
     assert client.get("/auth/me", headers=verified_user).status_code == 401
     assert db.journeys.docs == [] and db.users.docs == []
     # The email can be used again.
-    response = client.post("/auth/register", json={"name": "Adaeze", "username": "adaeze", "email": "adaeze@example.com", "password": "password123"})
+    response = client.post("/auth/register", json={"name": "Adaeze", "username": "adaeze", "email": "adaeze@example.com", "password": "password123", "birth_date": "1995-05-01"})
     assert response.status_code == 201
 
 

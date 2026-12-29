@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.habits import done_dates, scheduled_on, week_start
+from app.services.age import young_unless_followed
 from app.services.blocks import blocked_ids, is_blocked
 from app.services.circle_access import my_circle_ids
 from app.services.days import iso, last_days, today_in, zone
@@ -235,6 +236,8 @@ async def invite(data: Invite, request: Request, user: CurrentUser):
     first = member["name"].split(" ")[0]
     if not await allows_requests(db, member["_id"]):
         raise HTTPException(status_code=403, detail=f"{first} isn't taking accountability partner requests right now.")
+    if await young_unless_followed(db, [member["_id"]], user["_id"]):
+        raise HTTPException(status_code=403, detail=f"{first} only takes partner invitations from people they follow.")
     existing = await between(db, user["_id"], member["_id"])
     if existing:
         if existing["status"] == "active":

@@ -113,6 +113,14 @@ export default function AdminMember() {
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   <StateChip state={m.state} small />
+                  {m.under_18 && (
+                    <span
+                      title="Handle reports about this member with extra care. Only people they follow can message them."
+                      className="inline-flex items-center rounded-lg bg-[#EAF1FB] px-2 py-0.5 text-[11px] font-semibold text-[#1F4E8C]"
+                    >
+                      Under 18
+                    </span>
+                  )}
                   <Channel on={m.channels.email} label="Email" />
                   <Channel on={m.channels.in_app} label="In-app" />
                   {m.team_warnings > 0 && (

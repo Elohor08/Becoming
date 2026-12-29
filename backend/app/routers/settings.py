@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.auth import password_hasher
 from app.deps import CurrentUser
 from app.services import media
+from app.services.age import birth_problem, is_minor
 from app.services.prefs import NOTIFICATION_KEYS, PUSH_ONLY, WHEN, merge
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
@@ -132,7 +133,14 @@ async def settings_out(db, user: dict) -> dict:
     privacy = {**DEFAULT_PRIVACY, **(saved.get("privacy") or {})}
     notifications, general = merge(saved)
     return {
-        "privacy": {"public_profile": profile.get("visibility", "public") == "public", **privacy},
+        "privacy": {
+            "public_profile": profile.get("visibility", "public") == "public",
+            **privacy,
+            # Under-18s only hear from people they follow (Step 43).
+            **({"messages_from": "following"} if is_minor(user) else {}),
+        },
+        "birth_date": user.get("birth_date"),
+        "under_18": is_minor(user),
         "notifications": notifications,
         "general": general,
         "options": WHEN,
@@ -151,6 +159,8 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
     db = request.app.state.db
     privacy = data.privacy.model_dump()
     public_profile = privacy.pop("public_profile")
+    if is_minor(user):
+        privacy["messages_from"] = "following"
     notifications = {}
     for key in NOTIFICATION_KEYS:
         if key in data.notifications:
@@ -173,6 +183,26 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
         {"$set": {"visibility": "public" if public_profile else "private"}, "$setOnInsert": {"user_id": user["_id"]}},
         upsert=True,
     )
+    return await settings_out(db, user)
+
+
+class BirthDateInput(BaseModel):
+    birth_date: str = Field(min_length=10, max_length=10)
+
+
+@router.put("/birth-date")
+async def add_birth_date(data: BirthDateInput, user: CurrentUser, request: Request):
+    """For members who joined before dates of birth were asked. Once given it
+    can't be changed here, so the protections for under-18s can't be
+    switched off by editing it; mistakes are fixed by writing to us."""
+    db = request.app.state.db
+    if user.get("birth_date"):
+        raise HTTPException(status_code=409, detail="Your date of birth is already saved. To correct it, write to us from the Privacy page.")
+    problem = birth_problem(data.birth_date)
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
+    await db.users.update_one({"_id": user["_id"]}, {"$set": {"birth_date": data.birth_date}})
+    user["birth_date"] = data.birth_date
     return await settings_out(db, user)
 
 

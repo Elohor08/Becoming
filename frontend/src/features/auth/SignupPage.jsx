@@ -14,10 +14,29 @@ const FIELD_IDS = {
   name: "signup-name",
   username: "signup-username",
   email: "signup-email",
+  birthDate: "signup-birth",
   password: "signup-password",
   confirmPassword: "signup-confirm-password",
   agreed: "signup-terms",
 };
+
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** The same checks the server makes (app/services/age.py). */
+function birthProblem(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return "Enter your date of birth.";
+  const today = todayIso();
+  if (value > today) return "Your date of birth can't be in the future.";
+  const [y, m, d] = value.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const age = ty - y - (tm < m || (tm === m && td < d) ? 1 : 0);
+  if (age >= 120) return "Check the year of your date of birth.";
+  if (age < MIN_AGE) return `You need to be ${MIN_AGE} or older to join Becoming. We'd love to see you when you are.`;
+  return null;
+}
 
 const linkClass ="font-semibold text-coral no-underline hover:underline";
 
@@ -51,6 +70,7 @@ export default function SignupPage() {
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [birthDate, setBirthDate] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
@@ -79,6 +99,7 @@ export default function SignupPage() {
           ? usernameCheck.message
           : null,
     email: !/^\S+@\S+\.\S+$/.test(email.trim()) ? "Enter an email address like name@example.com." : null,
+    birthDate: birthProblem(birthDate),
     password: password.length < 8 ? "Your password needs at least 8 characters." : null,
     confirmPassword: confirmPassword !== password ? "Your passwords don't match." : null,
     agreed: !agreed ? "Please confirm your age and agree to the Terms and Community guidelines to continue." : null,
@@ -113,7 +134,7 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const data = await registerUser({ name, username, email, password });
+      const data = await registerUser({ name, username, email, password, birthDate });
 
       // Signed in straight away, but the account stays locked until the
       // emailed link is clicked ("Verify your email").
@@ -128,6 +149,9 @@ export default function SignupPage() {
         setTakenOnSubmit({ username: username.trim(), suggestions: check?.suggestions ?? [] });
       } else if (err.status === 409 && /email/i.test(message)) {
         setServerErrors({ email: "An account with this email already exists." });
+      } else if (err.status === 422 && /birth|or older/i.test(message)) {
+        setServerErrors({ birthDate: message });
+        document.getElementById("signup-birth")?.focus();
       } else {
         setError(message);
       }
@@ -194,6 +218,23 @@ export default function SignupPage() {
           autoComplete="email"
           required
           error={serverErrors.email ?? (show("email") ? errors.email : null)}
+        />
+
+        <Input
+          id="signup-birth"
+          label="Date of birth"
+          type="date"
+          value={birthDate}
+          max={todayIso()}
+          onChange={(event) => {
+            setBirthDate(event.target.value);
+            setServerErrors((current) => ({ ...current, birthDate: null }));
+          }}
+          onBlur={touch("birthDate")}
+          autoComplete="bday"
+          required
+          hint="Private. Never shown on your profile; it helps keep younger members safe."
+          error={serverErrors.birthDate ?? (show("birthDate") ? errors.birthDate : null)}
         />
 
         <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:gap-3">

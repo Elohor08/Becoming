@@ -13,6 +13,7 @@ Requests, unless your setting ("Who can message me") turns them away.
 import re
 from datetime import datetime, timedelta, timezone
 
+from app.services.age import is_minor
 from app.services.blocks import is_blocked
 from app.services.circle_access import is_muted, my_circle_ids
 
@@ -89,7 +90,8 @@ async def reach(db, sender: dict, recipient: dict) -> dict:
         return {"mode": "closed", "reason": "You can't message this person."}
     # Seen from the recipient's side: do they know the sender?
     rel = await relation(db, recipient["_id"], sender["_id"])
-    setting = await messages_from(db, recipient["_id"])
+    # Under-18s only hear from people they follow (Step 43).
+    setting = "following" if is_minor(recipient) else await messages_from(db, recipient["_id"])
     first = recipient["name"].split(" ")[0]
     if setting == "following":
         if rel["i_follow"] or rel["partners"]:

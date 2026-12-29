@@ -26,7 +26,7 @@ const privacy = {
       heading: "What we keep",
       body: [
         [
-          "Your account: name, username, email address, time zone, and your password, which is stored only in a scrambled (hashed) form that we can't read.",
+          "Your account: name, username, email address, date of birth, time zone, and your password, which is stored only in a scrambled (hashed) form that we can't read.",
           "Your profile: anything you add, such as a photo, cover picture, bio, location, interests and the person you're becoming.",
           "What you create: journeys, goals, milestones and evidence, habits and ticks, tasks, weekly goals, journal entries, vision boards, your year plan and check-ins.",
           "What you share with others: posts, replies, encouragements, Growth Circles you join, challenges, accountability partners, follows and messages.",
@@ -100,6 +100,7 @@ const privacy = {
       heading: "Young people",
       body: [
         `You must be ${MIN_AGE} or older to use Becoming. If you're under 18, please use Becoming only with a parent's or guardian's permission. If we learn that someone under ${MIN_AGE} has an account, we'll delete it. Parents or guardians can write to {email}.`,
+        "We ask for your date of birth when you join. It's private, never shown on your profile, and only used to keep younger members safer. If you're under 18, only people you follow can message you or invite you to be accountability partners, you won't appear in search or suggestions except to people you follow, and moderators see that you're under 18 (not your age or birthday) so they can take extra care.",
       ],
     },
     {

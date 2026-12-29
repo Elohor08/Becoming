@@ -19,6 +19,7 @@ from app.services.email import (
     send_verification_email,
 )
 from app.services.rate_limit import rate_limit
+from app.services.age import birth_problem, is_minor
 from app.services.suspension import suspension_out
 
 logger = logging.getLogger("becoming.auth")
@@ -45,6 +46,16 @@ class RegisterInput(BaseModel):
     username: str = Field(min_length=1, max_length=USERNAME_MAX + 10)
     email: EmailStr
     password: str = PASSWORD
+    # YYYY-MM-DD. Private: only used to keep younger members safer (Step 43).
+    birth_date: str = Field(min_length=10, max_length=10)
+
+    @field_validator("birth_date")
+    @classmethod
+    def check_birth_date(cls, value: str) -> str:
+        problem = birth_problem(value)
+        if problem:
+            raise ValueError(problem)
+        return value
 
     @field_validator("username")
     @classmethod
@@ -124,6 +135,7 @@ def public_user(user: dict) -> dict:
         "onboarded": user.get("onboarded_at") is not None,
         "photo_id": str(user["photo_id"]) if user.get("photo_id") else None,
         "suspended": suspension_out(user),
+        "under_18": is_minor(user),
     }
 
 
@@ -242,6 +254,7 @@ async def register(data: RegisterInput, request: Request, background: Background
         "email": email,
         "email_verified": False,
         "password_hash": password_hasher.hash(data.password),
+        "birth_date": data.birth_date,
         "token_version": 0,
         "onboarded_at": None,
         "created_at": now(),

@@ -16,15 +16,15 @@ def test_register_returns_unverified_session_and_sends_email(client, outbox):
 
 def test_duplicate_username_any_case_and_email(client):
     register(client, username="Adaeze")
-    r = client.post("/auth/register", json={"name": "Other", "username": "adaeze", "email": "b@x.com", "password": "password123"})
+    r = client.post("/auth/register", json={"name": "Other", "username": "adaeze", "email": "b@x.com", "password": "password123", "birth_date": "1995-05-01"})
     assert r.status_code == 409 and "username" in r.json()["detail"]
-    r = client.post("/auth/register", json={"name": "Other", "username": "other1", "email": "ADAEZE@example.com", "password": "password123"})
+    r = client.post("/auth/register", json={"name": "Other", "username": "other1", "email": "ADAEZE@example.com", "password": "password123", "birth_date": "1995-05-01"})
     assert r.status_code == 409 and "email" in r.json()["detail"]
 
 
 def test_invalid_usernames_rejected(client):
     for index, bad in enumerate(["ab", "a" * 31, "bad name", "émile", "admin", "x-y"]):
-        r = client.post("/auth/register", json={"name": "Some One", "username": bad, "email": f"u{index}@x.com", "password": "password123"})
+        r = client.post("/auth/register", json={"name": "Some One", "username": bad, "email": f"u{index}@x.com", "password": "password123", "birth_date": "1995-05-01"})
         assert r.status_code == 422, bad
 
 
@@ -40,9 +40,9 @@ def test_username_check_suggests_two(client):
 def test_login_with_email_or_username(client):
     register(client)
     for identifier in ["adaeze@example.com", "ADAEZE@EXAMPLE.COM", "adaeze", "AdAeZe"]:
-        r = client.post("/auth/login", json={"identifier": identifier, "password": "password123"})
+        r = client.post("/auth/login", json={"identifier": identifier, "password": "password123", "birth_date": "1995-05-01"})
         assert r.status_code == 200, identifier
-    assert client.post("/auth/login", json={"email": "adaeze@example.com", "password": "password123"}).status_code == 200
+    assert client.post("/auth/login", json={"email": "adaeze@example.com", "password": "password123", "birth_date": "1995-05-01"}).status_code == 200
     assert client.post("/auth/login", json={"identifier": "adaeze", "password": "nope"}).status_code == 401
 
 
@@ -122,7 +122,7 @@ def test_reset_changes_password_signs_out_and_verifies(client, outbox):
     assert client.post("/auth/password/reset", json={"token": link, "password": "new-password-1"}).status_code == 200
     # Old session no longer works; old password neither; new one does.
     assert client.get("/auth/me", headers=bearer(old_token)).status_code == 401
-    assert client.post("/auth/login", json={"identifier": "adaeze", "password": "password123"}).status_code == 401
+    assert client.post("/auth/login", json={"identifier": "adaeze", "password": "password123", "birth_date": "1995-05-01"}).status_code == 401
     login = client.post("/auth/login", json={"identifier": "adaeze", "password": "new-password-1"}).json()
     assert login["user"]["email_verified"] is True
     # The link is single use.

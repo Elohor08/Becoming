@@ -23,6 +23,7 @@ from app.deps import CurrentUser
 from app.routers.onboarding import TOTAL_STEPS
 from app.services import admin_access as access
 from app.services import audit
+from app.services.age import is_minor
 from app.services.admin_stats import (
     STATE_LABELS,
     STATES,
@@ -426,6 +427,8 @@ async def member(member_id: str, request: Request, user: access.Members):
         "photo_id": str(m["photo_id"]) if m.get("photo_id") else None,
         "email": mask_email(m.get("email")),
         "joined": utc(m.get("created_at")),
+        # Handle reports about younger members with extra care (Step 43).
+        "under_18": is_minor(m),
         "last_active": utc(m.get("last_active_at")),
         "state": m.get("engagement_state"),
         "state_label": STATE_LABELS.get(m.get("engagement_state"), ""),

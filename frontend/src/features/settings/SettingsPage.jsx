@@ -9,7 +9,7 @@ import { getToken, setToken } from "../../services/session";
 import { useAccount } from "../auth/AccountContext";
 import { getBlocked, unblockPerson } from "../safety/safetyService";
 import { cancelEmailChange, requestEmailChange, resendEmailChange } from "../auth/authService";
-import { changePassword, deleteAccount, exportData, getSettings, saveSettings } from "./settingsService";
+import { addBirthDate, changePassword, deleteAccount, exportData, getSettings, saveSettings } from "./settingsService";
 
 /**
  * design/screens/07-timeline-profile-settings/Settings.html and SettingsM.html.
@@ -114,7 +114,14 @@ function PrivacySection({ settings, update, compact }) {
       <div className="py-3">
         <Select
           label="Who can message me"
-          hint={compact ? undefined : "Anyone else can't start a conversation. People you've already talked with can still reply."}
+          hint={
+            settings.under_18
+              ? "Because you're under 18, only people you follow can start a conversation with you or invite you to be partners."
+              : compact
+                ? undefined
+                : "Anyone else can't start a conversation. People you've already talked with can still reply."
+          }
+          disabled={settings.under_18}
           value={settings.privacy.messages_from ?? "everyone"}
           onChange={(e) => update({ ...settings, privacy: { ...settings.privacy, messages_from: e.target.value } })}
         >
@@ -142,6 +149,64 @@ function NotificationsSection({ settings }) {
       <Button to="/settings/notifications" variant="secondary" size="sm">
         Reminders and notifications
       </Button>
+    </div>
+  );
+}
+
+/**
+ * Settings → Account → Date of birth (Step 43). Members who joined before it
+ * was asked can add it once; after that it's fixed (mistakes: write to us),
+ * so the protections for under-18s can't be switched off here.
+ */
+function BirthRow({ saved: initial }) {
+  const toast = useToast();
+  const [saved, setSaved] = useState(initial);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const shown = saved ? new Date(`${saved}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null;
+
+  async function save(event) {
+    event.preventDefault();
+    if (!value) {
+      setError("Enter your date of birth.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const result = await addBirthDate(value);
+      setSaved(result.birth_date);
+      toast.show("Date of birth saved.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-divider pt-4">
+      <span className="text-sm font-semibold text-navy">Date of birth</span>
+      {saved ? (
+        <p className="m-0 text-sm text-ink-2">
+          {shown}. Private: never shown on your profile. To correct it,{" "}
+          <Link to="/privacy#your-choices-and-rights" className="font-semibold text-coral">
+            write to us
+          </Link>
+          .
+        </p>
+      ) : (
+        <form onSubmit={save} className="flex flex-col gap-2" noValidate>
+          <p className="m-0 text-sm text-ink-2">Private: never shown on your profile. It helps keep younger members safe. Once saved, it can't be changed here.</p>
+          <div className="flex flex-wrap items-start gap-2">
+            <Input id="birth-date" type="date" label="Date of birth" className="min-w-[200px]" value={value} onChange={(e) => (setValue(e.target.value), setError(""))} error={error} />
+            <Button type="submit" size="sm" disabled={busy} className="md:mt-[26px]">
+              {busy ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        </form>
+      )}
     </div>
   );
 }
@@ -329,6 +394,7 @@ function AccountSection({ settings }) {
   return (
     <div className="flex flex-col gap-5">
       <EmailRow email={settings.email} pending={settings.pending_email} />
+      <BirthRow saved={settings.birth_date} />
       <form onSubmit={submit} className="flex flex-col gap-3 border-t border-divider pt-4" noValidate>
         <span className="text-sm font-semibold text-navy">Change password</span>
         <Input id="current-password" type="password" label="Current password" autoComplete="current-password" value={form.current} onChange={set("current")} error={errors.current} />

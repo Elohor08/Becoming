@@ -101,6 +101,7 @@ const AIHistoryPage = lazyPage(() => import("./features/ai/ListPages"), "History
 const AISavedPage = lazyPage(() => import("./features/ai/ListPages"), "SavedPage");
 const SearchPage = lazyPage(() => import("./features/search/SearchPage"));
 const LegalPage = lazyPage(() => import("./features/legal/LegalPage"));
+const InvitePage = lazyPage(() => import("./features/invites/InvitePage"));
 
 
 // Signed in: start fetching Today straight away, while the account loads.
@@ -118,6 +119,7 @@ export default function App() {
             <Route path="/" element={<LandingPage />} />
             <Route path="/organisations" element={<OrganisationsPage />} />
             <Route path="/signup" element={<SignupPage />} />
+            <Route path="/join/:username" element={<InvitePage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />

@@ -101,6 +101,7 @@ function Body({ data }) {
       <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
         <Stat label="Registered members" value={n(c.registered.value)}>
           <span className="font-bold text-[#17573D]">▲ {n(c.registered.new)} new</span> <span className="text-ink-2">last {data.days} days</span>
+          {c.registered.invited > 0 && <span className="block text-ink-2">{n(c.registered.invited)} through invites</span>}
         </Stat>
         <Stat label="Daily active" value={n(c.daily_active.value)}>
           <Trend value={c.daily_active.change} suffix={`vs previous ${data.days} days`} />

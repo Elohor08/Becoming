@@ -8,6 +8,7 @@ import { Avatar, Button } from "../../components/ui";
 import { categoryLabel } from "../../lib/categories";
 import { longDate } from "../../lib/dates";
 import { countStops, stopBadge } from "../journeys/journeyLabels";
+import InviteCard from "../invites/InviteCard";
 import { BadgeIcon } from "../showing/badgeArt";
 
 /**
@@ -227,6 +228,7 @@ export default function ProfileView({ profile, desktop, actions = null, children
             </section>
           )}
           {children}
+          {profile.is_owner && <InviteCard className={`mx-4 md:mx-0 ${CARD}`} />}
           {profile.is_owner && (
             <p className="mx-4 my-0 text-meta leading-relaxed text-ink-3 md:mx-1">
               This is how others see your profile. Private journeys, vision boards and journal entries never appear here.

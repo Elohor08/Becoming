@@ -48,6 +48,8 @@ class RegisterInput(BaseModel):
     password: str = PASSWORD
     # YYYY-MM-DD. Private: only used to keep younger members safer (Step 43).
     birth_date: str = Field(min_length=10, max_length=10)
+    # The username from an invite link, /join/<username> (Step 44).
+    invited_by: str | None = Field(default=None, max_length=40)
 
     @field_validator("birth_date")
     @classmethod
@@ -247,6 +249,9 @@ async def register(data: RegisterInput, request: Request, background: Background
             detail="That username is taken. Try another one.",
         )
 
+    from app.routers.invites import inviter_for  # Avoids an import loop.
+
+    inviter = await inviter_for(db, data.invited_by)
     user = {
         "name": data.name.strip(),
         "username": data.username,
@@ -255,6 +260,7 @@ async def register(data: RegisterInput, request: Request, background: Background
         "email_verified": False,
         "password_hash": password_hasher.hash(data.password),
         "birth_date": data.birth_date,
+        "invited_by": inviter["_id"] if inviter else None,
         "token_version": 0,
         "onboarded_at": None,
         "created_at": now(),
@@ -363,6 +369,11 @@ async def confirm_verification(data: TokenInput, request: Request):
         {"_id": record["user_id"]},
         {"$set": {"email_verified": True, "email_verified_at": now()}},
     )
+    from app.routers.invites import welcome  # Avoids an import loop.
+
+    joined = await db.users.find_one({"_id": record["user_id"]})
+    if joined:
+        await welcome(db, joined)
     return {"email_verified": True}
 
 

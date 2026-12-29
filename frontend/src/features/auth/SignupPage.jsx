@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MIN_AGE } from "../legal/content";
+import { INVITE_KEY } from "../invites/InvitePage";
 import { Link, useNavigate } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import { Button, Checkbox, Input } from "../../components/ui";
@@ -134,7 +135,10 @@ export default function SignupPage() {
     setLoading(true);
 
     try {
-      const data = await registerUser({ name, username, email, password, birthDate });
+      // From an invite link (/join/<username>), remembered on this device.
+      const invitedBy = localStorage.getItem(INVITE_KEY);
+      const data = await registerUser({ name, username, email, password, birthDate, invitedBy });
+      localStorage.removeItem(INVITE_KEY);
 
       // Signed in straight away, but the account stays locked until the
       // emailed link is clicked ("Verify your email").

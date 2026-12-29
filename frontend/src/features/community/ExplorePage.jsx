@@ -6,6 +6,7 @@ import { CATEGORIES, categoryLabel } from "../../lib/categories";
 import { CARD } from "./CommunityLayout";
 import { PersonRow } from "./People";
 import { getExplore, searchPeople } from "./communityService";
+import InviteCard from "../invites/InviteCard";
 
 const TABS = [
   { id: "interest", label: "By interest" },
@@ -269,6 +270,7 @@ export default function ExplorePage() {
             )}
           </section>
         )}
+        {!showPeople && <InviteCard className={`mt-4 md:mt-6 md:max-w-[520px] ${CARD}`} />}
       </div>
     </div>
   );

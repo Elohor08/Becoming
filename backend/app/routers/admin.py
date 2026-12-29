@@ -125,6 +125,13 @@ async def verify_code(data: CodeInput, request: Request, user: CurrentUser):
 # ---------- overview ----------
 
 
+async def _username(db, user_id) -> str | None:
+    if not user_id:
+        return None
+    found = await db.users.find_one({"_id": user_id}, {"username": 1})
+    return (found or {}).get("username")
+
+
 @router.get("/overview")
 async def overview(request: Request, user: access.Overview, days: int = 30):
     db = request.app.state.db
@@ -139,9 +146,11 @@ async def overview(request: Request, user: access.Overview, days: int = 30):
 
     series = []
     signups: dict[str, int] = {}
-    async for u in db.users.find({"created_at": {"$gte": datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)}}, {"created_at": 1}):
+    invited = 0
+    async for u in db.users.find({"created_at": {"$gte": datetime.combine(start, datetime.min.time(), tzinfo=timezone.utc)}}, {"created_at": 1, "invited_by": 1}):
         key = iso(utc(u["created_at"]).date())
         signups[key] = signups.get(key, 0) + 1
+        invited += 1 if u.get("invited_by") else 0
     for n in range(days):
         day = start + timedelta(days=n)
         earlier = day - timedelta(days=days)
@@ -198,7 +207,7 @@ async def overview(request: Request, user: access.Overview, days: int = 30):
         "start": iso(start),
         "end": iso(today),
         "cards": {
-            "registered": {"value": total, "new": joined},
+            "registered": {"value": total, "new": joined, "invited": invited},
             "daily_active": {"value": round(daily_now), "change": change(daily_now, daily_before)},
             "weekly_active": {"value": len(weekly), "change": change(len(weekly), len(weekly_before))},
             "monthly_active": {"value": len(monthly), "share": round(len(monthly) / total * 100) if total else 0},
@@ -429,6 +438,9 @@ async def member(member_id: str, request: Request, user: access.Members):
         "joined": utc(m.get("created_at")),
         # Handle reports about younger members with extra care (Step 43).
         "under_18": is_minor(m),
+        # Invite a friend (Step 44).
+        "invited_by": await _username(db, m.get("invited_by")),
+        "invited_count": await db.users.count_documents({"invited_by": uid, "email_verified": True}),
         "last_active": utc(m.get("last_active_at")),
         "state": m.get("engagement_state"),
         "state_label": STATE_LABELS.get(m.get("engagement_state"), ""),

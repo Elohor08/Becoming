@@ -111,6 +111,13 @@ export default function AdminMember() {
                 <span className="text-meta text-ink-2">
                   {m.email} · Joined {m.joined ? WHEN.format(new Date(m.joined)) : "—"} · Last active {lastActive(m.last_active)}
                 </span>
+                {(m.invited_by || m.invited_count > 0) && (
+                  <span className="text-meta text-ink-2">
+                    {m.invited_by ? `Invited by @${m.invited_by}` : ""}
+                    {m.invited_by && m.invited_count > 0 ? " · " : ""}
+                    {m.invited_count > 0 ? `Invited ${m.invited_count} ${m.invited_count === 1 ? "person" : "people"}` : ""}
+                  </span>
+                )}
                 <div className="flex flex-wrap gap-1.5">
                   <StateChip state={m.state} small />
                   {m.under_18 && (

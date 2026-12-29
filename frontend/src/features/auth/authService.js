@@ -6,13 +6,14 @@ const post = (endpoint, body) =>
   apiRequest(endpoint, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 /** Creates the account. Returns a session: { access_token, user }. */
-export async function registerUser({ name, username, email, password, birthDate }) {
+export async function registerUser({ name, username, email, password, birthDate, invitedBy }) {
   return post("/auth/register", {
     name: name.trim(),
     username: username.trim(),
     email: email.trim().toLowerCase(),
     password,
     birth_date: birthDate,
+    invited_by: invitedBy || null,
   });
 }
 

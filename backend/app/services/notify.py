@@ -28,6 +28,8 @@ KINDS = {
     "post_reply": ("comments", "people"),
     "comment_reply": ("comments", "people"),
     "new_follower": ("followers", "people"),
+    # Someone joined from your invite link (Step 44).
+    "invite_joined": ("followers", "people"),
     "join_request": ("circles", "circles"),
     "request_approved": ("circles", "circles"),
     "role_changed": ("circles", "circles"),
@@ -89,6 +91,7 @@ PUSH = {
     "post_reply": ("{name} replied to your post", "{snippet}"),
     "comment_reply": ("{name} replied to you", "{snippet}"),
     "new_follower": ("{name} followed you", "See who's walking alongside you."),
+    "invite_joined": ("{name} joined Becoming from your invite", "You now follow each other."),
     "join_request": ("{name} asked to join your circle", "{snippet}"),
     "request_approved": ("You're in", "Your request to join {snippet} was approved."),
     "role_changed": ("Your circle role changed", "{snippet}"),

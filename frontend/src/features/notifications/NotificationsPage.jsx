@@ -22,6 +22,7 @@ const LOOK = {
   post_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
   comment_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
   new_follower: { icon: Users, tone: "bg-[#FBEFE3] text-navy" },
+  invite_joined: { icon: UserPlus, tone: "bg-coral-tint text-coral" },
   join_request: { icon: UserPlus, tone: "bg-[#F0EAFB] text-[#4C1D95]" },
   request_approved: { icon: UserCheck, tone: "bg-progress-tint text-progress" },
   role_changed: { icon: Shield, tone: "bg-[#F6E6C8] text-[#6E4210]" },
@@ -117,6 +118,8 @@ function Message({ n }) {
       return <>{who} replied to you{quote}</>;
     case "new_follower":
       return <>{who} started following you</>;
+    case "invite_joined":
+      return <>{who} joined Becoming from your invite. You now follow each other</>;
     case "join_request":
       return <>{who} asked to join {circle}</>;
     case "request_approved":

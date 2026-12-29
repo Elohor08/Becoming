@@ -8,6 +8,7 @@ import TopNav from "./TopNav";
 import WelcomeBack from "../../features/engagement/WelcomeBack";
 import { RoleInvitePrompt } from "../../features/roles/RoleInvite";
 import BadgeEarned from "../../features/showing/BadgeEarned";
+import InstallPrompt from "./InstallPrompt";
 import { TeamMessageTracker } from "../../features/engagement/TeamMessage";
 
 /**
@@ -45,6 +46,7 @@ function Shell() {
         <TopNav user={user} counts={counts} />
         {!ownPhoneHeader && <PhoneTopBar counts={counts} />}
         <main id="main" className="pb-24 md:pb-0">
+          <InstallPrompt />
           <Outlet context={{ user }} />
         </main>
         {!hideBottomNav && <BottomNav />}

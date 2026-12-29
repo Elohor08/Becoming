@@ -1,3 +1,4 @@
+import { markTicked } from "../../lib/install";
 import { apiRequest } from "../../services/api";
 
 const json = (method, body) => ({ method, body: JSON.stringify(body) });
@@ -11,7 +12,7 @@ export const deleteHabit = (id) => apiRequest(`/api/habits/${id}?permanent=true`
 export const getHabitGrid = (start, end) => apiRequest(`/api/habits/grid?start=${start}&end=${end}`);
 export const getHabitStats = (id, month) => apiRequest(`/api/habits/${id}/stats${month ? `?month=${month}` : ""}`);
 
-export const tickHabit = (id, date) => apiRequest(`/api/habits/${id}/log`, json("POST", { date }));
+export const tickHabit = (id, date) => apiRequest(`/api/habits/${id}/log`, json("POST", { date })).then(markTicked);
 export const untickHabit = (id, date) => apiRequest(`/api/habits/${id}/log/${date}`, { method: "DELETE" });
 
 export const listWeeklyGoals = (start, end) => apiRequest(`/api/weekly-goals?start=${start}&end=${end}`);

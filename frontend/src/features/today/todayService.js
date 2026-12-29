@@ -1,8 +1,9 @@
+import { markTicked } from "../../lib/install";
 import { apiRequest } from "../../services/api";
 
 export const getToday = () => apiRequest("/api/today");
 
-export const tickHabit = (id) => apiRequest(`/api/habits/${id}/log`, { method: "POST", body: JSON.stringify({}) });
+export const tickHabit = (id) => apiRequest(`/api/habits/${id}/log`, { method: "POST", body: JSON.stringify({}) }).then(markTicked);
 
 export const untickHabit = (id, date) => apiRequest(`/api/habits/${id}/log/${date}`, { method: "DELETE" });
 

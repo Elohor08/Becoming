@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search } from "lucide-react";
+import { CalendarRange, Plus, Search } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
 import { Button, EmptyState, LoadError, Skeleton } from "../../components/ui";
 import JourneyCard, { NewJourneyCard } from "./JourneyCard";
 import { journeysShortSummary, journeysSummary } from "./journeyLabels";
 import { listJourneys } from "./journeyService";
+import { getPlanStatus } from "../plan/planService";
 
 /**
  * Journeys list. Desktop: JourneysList.html. Phone: JourneysListM.html.
@@ -79,6 +80,11 @@ export default function JourneysPage() {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [plan, setPlan] = useState(null);
+  useEffect(() => {
+    getPlanStatus().then(setPlan).catch(() => {});
+  }, []);
+  const planLink = plan && plan.journeys > 0 ? { to: plan.state === "saved" ? "/plan" : "/plan/setup", label: plan.state === "saved" ? `My ${plan.year} plan` : `Plan your ${plan.year}` } : null;
 
   async function load() {
     try {
@@ -146,7 +152,13 @@ export default function JourneysPage() {
             <span className="max-md:hidden">{journeys ? journeysSummary(all) : " "}</span>
           </p>
           </div>
-          <div className="hidden flex-none md:block">
+          <div className="hidden flex-none gap-3 md:flex">
+            {planLink && (
+              <Button to={planLink.to} variant="outline" className="!h-12 !px-[22px]">
+                <CalendarRange size={18} strokeWidth={1.8} aria-hidden="true" />
+                {planLink.label}
+              </Button>
+            )}
             <Button to="/journeys/new" variant="accent" className="!h-12 !px-[26px]">
               <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
               New journey
@@ -157,6 +169,12 @@ export default function JourneysPage() {
 
       <div className="flex flex-col gap-4 p-4 md:gap-6 md:p-0">
         {searchOpen && <div className="md:hidden">{searchInput}</div>}
+        {planLink && (
+          <Button to={planLink.to} variant="secondary" className="self-start md:hidden">
+            <CalendarRange size={16} strokeWidth={1.8} aria-hidden="true" />
+            {planLink.label}
+          </Button>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <FilterChips journeys={all} filter={filter} onChange={setFilter} />
           <div className="hidden md:block">{searchInput}</div>

@@ -11,6 +11,7 @@ import { TeamMessageCard } from "../engagement/TeamMessage";
 import useIsDesktop from "../../lib/useIsDesktop";
 import TodayAICard from "../ai/TodayAICard";
 import ThirtyCard from "../thirty/ThirtyCard";
+import PlanCard from "../plan/PlanCard";
 import { getToday, setTaskDone, tickHabit, untickHabit } from "./todayService";
 
 /**
@@ -98,6 +99,7 @@ export default function TodayPage() {
             <div className="flex flex-col gap-3.5 md:flex-row md:flex-wrap md:items-start md:gap-7">
               <div className="flex flex-col gap-3.5 md:flex-[3_1_520px] md:gap-4">
                 {data && <TeamMessageCard />}
+                {data && <PlanCard />}
                 {data?.nudge && <NudgeCard nudge={data.nudge} onDone={() => setData((d) => ({ ...d, nudge: null }))} />}
                 {data ? <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} /> : <StepsSkeleton />}
               </div>

@@ -1,0 +1,9 @@
+import { apiRequest } from "../../services/api";
+
+const json = (method, body) => ({ method, body: JSON.stringify(body) });
+
+export const getPlanStatus = () => apiRequest("/api/plan/status");
+export const getPlanSetup = () => apiRequest("/api/plan/setup");
+export const savePlanDraft = (draft) => apiRequest("/api/plan/draft", json("PUT", draft));
+export const savePlan = (plan) => apiRequest("/api/plan", json("POST", plan));
+export const getPlan = () => apiRequest("/api/plan");

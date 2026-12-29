@@ -72,6 +72,7 @@ OWNED = [
     ("reminder_log", "user_id"),
     ("email_outbox", "user_id"),
     ("activity_events", "owner_id"),
+    ("year_plans", "owner_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
 ]

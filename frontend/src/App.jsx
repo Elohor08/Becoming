@@ -17,6 +17,8 @@ import GoalDetailsPage from "./features/goals/GoalDetailsPage";
 import JourneyDetailsPage from "./features/journeys/JourneyDetailsPage";
 import JourneyFormPage from "./features/journeys/JourneyFormPage";
 import JourneysPage from "./features/journeys/JourneysPage";
+import YearPlanPage from "./features/plan/YearPlanPage";
+import PlanSetupPage from "./features/plan/PlanSetupPage";
 import TodayPage from "./features/today/TodayPage";
 import HabitDetailsPage from "./features/habits/HabitDetailsPage";
 import HabitsPage from "./features/habits/HabitsPage";
@@ -175,6 +177,8 @@ export default function App() {
             >
               <Route path="/home" element={<TodayPage />} />
               <Route path="/journeys" element={<JourneysPage />} />
+              <Route path="/plan" element={<YearPlanPage />} />
+              <Route path="/plan/setup" element={<PlanSetupPage />} />
               <Route path="/journeys/new" element={<JourneyFormPage />} />
               <Route path="/journeys/:id" element={<JourneyDetailsPage />} />
               <Route path="/journeys/:id/edit" element={<JourneyFormPage key="edit" />} />

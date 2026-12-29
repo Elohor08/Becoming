@@ -1,4 +1,4 @@
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Bell, MessageSquare, Plus, Search } from "lucide-react";
 import SunLogo from "../brand/SunLogo";
 import Avatar from "../ui/Avatar";
@@ -10,6 +10,8 @@ import { TOP_NAV } from "./navItems";
 export default function TopNav({ user, counts = {} }) {
   const navigate = useNavigate();
   const { openCreate } = useCreate();
+  // The year plan lives under Journeys.
+  const inPlan = useLocation().pathname.startsWith("/plan");
 
   function onSearch(event) {
     event.preventDefault();
@@ -28,7 +30,7 @@ export default function TopNav({ user, counts = {} }) {
               to={to}
               className={({ isActive }) =>
                 `inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold no-underline transition-colors ${
-                  isActive ? "bg-navy text-cream" : "text-ink-3 hover:bg-hover hover:text-navy"
+                  isActive || (inPlan && to === "/journeys") ? "bg-navy text-cream" : "text-ink-3 hover:bg-hover hover:text-navy"
                 }`
               }
             >

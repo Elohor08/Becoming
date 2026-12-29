@@ -1,4 +1,4 @@
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { useCreate } from "./CreateMenu";
 import { BOTTOM_NAV } from "./navItems";
@@ -6,6 +6,7 @@ import { BOTTOM_NAV } from "./navItems";
 /** Phone bottom navigation, from design/screens/01-home/Mobile.html. */
 export default function BottomNav() {
   const { openCreate } = useCreate();
+  const inPlan = useLocation().pathname.startsWith("/plan");
   return (
     <nav
       aria-label="Main"
@@ -32,14 +33,14 @@ export default function BottomNav() {
             end={item.to === "/journeys"}
             className={({ isActive }) =>
               `flex min-h-14 flex-1 flex-col items-center justify-center gap-[3px] text-[11px] font-bold no-underline ${
-                isActive ? "text-navy" : "text-muted"
+                isActive || (inPlan && item.to === "/journeys") ? "text-navy" : "text-muted"
               }`
             }
           >
             {({ isActive }) => (
               <>
                 <span
-                  className={`flex h-[30px] w-12 items-center justify-center rounded-[15px] ${isActive ? "bg-blush" : ""}`}
+                  className={`flex h-[30px] w-12 items-center justify-center rounded-[15px] ${isActive || (inPlan && item.to === "/journeys") ? "bg-blush" : ""}`}
                 >
                   <item.icon size={20} strokeWidth={1.7} aria-hidden="true" />
                 </span>

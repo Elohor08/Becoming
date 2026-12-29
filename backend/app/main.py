@@ -28,6 +28,7 @@ from app.routers.community import router as community_router
 from app.routers.circles import router as circles_router
 from app.routers.comments import router as comments_router
 from app.routers.circle_admin import router as circle_admin_router
+from app.routers.plan import router as plan_router
 from app.routers.circle_activities import members_router as circle_events_router, router as circle_activities_router
 from app.routers.notifications import router as notifications_router
 from app.routers.reports import router as reports_router
@@ -85,6 +86,7 @@ app.include_router(comments_router)
 app.include_router(circle_admin_router)
 app.include_router(circle_activities_router)
 app.include_router(circle_events_router)
+app.include_router(plan_router)
 app.include_router(notifications_router)
 app.include_router(reports_router)
 app.include_router(messages_router)

@@ -191,6 +191,15 @@ async def _weekly(m: Member) -> None:
     ends = m.today if weekday == 6 else m.today - timedelta(days=1)
     if not await _has_something(m) or not await m.once(f"weekly:{iso(ends)}"):
         return
+    from app.routers.plan import weekly_question_on
+
+    if await weekly_question_on(m.db, m.user["_id"], m.today):
+        # Year plan with the weekly plan question on (Step 38).
+        await m.send(
+            "weekly_summary", "weekly_reflection", link="/plan/week", subject="Look back on your week and plan the next one",
+            line="Five minutes: see how this week went, then choose what would make next week a win.", extra={"plan": True},
+        )
+        return
     link = "/companion/insights" if await _ai_on(m) else "/habits"
     await m.send(
         "weekly_summary", "weekly_reflection", link=link, subject="A short look back at your week",

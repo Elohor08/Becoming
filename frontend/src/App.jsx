@@ -26,6 +26,7 @@ const JourneysPage = lazyPage(() => import("./features/journeys/JourneysPage"));
 const YearPlanPage = lazyPage(() => import("./features/plan/YearPlanPage"));
 const PlanSetupPage = lazyPage(() => import("./features/plan/PlanSetupPage"));
 const PlanCheckinPage = lazyPage(() => import("./features/plan/PlanCheckinPage"));
+const PlanWeekPage = lazyPage(() => import("./features/plan/PlanWeekPage"));
 const QuarterEndPage = lazyPage(() => import("./features/plan/QuarterEndPage"));
 const MilestonePublicPage = lazyPage(() => import("./features/share/MilestonePublicPage"));
 const TodayPage = lazyPage(() => import("./features/today/TodayPage"));
@@ -197,6 +198,7 @@ export default function App() {
               <Route path="/plan" element={<YearPlanPage />} />
               <Route path="/plan/setup" element={<PlanSetupPage />} />
               <Route path="/plan/checkin" element={<PlanCheckinPage />} />
+              <Route path="/plan/week" element={<PlanWeekPage />} />
               <Route path="/plan/quarter" element={<QuarterEndPage />} />
               <Route path="/journeys/new" element={<JourneyFormPage />} />
               <Route path="/journeys/:id" element={<JourneyDetailsPage />} />

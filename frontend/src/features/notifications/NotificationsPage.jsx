@@ -182,6 +182,7 @@ function Message({ n }) {
         </>
       );
     case "weekly_reflection":
+      if (n.extra?.plan) return <><B>Look back on your week and plan the next one.</B> Choose what would make next week a win</>;
       return <>Your week is ready for a short look back: what went well, and one thing to carry into next week</>;
     case "monthly_review":
       return (

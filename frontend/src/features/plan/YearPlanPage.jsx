@@ -144,6 +144,15 @@ export default function YearPlanPage() {
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_426px] md:items-start md:gap-5">
         <ThisWeek week={plan.week} />
         <aside className="flex flex-col gap-4 md:gap-5">
+          {plan.weekly_question && (
+            <section className={`flex flex-col gap-2 p-5 ${CARD}`}>
+              <span className="text-xs font-bold uppercase tracking-[0.06em] text-coral">Weekly plan</span>
+              <p className="m-0 text-sm text-ink-2">Five minutes on Sunday: look back on your week and choose what would make the next one a win.</p>
+              <Button to="/plan/week" variant="secondary" size="sm" className="mt-1 self-start">
+                {new Date().getDay() === 1 ? "Plan this week" : "Plan next week"}
+              </Button>
+            </section>
+          )}
           <section className="flex flex-col gap-2 rounded-card bg-navy p-5">
             <span className="text-xs font-bold uppercase tracking-[0.06em] text-[#F2A93B]">Monthly check-in</span>
             {plan.monthly_checkin ? (

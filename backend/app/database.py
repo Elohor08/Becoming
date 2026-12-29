@@ -49,6 +49,7 @@ async def create_indexes(db) -> None:
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("date", DESCENDING)])
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("tags", ASCENDING)])
     await db.weekly_goals.create_index([("owner_id", ASCENDING), ("week_start", ASCENDING)])
+    await db.plan_weeks.create_index([("owner_id", ASCENDING), ("week_start", ASCENDING)], unique=True)
     await db.month_notes.create_index([("owner_id", ASCENDING), ("month", ASCENDING)], unique=True)
     # Community: following, posts, encouragements and saves.
     await db.follows.create_index([("follower_id", ASCENDING), ("followee_id", ASCENDING)], unique=True)

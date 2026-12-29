@@ -74,6 +74,7 @@ OWNED = [
     ("activity_events", "owner_id"),
     ("year_plans", "owner_id"),
     ("plan_checkins", "owner_id"),
+    ("plan_weeks", "owner_id"),
     ("milestone_shares", "owner_id"),
     ("push_subscriptions", "user_id"),
     ("profiles", "user_id"),

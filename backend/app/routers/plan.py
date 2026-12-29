@@ -8,6 +8,7 @@ only new collection is `year_plans`: the focus and "later this year"
 journeys, the two review switches, and a draft while the plan is being set up.
 """
 
+import asyncio
 import re
 from datetime import date, datetime, timedelta, timezone
 
@@ -250,7 +251,7 @@ async def plan_status(user: CurrentUser, today: Today, request: Request):
     state = "saved" if plan and plan.get("saved_at") else "draft" if plan and plan.get("draft") else "none"
     # The Today card: from November to March, or while a draft waits.
     suggest = journeys > 0 and state != "saved" and (today.month in (11, 12, 1, 2, 3) or state == "draft")
-    return {"year": year, "state": state, "journeys": journeys, "suggest": suggest}
+    return {"year": year, "state": state, "journeys": journeys, "suggest": suggest, "weekly_question": await weekly_question_on(db, user["_id"], today)}
 
 
 @router.get("/setup")
@@ -496,6 +497,7 @@ async def my_plan(user: CurrentUser, today: Today, request: Request):
         "later": later,
         "week": {"days": [iso(d) for d in week], "groups": groups, "done": done, "total": total},
         "monthly_checkin": plan.get("monthly_checkin", True),
+        "weekly_question": plan.get("weekly_question", True),
         "next_checkin": iso(checkin),
         "checkin_month": (checkin.replace(day=1) - timedelta(days=1)).strftime("%B"),
     }
@@ -798,3 +800,124 @@ async def close_quarter(q: int, data: CloseInput, user: CurrentUser, today: Toda
     closed = sorted({*plan.get("closed_quarters", []), q})
     await db.year_plans.update_one({"_id": plan["_id"]}, {"$set": {"closed_quarters": closed}})
     return {"quarter": q, "carried": carried}
+
+
+# --- Weekly plan question (Step 38) -------------------------------------------
+#
+# "Weekly plan question: added to your Sunday reflection" (PlanWeekly.html).
+# On Sunday the member looks at last week's weekly goals, this quarter's open
+# milestones and their weekly actions, then answers "What would make next week
+# a win?". Answers (and unfinished goals they carry over) become next week's
+# weekly goals, which the habit tracker shows and ticks.
+
+WEEK_ANSWERS = 3
+
+
+def plan_week_start(today: date) -> date:
+    """Monday plans the week it starts; any other day plans the next one."""
+    monday = today - timedelta(days=today.weekday())
+    return monday if today.weekday() == 0 else monday + timedelta(days=7)
+
+
+def _week_label(monday: date) -> str:
+    sunday = monday + timedelta(days=6)
+    if monday.month == sunday.month:
+        return f"{monday.day}–{sunday.day} {MONTH_NAMES[monday.month - 1]}"
+    return f"{monday.day} {MONTH_NAMES[monday.month - 1][:3]} – {sunday.day} {MONTH_NAMES[sunday.month - 1][:3]}"
+
+
+async def weekly_question_on(db, user_id, today: date) -> bool:
+    _, plan = await active_plan(db, user_id, today)
+    return bool(plan and plan.get("weekly_question", True))
+
+
+async def _goals(db, user_id, monday: date) -> list[dict]:
+    return [g async for g in db.weekly_goals.find({"owner_id": user_id, "week_start": iso(monday)}).sort("created_at", 1)]
+
+
+@router.get("/week")
+async def plan_week(user: CurrentUser, today: Today, request: Request):
+    db = request.app.state.db
+    year, plan = await active_plan(db, user["_id"], today)
+    if not plan:
+        return {"available": False, "reason": "no_plan"}
+    if not plan.get("weekly_question", True):
+        return {"available": False, "reason": "off"}
+    monday = plan_week_start(today)
+    last_monday = monday - timedelta(days=7)
+    material, last, planned, saved = await asyncio.gather(
+        _material(db, user, year, today),
+        _goals(db, user["_id"], last_monday),
+        _goals(db, user["_id"], monday),
+        db.plan_weeks.find_one({"owner_id": user["_id"], "week_start": iso(monday)}),
+    )
+    by_id = {j["id"]: j for j in material["journeys"]}
+    q = current_quarter(year, monday) if monday.year == year else 4
+    journeys = []
+    for i in plan.get("focus_ids", []):
+        j = by_id.get(str(i))
+        if not j:
+            continue
+        open_stops = [m for m in j["milestones"] if m["quarter"] == q and not m["done"]]
+        open_stops.sort(key=lambda m: m["due_date"] or "")
+        actions = [{"title": h["title"], "schedule": h["schedule"]} for h in material["habits"] if h["journey_id"] == j["id"]]
+        journeys.append({"id": j["id"], "title": j["title"], "scene": j["scene"], "milestones": [{"title": m["title"], "due_date": m["due_date"]} for m in open_stops], "actions": actions})
+    return {
+        "available": True,
+        "week_start": iso(monday),
+        "week_label": _week_label(monday),
+        "this_week": monday <= today,
+        "quarter": q,
+        "journeys": journeys,
+        "last_week": [{"id": str(g["_id"]), "title": g["title"], "done": g.get("done", False)} for g in last],
+        "planned": [{"id": str(g["_id"]), "title": g["title"], "done": g.get("done", False)} for g in planned],
+        "saved": saved is not None,
+    }
+
+
+class WeekInput(BaseModel):
+    week_start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    answers: list[str] = Field(default_factory=list, max_length=WEEK_ANSWERS)
+    carry: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator("answers")
+    @classmethod
+    def tidy(cls, values: list[str]) -> list[str]:
+        out = []
+        for value in values:
+            value = " ".join(value.split())
+            if not value:
+                continue
+            if len(value) < 2 or len(value) > 80:
+                raise ValueError("Keep each answer between 2 and 80 characters.")
+            out.append(value)
+        return out
+
+
+@router.post("/week")
+async def save_plan_week(data: WeekInput, user: CurrentUser, today: Today, request: Request):
+    db = request.app.state.db
+    if not await weekly_question_on(db, user["_id"], today):
+        raise HTTPException(status_code=409, detail="Weekly planning is off in your year plan.")
+    monday = plan_week_start(today)
+    if data.week_start != iso(monday):
+        raise HTTPException(status_code=409, detail="This page is out of date. Refresh to plan the right week.")
+    last = {str(g["_id"]): g for g in await _goals(db, user["_id"], monday - timedelta(days=7))}
+    carried = [last[i]["title"] for i in data.carry if i in last and not last[i].get("done")]
+    existing = await _goals(db, user["_id"], monday)
+    seen = {g["title"].lower() for g in existing}
+    room = 12 - len(existing)
+    now = datetime.now(timezone.utc)
+    added = 0
+    for title in carried + data.answers:
+        if title.lower() in seen or added >= room:
+            continue
+        seen.add(title.lower())
+        await db.weekly_goals.insert_one({"owner_id": user["_id"], "week_start": iso(monday), "title": title, "done": False, "created_at": now})
+        added += 1
+    await db.plan_weeks.update_one(
+        {"owner_id": user["_id"], "week_start": iso(monday)},
+        {"$set": {"answers": data.answers, "carried": len(carried), "saved_at": now}, "$setOnInsert": {"owner_id": user["_id"], "week_start": iso(monday)}},
+        upsert=True,
+    )
+    return await plan_week(user, today, request)

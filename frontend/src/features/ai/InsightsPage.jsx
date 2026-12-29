@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { getPlanStatus } from "../plan/planService";
 import { RefreshCw, Repeat, Route, Clock } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, EmptyState, LoadError, SegmentedControl, Skeleton } from "../../components/ui";
@@ -102,6 +104,13 @@ export default function InsightsPage() {
   const kind = params.get("view") === "month" ? "month" : "week";
   const start = params.get("start") || "";
   const { data, loadError, writing, writeError, load, write, setStep } = useReview(kind, start, { onUsed: reload });
+  // Year plan with the weekly plan question on: offer it after the weekly review (Step 38).
+  const [planWeek, setPlanWeek] = useState(false);
+  useEffect(() => {
+    getPlanStatus()
+      .then((s) => setPlanWeek(Boolean(s.weekly_question)))
+      .catch(() => setPlanWeek(false));
+  }, []);
 
   const pick = (next) => setParams(next.start ? { view: next.view, start: next.start } : { view: next.view }, { replace: true });
   const title = kind === "week" ? "Your weekly growth review" : "Your monthly growth review";
@@ -181,6 +190,15 @@ export default function InsightsPage() {
               </div>
             )}
             <Steps title={week ? "Suggested next steps" : `Suggested focus for ${data.next_label}`} review={data.review} onStep={setStep} />
+            {week && planWeek && (
+              <div className={`mx-4 flex flex-col gap-2 p-4 md:mx-0 md:p-5 ${CARD}`}>
+                <span className="text-sm font-semibold text-navy">Now plan the week ahead</span>
+                <span className="text-[13px] text-ink-2">Choose what would make it a win. Your answers go into your habit tracker.</span>
+                <Button to="/plan/week" variant="secondary" size="sm" className="mt-1 self-start">
+                  Plan my week
+                </Button>
+              </div>
+            )}
             {week && data.review?.questions?.length > 0 && (
               <>
                 <div className="hidden md:block">

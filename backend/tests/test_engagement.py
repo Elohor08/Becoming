@@ -144,7 +144,7 @@ def test_turned_off_means_nothing(db, client, verified_user):
     run(db, MONDAY)
     assert messages(db) == [] and db.email_outbox.docs == []
     settings = client.get("/api/settings", headers=h(verified_user)).json()
-    assert settings["notifications"]["becoming"] == {"in_app": False, "email": False, "when": None}
+    assert settings["notifications"]["becoming"] == {"in_app": False, "email": False, "push": True, "when": None}
 
 
 def test_circle_misses_you(db, client, verified_user):

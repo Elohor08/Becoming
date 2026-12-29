@@ -27,7 +27,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pymongo.errors import DuplicateKeyError
 
 from app.routers.habits import scheduled_on
-from app.services import automations, engagement
+from app.services import automations, engagement, push
 from app.services import events as ev_service
 from app.services import rules as platform
 from app.services.days import iso, parse_day, zone
@@ -100,6 +100,8 @@ class Member:
             )
         if channels.get("email"):
             await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now, button=button)
+        if channels.get("push", channels.get("in_app")):
+            await push.push(self.db, self.user, setting, subject, line, link, tag=kind, notifications=self.notifications, general=self.general, now=self.now)
         self.sent += 1
 
 
@@ -377,6 +379,7 @@ async def _thirty(m: Member) -> None:
             "read": False, "link": "/thirty-days", "extra": {"day": data["day"], "title": step["title"]}, "created_at": m.now,
         }
     )
+    await push.push(m.db, m.user, None, f"Day {data['day']} of 30 Days of Becoming", step["title"], "/thirty-days", tag="thirty_days", notifications=m.notifications, general=m.general, now=m.now)
     m.sent += 1
 
 

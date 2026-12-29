@@ -1,7 +1,8 @@
 """Notification choices (Settings → Reminders and notifications,
 screens/11-engagement-for-members/NotificationPrefs).
 
-Per kind of message: in-app on/off, email on/off and, for a few, when.
+Per kind of message: in-app on/off, email on/off, push on/off (only reaches
+devices the member turned push on for; services/push.py) and, for a few, when.
 General: quiet hours (no email in that window; it waits), pause everything
 (no reminders or emails until a date), one daily email summary, and
 "unsubscribe from all non-essential email". Security and account emails
@@ -38,7 +39,7 @@ WHEN = {
 
 EMAIL_ON = {"deadlines", "weekly_summary", "monthly_review", "becoming"}
 DEFAULT_NOTIFICATIONS = {
-    key: {"in_app": True, "email": key in EMAIL_ON, "when": WHEN[key][0] if key in WHEN else None} for key in NOTIFICATION_KEYS
+    key: {"in_app": True, "email": key in EMAIL_ON, "push": True, "when": WHEN[key][0] if key in WHEN else None} for key in NOTIFICATION_KEYS
 }
 DEFAULT_GENERAL = {
     "quiet_on": True,

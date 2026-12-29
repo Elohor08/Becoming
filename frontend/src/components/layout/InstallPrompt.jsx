@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Home, Wifi, Zap } from "lucide-react";
+import { Bell, Home, Zap } from "lucide-react";
 import { SunMark } from "../brand/SunLogo";
 import { Button } from "../ui";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -42,7 +42,7 @@ function Sheet({ labelledBy, onClose, children }) {
 const PERKS = [
   { icon: Home, text: "Opens from your home screen, full screen" },
   { icon: Zap, text: "Your Today page in one tap" },
-  { icon: Wifi, text: "Opens quickly, even on a slow connection" },
+  { icon: Bell, text: "Reminders at the times you choose" },
 ];
 
 export default function InstallPrompt() {
@@ -71,7 +71,7 @@ export default function InstallPrompt() {
             <h2 id={titleId} className="m-0 font-display text-xl font-extrabold text-navy">
               Install Becoming on this computer
             </h2>
-            <span className="text-sm text-ink-2">It opens in its own window, like any other app.</span>
+            <span className="text-sm text-ink-2">It opens in its own window and can remind you, even when the browser is closed.</span>
           </span>
           <Button variant="accent" onClick={runInstall}>
             Install
@@ -112,7 +112,7 @@ export default function InstallPrompt() {
       </Sheet>
     );
 
-  const steps = ["Tap the Share button in Safari", "Choose “Add to Home Screen”", "Open Becoming from your home screen"];
+  const steps = ["Tap the Share button in Safari", "Choose “Add to Home Screen”", "Open Becoming from your home screen and allow reminders"];
   return (
     <Sheet labelledBy={titleId} onClose={snoozeInstall}>
       <h2 id={titleId} className="m-0 font-display text-[22px] font-extrabold text-navy">
@@ -126,7 +126,7 @@ export default function InstallPrompt() {
           </li>
         ))}
       </ol>
-      <p className="m-0 text-xs text-ink-2">It then opens full screen, like any other app.</p>
+      <p className="m-0 text-xs text-ink-2">On iPhone, reminders only work after Becoming is added to the home screen.</p>
       <Button variant="primary" size="lg" className="mb-2 w-full" onClick={snoozeInstall}>
         Got it
       </Button>

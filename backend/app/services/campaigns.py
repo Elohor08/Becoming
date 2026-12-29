@@ -195,6 +195,9 @@ async def _deliver(db, campaign: dict, delivery: dict, user: dict, reachable: di
                 "extra": {"title": title, "body": body, "button": campaign.get("button") or "Open Becoming", "delivery_id": str(delivery["_id"])},
             }
         )
+        from app.services import push  # Avoids an import loop.
+
+        await push.push(db, user, "becoming", title, body, link, tag="team_message", now=now)
     if email:
         email = await queue_email(db, user["_id"], "becoming", title, body, link, now=now, button=campaign.get("button"))
     await db.campaign_deliveries.update_one(

@@ -75,6 +75,7 @@ OWNED = [
     ("year_plans", "owner_id"),
     ("plan_checkins", "owner_id"),
     ("milestone_shares", "owner_id"),
+    ("push_subscriptions", "user_id"),
     ("profiles", "user_id"),
     ("user_settings", "user_id"),
 ]
@@ -87,6 +88,7 @@ HIDDEN_FIELDS = {"password_hash", "token_version", "username_lower"}
 class Channels(BaseModel):
     in_app: bool = True
     email: bool = False
+    push: bool = True
     when: str | None = None
 
 

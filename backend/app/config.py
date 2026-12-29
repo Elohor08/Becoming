@@ -66,6 +66,12 @@ class Settings:
     # it opens the admin tools. Others are appointed from inside the app.
     ADMIN_EMAILS = [e.lower() for e in _list("ADMIN_EMAILS", "")]
 
+    # Push notifications to phones and computers (Step 33). Without the two
+    # keys, push is off and Settings says so.
+    VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY")
+    VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY")
+    VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:hello@becoming.app")
+
     RATE_LIMIT_ENABLED = os.getenv("RATE_LIMIT_ENABLED", "true").lower() != "false"
 
 

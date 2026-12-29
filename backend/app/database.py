@@ -159,6 +159,9 @@ async def create_indexes(db) -> None:
     # Step 32: public milestone share links.
     await db.milestone_shares.create_index("slug", unique=True)
     await db.milestone_shares.create_index("milestone_id")
+    # Step 33: push notification devices.
+    await db.push_subscriptions.create_index("endpoint", unique=True)
+    await db.push_subscriptions.create_index("user_id")
 
 
 @asynccontextmanager

@@ -5,6 +5,7 @@ import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { LoadError, Skeleton, useToast } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
 import { getSettings, saveSettings } from "./settingsService";
+import { getPushDevices, pushState, sendTestPush, turnOffPush, turnOnPush } from "../../lib/push";
 
 /**
  * Settings → Reminders and notifications (NotificationPrefs.html,
@@ -137,8 +138,9 @@ function When({ row, value, onChange, small = false }) {
 
 const CARD = "rounded-[22px] border border-line bg-white";
 
-function WhatReachesYou({ settings, setChannel, desktop }) {
+function WhatReachesYou({ settings, setChannel, desktop, pushReady }) {
   const n = settings.notifications;
+  const pushLabel = (row) => (pushReady ? `${row.title}: push` : `${row.title}: push, not set up yet`);
   if (!desktop) {
     return (
       <section className={`mx-4 px-4 ${CARD}`} aria-label="What reaches you">
@@ -157,7 +159,7 @@ function WhatReachesYou({ settings, setChannel, desktop }) {
                 <Chip on={n[row.key].email && !settings.general.email_off} disabled={settings.general.email_off} onChange={(v) => setChannel(row.key, "email", v)} label={`${row.title}: email`}>
                   Email
                 </Chip>
-                <Chip on={false} disabled onChange={() => {}} label={`${row.title}: push, available when you install the app`}>
+                <Chip on={pushReady && n[row.key].push} disabled={!pushReady} onChange={(v) => setChannel(row.key, "push", v)} label={pushLabel(row)}>
                   Push
                 </Chip>
               </div>
@@ -204,18 +206,86 @@ function WhatReachesYou({ settings, setChannel, desktop }) {
                 />
               </td>
               <td className="px-2 py-3.5 text-center">
-                <Toggle on={false} disabled onChange={() => {}} label={`${row.title}: push, available when you install the app`} />
+                <Toggle on={pushReady && n[row.key].push} disabled={!pushReady} onChange={(v) => setChannel(row.key, "push", v)} label={pushLabel(row)} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="mb-0 mt-3 text-xs text-ink-3">Push notifications will be available once you can install Becoming on your phone.</p>
+      <p className="mb-0 mt-3 text-xs text-ink-3">
+        {pushReady ? "Push reaches the phones and computers you turn it on for, under General." : "Push notifications aren't switched on for Becoming yet."}
+      </p>
     </section>
   );
 }
 
-function General({ settings, setGeneral }) {
+const PUSH_NOTES = {
+  "ios-install": "On iPhone, add Becoming to your home screen first, then open it from there",
+  unsupported: "This browser can't show notifications",
+  blocked: "Notifications are blocked for Becoming in this browser's settings",
+};
+
+/** "Push on this device": asks the browser, then tells the server. */
+function PushDevice({ pushInfo, onChange }) {
+  const toast = useToast();
+  const [state, setState] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    pushState().then(setState).catch(() => setState("unsupported"));
+  }, []);
+  const configured = pushInfo?.configured;
+
+  async function flip(on) {
+    setBusy(true);
+    try {
+      const next = on ? await turnOnPush() : await turnOffPush();
+      setState(next);
+      onChange();
+      if (on && next === "on") toast.show("Push is on for this device.");
+    } catch (err) {
+      toast.show(err.message || "Couldn't change push for this device.", { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function test() {
+    try {
+      await sendTestPush();
+      toast.show("Sent. It should arrive in a moment.");
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    }
+  }
+
+  const others = Math.max(0, (pushInfo?.devices ?? 0) - (state === "on" ? 1 : 0));
+  const note = !configured
+    ? "Not set up for Becoming yet"
+    : PUSH_NOTES[state] ?? (state === "on" ? "Reminders and messages arrive even when Becoming is closed" : "Get reminders even when Becoming is closed");
+  return (
+    <div className="flex items-start justify-between gap-3 pt-4">
+      <span>
+        <span className="block text-sm font-semibold text-navy">Push on this device</span>
+        <span className="block text-xs text-ink-2">
+          {note}
+          {configured && others > 0 ? ` · On for ${others} other ${others === 1 ? "device" : "devices"}` : ""}
+        </span>
+        {state === "on" && (
+          <button type="button" onClick={test} className="mt-1 text-xs font-semibold text-coral">
+            Send a test
+          </button>
+        )}
+      </span>
+      {configured && (state === "on" || state === "off") ? (
+        <Toggle on={state === "on"} disabled={busy} onChange={flip} label="Push on this device" />
+      ) : (
+        <span className="flex-none rounded-full bg-sand px-2.5 py-1 text-xs font-semibold text-ink-2">{state === "blocked" ? "Blocked" : "Not available"}</span>
+      )}
+    </div>
+  );
+}
+
+function General({ settings, setGeneral, pushInfo, onPushChange }) {
   const g = settings.general;
   const [editing, setEditing] = useState(false);
   const pauseValue = !g.paused_until ? "" : g.paused_until === "always" ? "always" : "until";
@@ -229,7 +299,7 @@ function General({ settings, setGeneral }) {
           <div className="flex items-start justify-between gap-3">
             <span>
               <span className="block text-sm font-semibold text-navy">Quiet hours</span>
-              <span className="block text-xs text-ink-2">No email in this window. It waits until the morning.</span>
+              <span className="block text-xs text-ink-2">No email or push in this window. Email waits until the morning.</span>
             </span>
             <button
               type="button"
@@ -293,13 +363,7 @@ function General({ settings, setGeneral }) {
           </span>
           <Toggle on={g.bundle} onChange={(v) => setGeneral({ bundle: v })} label="Bundle into one daily summary" />
         </div>
-        <div className="flex items-start justify-between gap-3 pt-4">
-          <span>
-            <span className="block text-sm font-semibold text-navy">Push on this phone</span>
-            <span className="block text-xs text-ink-2">Comes with installing Becoming on your phone</span>
-          </span>
-          <span className="flex-none rounded-full bg-sand px-2.5 py-1 text-xs font-semibold text-ink-2">Not yet</span>
-        </div>
+        <PushDevice pushInfo={pushInfo} onChange={onPushChange} />
       </div>
     </section>
   );
@@ -362,7 +426,12 @@ export default function NotificationPrefsPage() {
   const [settings, setSettings] = useState(null);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState("");
+  const [pushInfo, setPushInfo] = useState(null);
   const timer = useRef(null);
+  const loadPush = useCallback(() => {
+    getPushDevices().then(setPushInfo).catch(() => setPushInfo({ configured: false, devices: 0 }));
+  }, []);
+  useEffect(loadPush, [loadPush]);
 
   const load = useCallback(() => {
     setError(null);
@@ -397,9 +466,9 @@ export default function NotificationPrefsPage() {
   else
     body = (
       <div className="flex flex-col gap-3 md:grid md:grid-cols-[minmax(0,1fr)_392px] md:items-start md:gap-5">
-        <WhatReachesYou settings={settings} setChannel={setChannel} desktop={desktop} />
+        <WhatReachesYou settings={settings} setChannel={setChannel} desktop={desktop} pushReady={Boolean(pushInfo?.configured)} />
         <div className="flex flex-col gap-3 px-4 md:gap-5 md:px-0">
-          <General settings={settings} setGeneral={setGeneral} />
+          <General settings={settings} setGeneral={setGeneral} pushInfo={pushInfo} onPushChange={loadPush} />
           <Email settings={settings} setGeneral={setGeneral} />
           <HowWeUse />
         </div>

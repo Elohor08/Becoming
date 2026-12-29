@@ -17,6 +17,7 @@ Encouragements on the same post or reply are grouped while unread:
 
 from datetime import datetime, timezone
 
+from app.services import push
 from app.services.blocks import is_blocked
 from app.services.prefs import load
 
@@ -80,6 +81,58 @@ EMAILS = {
     "milestone_cheer": ("{name} cheered you on", "{name} cheered you on for {snippet}."),
 }
 EMAIL_LINKS = {"new_follower": "/notifications", "partner_invite": "/community/connections"}
+# What a push says: (title, line). Fill-ins: {name} (who did it), {snippet},
+# and anything in `extra` ({title}, {month}...). Unknown fill-ins are blank.
+PUSH = {
+    "post_encouraged": ("{name} encouraged your post", "{snippet}"),
+    "comment_encouraged": ("{name} encouraged your reply", "{snippet}"),
+    "post_reply": ("{name} replied to your post", "{snippet}"),
+    "comment_reply": ("{name} replied to you", "{snippet}"),
+    "new_follower": ("{name} followed you", "See who's walking alongside you."),
+    "join_request": ("{name} asked to join your circle", "{snippet}"),
+    "request_approved": ("You're in", "Your request to join {snippet} was approved."),
+    "role_changed": ("Your circle role changed", "{snippet}"),
+    "mod_action": ("A note from your circle's moderators", "{snippet}"),
+    "content_removed": ("Something you posted was removed", "{snippet}"),
+    "partner_invite": ("{name} invited you to be partners", "{snippet}"),
+    "partner_accepted": ("{name} is now your partner", "You can see each other's progress."),
+    "partner_checkin": ("{name} wrote a check-in", "{snippet}"),
+    "partner_nudge": ("{name} nudged you", "{snippet}"),
+    "partner_might_need": ("{name} might need some encouragement", "{snippet}"),
+    "next_stop": ("Your next stop is ready", "{snippet}"),
+    "milestone_cheer": ("{name} cheered you on", "{snippet}"),
+    "deadline": ("Coming up", "{snippet}"),
+    "challenge_prompt": ("Day {day} of {title}", "Check in when you've done today's step."),
+    "role_invite": ("You've been invited to help run Becoming", "{snippet}"),
+    "team_warning": ("A message from the Becoming team", "{snippet}"),
+    "community_status": ("An update about your circle", "{snippet}"),
+    "report_returned": ("An update on your report", "{snippet}"),
+    "circle_announcement": ("{name} posted an announcement", "{snippet}"),
+    "event_new": ("New event: {snippet}", "{circle}"),
+    "event_reminder": ("{title} starts {when}", "{circle}"),
+    "event_message": ("{name} sent a message about {title}", "{snippet}"),
+    "event_cancelled": ("Event cancelled", "{snippet}"),
+    "plan_checkin": ("Your {month} check-in is ready", "15 minutes to look back and adjust your plan."),
+    "quarter_done": ("Quarter {quarter} is done", "See what you reached and start Q{next}."),
+}
+
+
+class _Blank(dict):
+    def __missing__(self, key):
+        return ""
+
+
+async def _push(db, user_id, kind: str, actor_id, data: dict, group) -> None:
+    if not await push.has_devices(db, user_id):
+        return
+    actor = await db.users.find_one({"_id": actor_id}, {"name": 1}) if actor_id is not None else None
+    fill = _Blank({**(data.get("extra") or {}), "name": (actor or {}).get("name") or "Someone", "snippet": data.get("snippet") or ""})
+    title, line = PUSH.get(kind, ("Becoming", "{snippet}"))
+    link = data.get("link") or EMAIL_LINKS.get(kind) or (f"/community/posts/{data['post_id']}" if data.get("post_id") else "/notifications")
+    tag = f"{kind}:{group}" if group is not None else None
+    await push.push(db, user_id, KINDS[kind][0], title.format_map(fill).strip(), line.format_map(fill).strip() or None, link, tag=tag)
+
+
 GROUPED = {"post_encouraged", "comment_encouraged", "milestone_cheer", "join_request", "partner_checkin"}
 MAX_ACTORS = 5
 SNIPPET = 90
@@ -125,6 +178,7 @@ async def notify(db, user_id, kind: str, actor_id=None, *, group=None, **data) -
         return
     if KINDS[kind][0] is not None:
         await _email(db, user_id, kind, actor_id, data)
+    await _push(db, user_id, kind, actor_id, data, group)
     if not await _wants(db, user_id, kind):
         return
     now = datetime.now(timezone.utc)

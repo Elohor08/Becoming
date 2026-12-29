@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronRight, Flag, Heart, ShieldAlert, Trash2 } from "lucide-react";
+import { ChevronRight, Flag, Heart, Pencil, ShieldAlert, Trash2 } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Avatar, Button, Dialog, EmptyState, LoadError, Skeleton, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
@@ -9,7 +9,7 @@ import ReportDialog from "../safety/ReportDialog";
 import { removeContent } from "../safety/safetyService";
 import { CARD } from "./CommunityLayout";
 import PostCard from "./PostCard";
-import { addReply, deleteReply, getCircle, getPost, getReplies, setReplyEncouraged } from "./communityService";
+import { addReply, deleteReply, editReply, getCircle, getPost, getReplies, setReplyEncouraged } from "./communityService";
 import { CircleTile } from "./circles/circleStyle";
 import { postTime } from "./postTypes";
 
@@ -80,10 +80,76 @@ function ReplyBox({ postId, parentId, placeholder, autoFocus, onSent, onCancel, 
   );
 }
 
+/** Changing your own reply in place (Step 40). */
+function EditReply({ reply, onCancel, onSaved }) {
+  const toast = useToast();
+  const [body, setBody] = useState(reply.body);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    el?.focus();
+    el?.setSelectionRange(el.value.length, el.value.length);
+  }, []);
+
+  async function save(event) {
+    event.preventDefault();
+    if (!body.trim()) {
+      setError("Write a reply first.");
+      ref.current?.focus();
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      const saved = await editReply(reply.id, body.trim());
+      toast.show("Reply updated.");
+      onSaved(saved);
+    } catch (err) {
+      if (err.status === 422) setError(err.message);
+      else toast.show(err.message, { tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={save} className="mt-1 flex flex-col gap-2" noValidate>
+      <textarea
+        ref={ref}
+        rows={3}
+        value={body}
+        maxLength={1000}
+        onChange={(e) => (setBody(e.target.value), setError(""))}
+        aria-label="Edit your reply"
+        aria-invalid={Boolean(error)}
+        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+        className={`w-full resize-y rounded-[12px] border bg-white px-3 py-2 text-sm text-navy ${error ? "border-danger" : "border-field"}`}
+      />
+      {error && (
+        <span role="alert" className="text-xs text-danger">
+          {error}
+        </span>
+      )}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" size="sm" disabled={saving}>
+          {saving ? "Saving…" : "Save"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 function Reply({ reply, postId, nested, onReplied, onRemove, onReport, onModerate, canModerate }) {
   const toast = useToast();
   const [item, setItem] = useState(reply);
   const [replying, setReplying] = useState(false);
+  const [editing, setEditing] = useState(false);
   useEffect(() => setItem(reply), [reply]);
 
   async function encourage() {
@@ -122,11 +188,20 @@ function Reply({ reply, postId, nested, onReplied, onRemove, onReport, onModerat
           <span>
             {detail ? `${detail} · ` : ""}
             <time dateTime={item.created_at}>{postTime(item.created_at)}</time>
+            {item.edited && " · Edited"}
           </span>
           {item.top && <span className="rounded-lg bg-coral-tint px-1.5 py-0.5 text-[11px] font-semibold text-coral">Top reply</span>}
         </p>
-        <p className="mb-0 mt-1 whitespace-pre-line break-words text-[15px] leading-relaxed text-navy">{item.body}</p>
-        <div className="-ml-2 mt-1 flex flex-wrap items-center gap-1">
+        {editing ? (
+          <EditReply
+            reply={item}
+            onCancel={() => setEditing(false)}
+            onSaved={(saved) => (setItem((current) => ({ ...current, body: saved.body, edited: saved.edited })), setEditing(false))}
+          />
+        ) : (
+          <p className="mb-0 mt-1 whitespace-pre-line break-words text-[15px] leading-relaxed text-navy">{item.body}</p>
+        )}
+        <div className={`-ml-2 mt-1 flex-wrap items-center gap-1 ${editing ? "hidden" : "flex"}`}>
           <button type="button" onClick={encourage} aria-pressed={item.encouraged} className={`${action} ${item.encouraged ? "!text-coral" : ""}`}>
             <Heart size={14} strokeWidth={1.8} aria-hidden="true" fill={item.encouraged ? "currentColor" : "none"} />
             {item.encouraged ? "Encouraged" : "Encourage"}
@@ -135,6 +210,12 @@ function Reply({ reply, postId, nested, onReplied, onRemove, onReport, onModerat
           <button type="button" onClick={() => setReplying(true)} className={action}>
             Reply
           </button>
+          {item.is_mine && (
+            <button type="button" onClick={() => setEditing(true)} className={action}>
+              <Pencil size={13} strokeWidth={1.8} aria-hidden="true" />
+              Edit
+            </button>
+          )}
           {item.is_mine ? (
             <button type="button" onClick={() => onRemove(item)} className={`${action} !text-danger`}>
               <Trash2 size={13} strokeWidth={1.8} aria-hidden="true" />

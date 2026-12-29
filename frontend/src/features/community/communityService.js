@@ -10,6 +10,7 @@ export const getExplore = (category) => apiRequest(`/api/community/explore${cate
 // Posts
 export const createPost = (post) => apiRequest("/api/posts", json("POST", post));
 export const deletePost = (id) => apiRequest(`/api/posts/${id}`, { method: "DELETE" });
+export const editPost = (id, body, link) => apiRequest(`/api/posts/${id}`, json("PATCH", { body, link: link || null }));
 export const setEncouraged = (id, on) => apiRequest(`/api/posts/${id}/encourage`, { method: on ? "PUT" : "DELETE" });
 export const setSaved = (id, on) => apiRequest(`/api/posts/${id}/save`, { method: on ? "PUT" : "DELETE" });
 export const getSavedPosts = () => apiRequest("/api/posts/saved");
@@ -53,6 +54,7 @@ export const getPost = (id) => apiRequest(`/api/posts/${id}`);
 export const getReplies = (postId) => apiRequest(`/api/posts/${postId}/comments`);
 export const addReply = (postId, body, parentId) => apiRequest(`/api/posts/${postId}/comments`, json("POST", { body, parent_id: parentId || null }));
 export const deleteReply = (id) => apiRequest(`/api/comments/${id}`, { method: "DELETE" });
+export const editReply = (id, body) => apiRequest(`/api/comments/${id}`, json("PATCH", { body }));
 export const setReplyEncouraged = (id, on) => apiRequest(`/api/comments/${id}/encourage`, { method: on ? "PUT" : "DELETE" });
 
 // Circle events, for members (Step 28)

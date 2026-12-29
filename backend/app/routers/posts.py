@@ -209,6 +209,7 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
                 "reply_count": post.get("reply_count", 0),
                 "top_reply": {"author": reply_authors.get(top["author_id"], {}).get("name"), "body": top["body"]} if top and top["author_id"] in reply_authors else None,
                 "created_at": _utc(post["created_at"]),
+                "edited": bool(post.get("edited_at")),
             }
         )
     return out
@@ -275,6 +276,34 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
     }
     doc["_id"] = (await db.posts.insert_one(doc)).inserted_id
     return (await posts_out(db, [doc], user))[0]
+
+
+class PostEdit(BaseModel):
+    """Only the words and the link change; the picture and journey stay."""
+
+    body: str = Field(min_length=1, max_length=2000)
+    link: str | None = Field(default=None, max_length=300)
+
+    tidy_body = field_validator("body")(PostInput.tidy_body.__func__)
+    check_link = field_validator("link")(PostInput.check_link.__func__)
+
+
+@router.patch("/{post_id}")
+async def edit_post(post_id: str, data: PostEdit, user: CurrentUser, request: Request):
+    db = request.app.state.db
+    post = await db.posts.find_one({"_id": object_id(post_id, "post"), "author_id": user["_id"]})
+    if not post:
+        raise HTTPException(status_code=404, detail="We couldn't find that post.")
+    if post.get("circle_id"):
+        circle, member = await load_circle(db, str(post["circle_id"]), user)
+        require_can_post(member)
+        require_open(circle)
+    changes = {"body": data.body, "link": data.link}
+    if any(post.get(k) != v for k, v in changes.items()):
+        changes["edited_at"] = datetime.now(timezone.utc)
+        await db.posts.update_one({"_id": post["_id"]}, {"$set": changes})
+        post.update(changes)
+    return (await posts_out(db, [post], user))[0]
 
 
 @router.get("/saved")

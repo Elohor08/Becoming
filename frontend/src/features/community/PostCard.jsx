@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Pin, Route, ShieldAlert, Trash2 } from "lucide-react";
-import { Avatar, Button, Dialog, Textarea, useToast } from "../../components/ui";
+import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Pencil, Pin, Route, ShieldAlert, Trash2 } from "lucide-react";
+import { Avatar, Button, Dialog, Input, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useFileUrl } from "../../services/files";
 import OptionsMenu from "../safety/OptionsMenu";
 import ReportDialog from "../safety/ReportDialog";
 import { removeContent } from "../safety/safetyService";
-import { deletePost, setEncouraged, setSaved } from "./communityService";
+import { deletePost, editPost, setEncouraged, setSaved } from "./communityService";
 import { postTime, postType } from "./postTypes";
 
 function linkLabel(href) {
@@ -59,6 +59,11 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
   const [reporting, setReporting] = useState(null);
   const [moderating, setModerating] = useState(false);
   const [modReason, setModReason] = useState("");
+  // Editing your own post (Step 40): the words and the link only.
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState({ body: "", link: "" });
+  const [editError, setEditError] = useState({});
+  const [saving, setSaving] = useState(false);
   const type = postType(post.type);
   const author = post.author;
   const profileLink = author.username ? `/u/${author.username}` : null;
@@ -116,6 +121,34 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
     }
   }
 
+  function startEdit() {
+    setDraft({ body: post.body, link: post.link ?? "" });
+    setEditError({});
+    setEditing(true);
+  }
+
+  async function saveEdit(event) {
+    event.preventDefault();
+    if (!draft.body.trim()) {
+      setEditError({ body: "Write something to post." });
+      return;
+    }
+    setSaving(true);
+    setEditError({});
+    try {
+      const saved = await editPost(post.id, draft.body.trim(), draft.link.trim());
+      setPost((current) => ({ ...current, body: saved.body, link: saved.link, edited: saved.edited }));
+      setEditing(false);
+      toast.show("Post updated.");
+    } catch (error) {
+      const field = /address/i.test(error.message) ? "link" : "body";
+      if (error.status === 422) setEditError({ [field]: error.message });
+      else toast.show(error.message, { tone: "error" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function remove() {
     setDeleting(true);
     try {
@@ -156,15 +189,18 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
               {circleLink}
               {(subtitle || circleLink) && <span className="md:hidden"> · </span>}
               <span className="md:hidden">{postTime(post.created_at)}</span>
+              {post.edited && <span className="md:hidden"> · Edited</span>}
             </span>
             <span className="hidden text-xs text-ink-3 md:block">
               <time dateTime={post.created_at}>{postTime(post.created_at)}</time>
+              {post.edited && " · Edited"}
               {post.checkin && " · Weekly check-in"}
             </span>
           </div>
           <OptionsMenu
             label="Post options"
             items={[
+              post.is_mine && { label: "Edit post", icon: Pencil, onSelect: startEdit },
               post.is_mine && { label: "Delete post", icon: Trash2, danger: true, onSelect: () => setConfirming(true) },
               !post.is_mine && { label: "Report post", icon: Flag, onSelect: () => setReporting({ type: "post", id: post.id, inCircle: Boolean(post.circle) }) },
               !post.is_mine && canModerate && post.circle && { label: "Remove post", icon: ShieldAlert, danger: true, onSelect: () => (setModReason(""), setModerating(true)) },
@@ -266,6 +302,44 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
         }
       >
         <Textarea label="Reason (shown to the author)" rows={2} maxLength={200} value={modReason} onChange={(e) => setModReason(e.target.value)} placeholder="For example, Breaks rule 3: no selling" />
+      </Dialog>
+      <Dialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        size="sm"
+        title="Edit post"
+        description="Encouragements and replies stay. People will see it was edited."
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="secondary" size="sm" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" type="submit" form={`edit-${post.id}`} disabled={saving}>
+              {saving ? "Saving…" : "Save"}
+            </Button>
+          </div>
+        }
+      >
+        <form id={`edit-${post.id}`} onSubmit={saveEdit} className="flex flex-col gap-3" noValidate>
+          <Textarea
+            label="Post"
+            rows={5}
+            maxLength={2000}
+            value={draft.body}
+            error={editError.body}
+            onChange={(e) => (setDraft((d) => ({ ...d, body: e.target.value })), setEditError({}))}
+          />
+          <Input
+            label="Link (optional)"
+            type="url"
+            inputMode="url"
+            maxLength={300}
+            value={draft.link}
+            error={editError.link}
+            placeholder="https://"
+            onChange={(e) => (setDraft((d) => ({ ...d, link: e.target.value })), setEditError({}))}
+          />
+        </form>
       </Dialog>
       <Dialog
         open={confirming}

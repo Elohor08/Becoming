@@ -62,6 +62,7 @@ def _out(comment: dict, authors: dict, encouraged: set, viewer: dict, post: dict
         "encouraged": comment["_id"] in encouraged,
         "top": comment["_id"] == top_id,
         "created_at": _utc(comment["created_at"]),
+        "edited": not deleted and bool(comment.get("edited_at")),
         "replies": [],
     }
 
@@ -138,6 +139,32 @@ async def add_comment(post_id: str, data: CommentInput, user: CurrentUser, reque
         await notify(db, post["author_id"], "post_reply", user["_id"], **about)
     authors = await person_cards(db, [user["_id"]], user["_id"])
     return {**_out(doc, authors, set(), user, post, None), "reply_count": count}
+
+
+class CommentEdit(BaseModel):
+    body: str = Field(min_length=1, max_length=1000)
+
+    tidy = field_validator("body")(CommentInput.tidy.__func__)
+
+
+@router.patch("/api/comments/{comment_id}")
+async def edit_comment(comment_id: str, data: CommentEdit, user: CurrentUser, request: Request):
+    """Your own reply, with the same rights as replying there."""
+    db = request.app.state.db
+    comment = await db.comments.find_one({"_id": object_id(comment_id, "reply"), "author_id": user["_id"], "deleted": {"$ne": True}})
+    if not comment:
+        raise HTTPException(status_code=404, detail="We couldn't find that reply.")
+    post = await get_visible_post(db, str(comment["post_id"]), user)
+    if post.get("circle_id"):
+        require_can_post(await membership(db, post["circle_id"], user["_id"]))
+        require_open(await db.circles.find_one({"_id": post["circle_id"]}))
+    if comment["body"] != data.body:
+        now = datetime.now(timezone.utc)
+        await db.comments.update_one({"_id": comment["_id"]}, {"$set": {"body": data.body, "edited_at": now}})
+        comment.update(body=data.body, edited_at=now)
+    authors = await person_cards(db, [user["_id"]], user["_id"])
+    encouraged = await _encouraged(db, [comment["_id"]], user)
+    return _out(comment, authors, encouraged, user, post, None)
 
 
 @router.delete("/api/comments/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)

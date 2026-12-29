@@ -116,8 +116,9 @@ def _habit_card(h: dict) -> dict:
         "frequency": h.get("frequency", "daily"),
         "days": h.get("days", []),
         "times_per_week": h.get("times_per_week"),
+        "every_days": h.get("every_days"),
         "reminder": h.get("reminder"),
-        "schedule": schedule_label(h) if h.get("frequency") in ("days", "weekly") else "Every day",
+        "schedule": schedule_label(h) if h.get("frequency") in ("days", "weekly", "interval") else "Every day",
     }
 
 
@@ -412,6 +413,8 @@ def _target(h: dict) -> int:
         return len(h.get("days", [])) or 1
     if frequency == "weekly":
         return h.get("times_per_week") or 1
+    if frequency == "interval":
+        return max(1, round(7 / (h.get("every_days") or 2)))
     return 7
 
 

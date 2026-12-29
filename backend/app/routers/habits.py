@@ -33,9 +33,11 @@ class HabitInput(BaseModel):
     description: str | None = Field(default=None, max_length=280)
     category: str | None = None
     journey_id: str | None = None
-    frequency: Literal["daily", "days", "weekly"] = "daily"
+    # "interval": every N days, counted from the start date (Step 41).
+    frequency: Literal["daily", "days", "weekly", "interval"] = "daily"
     days: list[int] = Field(default_factory=list)
     times_per_week: int | None = Field(default=None, ge=1, le=7)
+    every_days: int | None = Field(default=None, ge=2, le=30)
     reminder: str | None = Field(default=None, description="HH:MM, 24-hour, or empty for no reminder")
     start_date: str | None = Field(default=None, description="YYYY-MM-DD; defaults to today")
 
@@ -92,6 +94,10 @@ class HabitInput(BaseModel):
             raise ValueError("Pick at least one day.")
         if self.frequency == "weekly" and not self.times_per_week:
             raise ValueError("Choose how many times a week.")
+        if self.frequency == "interval" and not self.every_days:
+            raise ValueError("Choose how many days apart.")
+        if self.frequency != "interval":
+            self.every_days = None
         if self.frequency != "days":
             self.days = []
         if self.frequency != "weekly":
@@ -116,6 +122,9 @@ def scheduled_on(habit: dict, day: date) -> bool:
     frequency = habit.get("frequency", "daily")
     if frequency == "days":
         return day.weekday() in habit.get("days", [])
+    if frequency == "interval":
+        start = date.fromisoformat(habit["start_date"]) if habit.get("start_date") else day
+        return (day - start).days % max(2, habit.get("every_days") or 2) == 0
     return True
 
 
@@ -138,6 +147,7 @@ def habit_out(doc: dict) -> dict:
         "frequency": doc.get("frequency", "daily"),
         "days": doc.get("days", []),
         "times_per_week": doc.get("times_per_week"),
+        "every_days": doc.get("every_days"),
         "reminder": doc.get("reminder"),
         "start_date": doc.get("start_date"),
         "paused": doc.get("paused", False),

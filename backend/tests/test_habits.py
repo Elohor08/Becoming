@@ -165,3 +165,52 @@ def test_month_end_notes_can_go_to_journal(client, verified_user):
     client.put("/api/month-notes/2026-12", json={"review": "Asking for help works.", "save_to_journal": True}, headers=h(verified_user))
     entries = client.get("/api/journal", headers=h(verified_user)).json()
     assert len(entries) == 1 and entries[0]["excerpt"] == "Asking for help works."
+
+
+def test_custom_every_few_days_habit(client, db, verified_user):
+    """Step 41: every N days, counted from the start day; days between are off."""
+    start = today() - timedelta(days=6)
+    habit = add_habit(client, verified_user, frequency="interval", every_days=3, start_date=iso(start))
+    assert habit["every_days"] == 3 and habit["days"] == [] and habit["times_per_week"] is None
+    tick_directly(db, habit, 3)  # Day 4 of the run: the second due day.
+    data = client.get("/api/habits/grid", params={"start": iso(start), "end": iso(today())}, headers=h(verified_user)).json()
+    row = data["habits"][0]
+    assert row["cells"] == ["missed", "off", "off", "done", "off", "off", "open"]
+    assert (row["done"], row["missed"]) == (1, 1)
+    # Due today, so it's on Today.
+    steps = client.get("/api/today", headers=h(verified_user)).json()
+    assert any(s.get("id") == habit["id"] for s in str_steps(steps))
+    stats = client.get(f"/api/habits/{habit['id']}/stats", headers=h(verified_user)).json()
+    assert stats["every_days"] == 3 and stats["this_week"]["today_open"] is True
+
+    # It needs a gap, and the gap goes when the habit changes to daily.
+    bad = client.post("/api/habits", json={"title": "Water plants", "frequency": "interval"}, headers=h(verified_user))
+    assert bad.status_code == 422
+    assert client.post("/api/habits", json={"title": "Water plants", "frequency": "interval", "every_days": 1}, headers=h(verified_user)).status_code == 422
+    changed = client.put(f"/api/habits/{habit['id']}", json={"title": "Study React", "frequency": "daily", "every_days": 3}, headers=h(verified_user)).json()
+    assert changed["frequency"] == "daily" and changed["every_days"] is None
+
+
+def test_custom_habit_off_day_is_not_on_today(client, verified_user):
+    resting = add_habit(client, verified_user, frequency="interval", every_days=2, start_date=iso(today() - timedelta(days=1)))
+    daily = add_habit(client, verified_user, title="Read 10 pages")
+    ids = {s["id"] for s in str_steps(client.get("/api/today", headers=h(verified_user)).json())}
+    assert daily["id"] in ids and resting["id"] not in ids
+
+
+def str_steps(data):
+    """Every step on Today, wherever the page groups them."""
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            if node.get("kind") in ("habit", "task") and "id" in node:
+                found.append(node)
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(data)
+    return found

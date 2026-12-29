@@ -232,7 +232,7 @@ export function HabitList({ grid }) {
               {habit.title}
             </span>
             <span className="text-xs text-ink-3">
-              {habit.frequency === "weekly" ? `${habit.times_per_week} times a week` : SCHEDULE[habit.frequency]}
+              {habit.frequency === "weekly" ? `${habit.times_per_week} times a week` : habit.frequency === "interval" ? `Every ${habit.every_days} days` : SCHEDULE[habit.frequency]}
               {habit.paused ? " · Paused" : ""}
             </span>
             <span className="text-meta text-ink-2">

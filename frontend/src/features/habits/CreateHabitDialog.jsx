@@ -13,7 +13,25 @@ const FREQUENCIES = [
   { value: "daily", label: "Daily" },
   { value: "days", label: "Specific days" },
   { value: "weekly", label: "Weekly" },
+  { value: "interval", label: "Custom" },
 ];
+
+const EVERY = Array.from({ length: 29 }, (_, i) => i + 2);
+
+/** The next due day of an "every N days" habit, counted from its start. */
+function nextDue(start, every, today) {
+  if (!start) return null;
+  const day = (iso) => Date.UTC(...iso.split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
+  const from = day(start);
+  const now = day(today);
+  let next = from;
+  if (now > from) {
+    const gap = Math.round((now - from) / 86400000) % every;
+    next = now + (gap ? every - gap : 0) * 86400000;
+  }
+  if (next === now) return "today";
+  return new Date(next).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+}
 
 const DAYS = [
   { short: "M", name: "Monday", plural: "Mon" },
@@ -50,6 +68,7 @@ const EMPTY = {
   frequency: "daily",
   days: [],
   times_per_week: 3,
+  every_days: 2,
   reminder: "",
   start_date: "",
 };
@@ -70,6 +89,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
               category: habit.category ?? "",
               journey_id: habit.journey_id ?? "",
               times_per_week: habit.times_per_week ?? 3,
+              every_days: habit.every_days ?? 2,
               reminder: habit.reminder ?? "",
               start_date: habit.start_date ?? "",
             }
@@ -118,6 +138,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
         frequency: form.frequency,
         days: form.days,
         times_per_week: form.frequency === "weekly" ? Number(form.times_per_week) : null,
+        every_days: form.frequency === "interval" ? Number(form.every_days) : null,
         reminder: form.reminder || null,
         start_date: form.start_date || null,
       };
@@ -224,6 +245,25 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
               ))}
             </Select>
           )}
+          {form.frequency === "interval" && (
+            <>
+              <Select id="habit-every" label="Repeat" value={form.every_days} onChange={set("every_days")} className="mt-1.5 md:max-w-[50%]">
+                {EVERY.map((count) => (
+                  <option key={count} value={count}>
+                    {count === 7 ? "Every 7 days (weekly on the start day)" : `Every ${count} days`}
+                  </option>
+                ))}
+              </Select>
+              <span className="text-xs text-ink-3">
+                Counted from the start day
+                {(() => {
+                  const next = nextDue(form.start_date || localToday(), Number(form.every_days), localToday());
+                  return next ? ` · Next: ${next}` : "";
+                })()}
+                . Days in between are never counted as missed.
+              </span>
+            </>
+          )}
         </fieldset>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -232,7 +272,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
             label="Reminder"
             value={form.reminder}
             onChange={set("reminder")}
-            hint={form.reminder ? "Reminders start arriving once notifications are switched on in a later update." : undefined}
+            hint={form.reminder ? "Sent on the days it's due, the way you chose in notification settings." : undefined}
           >
             {REMINDERS.map(([value, label]) => (
               <option key={label} value={value}>

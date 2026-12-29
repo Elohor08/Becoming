@@ -23,6 +23,7 @@ function frequencyLabel(habit) {
     return habit.days.length === 1 ? DAY_NAMES[habit.days[0]] : habit.days.map((d) => WEEKDAYS[d]).join(", ");
   }
   if (habit.frequency === "weekly") return habit.times_per_week === 1 ? "Once a week" : `${habit.times_per_week} times a week`;
+  if (habit.frequency === "interval") return `Every ${habit.every_days} days`;
   return "Every day";
 }
 
@@ -351,7 +352,7 @@ export default function HabitDetailsPage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           <div className="flex min-w-0 flex-col gap-3 md:flex-[2_1_560px]">
             <Calendar stats={stats} month={currentMonth} onMonth={setMonth} busy={busy} onToggle={toggleDay} />
-            <WeeklyBars weeks={stats.weeks} target={stats.frequency === "weekly" ? stats.times_per_week : 7} />
+            <WeeklyBars weeks={stats.weeks} target={stats.frequency === "weekly" ? stats.times_per_week : stats.frequency === "interval" ? Math.ceil(7 / stats.every_days) : 7} />
           </div>
           <aside className="flex min-w-0 flex-col gap-3 md:flex-[1_1_280px]">
             <section aria-labelledby="settings-title" className={`${PANEL} flex flex-col px-4 py-3.5`}>

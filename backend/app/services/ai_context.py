@@ -123,7 +123,7 @@ async def build(db, user: dict, permissions: dict, today: date) -> Context:
             due = [start + timedelta(days=n) for n in range(14) if scheduled_on(habit, start + timedelta(days=n))]
             done = len(ticks.get(habit["_id"], set()))
             frequency = habit.get("frequency", "daily")
-            how = {"daily": "daily", "days": "on chosen days", "weekly": f"{habit.get('times_per_week') or 1} times a week"}.get(frequency, frequency)
+            how = {"daily": "daily", "days": "on chosen days", "weekly": f"{habit.get('times_per_week') or 1} times a week", "interval": f"every {habit.get('every_days') or 2} days"}.get(frequency, frequency)
             line = f'Habit "{habit["title"]}", {how}'
             if habit.get("paused"):
                 line += ", paused"

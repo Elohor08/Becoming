@@ -287,6 +287,8 @@ def schedule_label(habit: dict) -> str:
     if frequency == "weekly":
         times = habit.get("times_per_week") or 1
         return "Once a week" if times == 1 else f"{times} times a week"
+    if frequency == "interval":
+        return f"Every {habit.get('every_days') or 2} days"
     return "Daily"
 
 

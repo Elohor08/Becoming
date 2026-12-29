@@ -136,6 +136,7 @@ async def settings_out(db, user: dict) -> dict:
         "general": general,
         "options": WHEN,
         "email": user["email"],
+        "pending_email": user.get("pending_email"),
     }
 
 

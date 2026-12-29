@@ -84,8 +84,16 @@ def outbox(monkeypatch):
     async def reset(to, name, token):
         box.sent.append({"kind": "reset", "to": to, "token": token})
 
+    async def email_change(to, name, token):
+        box.sent.append({"kind": "email_change", "to": to, "token": token})
+
+    async def email_change_notice(to, name, new_email, done):
+        box.sent.append({"kind": "email_changed" if done else "email_change_notice", "to": to, "new_email": new_email})
+
     monkeypatch.setattr(auth, "send_verification_email", verification)
     monkeypatch.setattr(auth, "send_reset_email", reset)
+    monkeypatch.setattr(auth, "send_email_change_email", email_change)
+    monkeypatch.setattr(auth, "send_email_change_notice", email_change_notice)
     return box
 
 

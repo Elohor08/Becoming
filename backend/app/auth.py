@@ -12,7 +12,12 @@ from pwdlib import PasswordHash
 
 from app.config import settings
 from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  (re-exported for older imports)
-from app.services.email import send_reset_email, send_verification_email
+from app.services.email import (
+    send_email_change_email,
+    send_email_change_notice,
+    send_reset_email,
+    send_verification_email,
+)
 from app.services.rate_limit import rate_limit
 from app.services.suspension import suspension_out
 
@@ -71,6 +76,11 @@ class TokenInput(BaseModel):
 
 class ResetInput(TokenInput):
     password: str = PASSWORD
+
+
+class NewEmailInput(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=1, max_length=128)
 
 
 class ChangePasswordInput(BaseModel):
@@ -145,7 +155,7 @@ def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-async def issue_link_token(db, user_id, purpose: str, lifetime: timedelta) -> str:
+async def issue_link_token(db, user_id, purpose: str, lifetime: timedelta, extra: dict | None = None) -> str:
     """Create a single-use token for an emailed link. Only a hash is stored;
     any earlier unused link for the same purpose stops working."""
     await db.auth_tokens.update_many(
@@ -161,6 +171,7 @@ async def issue_link_token(db, user_id, purpose: str, lifetime: timedelta) -> st
             "created_at": now(),
             "expires_at": now() + lifetime,
             "used_at": None,
+            **(extra or {}),
         }
     )
     return raw
@@ -365,6 +376,88 @@ async def change_email(data: EmailInput, current_user: SignedInUser, request: Re
 
     sent = await send_verification(db, current_user, background)
     return {**public_user(current_user), "email_sent": sent}
+
+
+# ---------- Changing a verified email (Settings → Account) ----------
+#
+# The new address must be confirmed from a link sent to it; until then the
+# account keeps its old one (users.pending_email shows what's waiting). The
+# old address hears about the request and about the change.
+
+EMAIL_CHANGE = "email_change"
+EMAIL_CHANGE_HOURS = 24
+EMAIL_TAKEN = "An account with this email already exists."
+
+
+async def _send_change_link(db, user: dict, new_email: str) -> bool:
+    token = await issue_link_token(db, user["_id"], EMAIL_CHANGE, timedelta(hours=EMAIL_CHANGE_HOURS), {"new_email": new_email})
+    sent = await send_email_change_email(new_email, user["name"], token)
+    if sent is False:
+        await db.auth_tokens.delete_many({"token_hash": _hash(token)})
+        return False
+    return True
+
+
+@router.post("/email/change", dependencies=[Depends(rate_limit("email-change", 5, 3600))])
+async def request_email_change(data: NewEmailInput, current_user: CurrentUser, request: Request, background: BackgroundTasks):
+    if not password_hasher.verify(data.password, current_user["password_hash"]):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="That password isn't right.")
+    email = str(data.email).strip().lower()
+    if email == current_user["email"]:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="That's already your email.")
+    db = request.app.state.db
+    if await db.users.find_one({"email": email}, {"_id": 1}):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=EMAIL_TAKEN)
+    if not await _send_change_link(db, current_user, email):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="We couldn't send the email just now. Please try again.")
+    await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"pending_email": email, "pending_email_at": now()}})
+    background.add_task(send_email_change_notice, current_user["email"], current_user["name"], email, False)
+    return {"pending_email": email}
+
+
+@router.post("/email/change/resend", dependencies=[Depends(rate_limit("email-change", 5, 3600))])
+async def resend_email_change(current_user: CurrentUser, request: Request):
+    pending = current_user.get("pending_email")
+    if not pending:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="There's no email change waiting.")
+    db = request.app.state.db
+    wait = await sent_recently(db, current_user["_id"], EMAIL_CHANGE)
+    if wait:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=f"Please wait {wait} seconds before sending another email.")
+    if not await _send_change_link(db, current_user, pending):
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="We couldn't send the email just now. Please try again.")
+    return {"pending_email": pending}
+
+
+@router.post("/email/change/cancel")
+async def cancel_email_change(current_user: CurrentUser, request: Request):
+    db = request.app.state.db
+    await db.auth_tokens.update_many(
+        {"user_id": current_user["_id"], "purpose": EMAIL_CHANGE, "used_at": None}, {"$set": {"used_at": now()}}
+    )
+    await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"pending_email": None, "pending_email_at": None}})
+    return {"pending_email": None}
+
+
+@router.post("/email/change/confirm", dependencies=[Depends(rate_limit("email-change-confirm", 20, 300))])
+async def confirm_email_change(data: TokenInput, request: Request, background: BackgroundTasks):
+    """Opened from the link in the new inbox; works signed out, on any device."""
+    db = request.app.state.db
+    record = await consume_link_token(db, data.token, EMAIL_CHANGE)
+    user = await db.users.find_one({"_id": record["user_id"]}) if record else None
+    new_email = (record or {}).get("new_email")
+    if not user or user.get("deleted_at") or not new_email or user.get("pending_email") != new_email:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=LINK_PROBLEM)
+    old_email = user["email"]
+    try:
+        await db.users.update_one(
+            {"_id": user["_id"]},
+            {"$set": {"email": new_email, "email_verified": True, "email_verified_at": now(), "pending_email": None, "pending_email_at": None}},
+        )
+    except DuplicateKeyError:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Another account started using this email. Choose a different one in Settings.")
+    background.add_task(send_email_change_notice, old_email, user["name"], new_email, True)
+    return {"email": new_email}
 
 
 # ---------- Password reset ----------

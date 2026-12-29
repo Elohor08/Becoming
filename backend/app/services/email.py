@@ -129,3 +129,45 @@ async def send_reset_email(to: str, name: str, token: str) -> bool:
         f"This link expires in {settings.RESET_TOKEN_MINUTES} minutes. If you didn't ask for this, you can ignore this email; your password won't change.",
     )
     return await send_email(to, "Reset your Becoming password", text, page, link=link)
+
+
+def mask(address: str) -> str:
+    """a***@gmail.com: enough to recognise, not enough to copy."""
+    local, _, domain = address.partition("@")
+    return f"{local[:1]}***@{domain}" if domain else address
+
+
+async def send_email_change_email(to: str, name: str, token: str) -> bool:
+    """To the NEW address: proves it belongs to the member before it's used."""
+    link = f"{settings.FRONTEND_URL}/confirm-email-change?token={token}"
+    first = html.escape(name.split()[0]) if name else "there"
+    text = (
+        f"Hi {first},\n\nYou asked to use this address for your Becoming account. Confirm it here:\n\n{link}\n\n"
+        "This link works for 24 hours. Until you confirm, your account keeps its current email. "
+        "If you didn't ask for this, you can ignore this email."
+    )
+    page = _layout(
+        "Confirm your new email",
+        [f"Hi {first},", "You asked to use this address for your Becoming account. Confirm it below."],
+        "Confirm my new email",
+        link,
+        "This link works for 24 hours. Until you confirm, your account keeps its current email. If you didn't ask for this, you can ignore this email.",
+    )
+    return await send_email(to, "Confirm your new email for Becoming", text, page, link=link)
+
+
+async def send_email_change_notice(to: str, name: str, new_email: str, done: bool) -> bool:
+    """To the OLD address: a heads-up when a change is asked for, and when it's done."""
+    link = f"{settings.FRONTEND_URL}/forgot-password"
+    first = html.escape(name.split()[0]) if name else "there"
+    masked = html.escape(mask(new_email))
+    if done:
+        heading, subject = "Your email was changed", "Your Becoming email was changed"
+        line = f"Your Becoming account now uses {masked}. You'll sign in with that address from now on, and this address won't get Becoming emails any more."
+    else:
+        heading, subject = "Someone asked to change your email", "A request to change your Becoming email"
+        line = f"Someone asked to move your Becoming account to {masked}. Nothing changes until that address is confirmed."
+    warning = "If this wasn't you, reset your password straight away so nobody else can sign in."
+    text = f"Hi {first},\n\n{line}\n\n{warning}\n\n{link}"
+    page = _layout(heading, [f"Hi {first},", line, warning], "Reset my password", link, "If you made this change, you don't need to do anything.")
+    return await send_email(to, subject, text, page)

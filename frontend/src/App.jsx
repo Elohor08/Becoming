@@ -10,6 +10,7 @@ import LoginPage from "./features/auth/LoginPage";
 import ResetPasswordPage from "./features/auth/ResetPasswordPage";
 import SignupPage from "./features/auth/SignupPage";
 import VerifyEmailPage from "./features/auth/VerifyEmailPage";
+import ConfirmEmailChangePage from "./features/auth/ConfirmEmailChangePage";
 import LandingPage from "./features/landing/LandingPage";
 import OnboardingPage from "./features/onboarding/OnboardingPage";
 import OrganisationsPage from "./features/organisations/OrganisationsPage";
@@ -117,6 +118,7 @@ export default function App() {
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<ResetPasswordPage />} />
             <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/confirm-email-change" element={<ConfirmEmailChangePage />} />
             <Route path="/unsubscribe" element={<UnsubscribePage />} />
             <Route path="/m/:slug" element={<MilestonePublicPage />} />
             {PUBLIC_PAGES.map(([path, title]) => (

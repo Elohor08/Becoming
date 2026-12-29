@@ -8,12 +8,13 @@ import useIsDesktop from "../../lib/useIsDesktop";
 import { getToken, setToken } from "../../services/session";
 import { useAccount } from "../auth/AccountContext";
 import { getBlocked, unblockPerson } from "../safety/safetyService";
+import { cancelEmailChange, requestEmailChange, resendEmailChange } from "../auth/authService";
 import { changePassword, deleteAccount, exportData, getSettings, saveSettings } from "./settingsService";
 
 /**
  * design/screens/07-timeline-profile-settings/Settings.html and SettingsM.html.
  * Accountability comes with partners (Phase 3). Changing your email
- * needs its own verification step and follows separately.
+ * (EmailRow) waits for a link sent to the new address (Step 36).
  */
 const CARD = "rounded-dialog border border-edge bg-white p-5 shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 
@@ -145,6 +146,134 @@ function NotificationsSection({ settings }) {
   );
 }
 
+/** Settings → Account → Email: change it, or see a change waiting for confirmation. */
+function EmailRow({ email, pending: initialPending }) {
+  const toast = useToast();
+  const [pending, setPending] = useState(initialPending ?? null);
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  function start() {
+    setForm({ email: "", password: "" });
+    setErrors({});
+    setOpen(true);
+  }
+
+  async function send() {
+    const problems = {};
+    const next = form.email.trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(next)) problems.email = "Enter an email address like name@example.com.";
+    else if (next === email) problems.email = "That's already your email.";
+    if (!form.password) problems.password = "Enter your password to confirm it's you.";
+    setErrors(problems);
+    if (Object.keys(problems).length) return;
+    setBusy(true);
+    try {
+      const data = await requestEmailChange(next, form.password);
+      setPending(data.pending_email);
+      setOpen(false);
+      toast.show(`We sent a link to ${data.pending_email}.`);
+    } catch (err) {
+      if (err.status === 403) setErrors({ password: err.message });
+      else setErrors({ email: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    try {
+      await resendEmailChange();
+      toast.show(`We sent a new link to ${pending}.`);
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    }
+  }
+
+  async function cancel() {
+    try {
+      await cancelEmailChange();
+      setPending(null);
+      toast.show("Email change cancelled.");
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    }
+  }
+
+  const link = "font-semibold text-coral hover:underline";
+  return (
+    <div className="flex flex-col gap-1 border-t border-divider pt-3">
+      <div className="flex items-start justify-between gap-3">
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="text-sm font-medium text-navy">Email</span>
+          <span className="break-all text-meta text-ink-2">{email}</span>
+        </span>
+        {!pending && (
+          <Button variant="secondary" size="sm" onClick={start}>
+            Change
+          </Button>
+        )}
+      </div>
+      {pending && (
+        <div role="status" className="mt-1.5 rounded-xl border border-[#EEDDB8] bg-[#FFFBF2] px-3.5 py-2.5 text-meta text-[#6E4210]">
+          Waiting for you to confirm <strong className="break-all">{pending}</strong>. Open the link we sent there; check your spam folder if it
+          isn&rsquo;t in your inbox. Until then you keep signing in with your current email.
+          <span className="mt-1.5 flex gap-4">
+            <button type="button" onClick={resend} className={link}>
+              Resend link
+            </button>
+            <button type="button" onClick={cancel} className={link}>
+              Cancel change
+            </button>
+          </span>
+        </div>
+      )}
+      <Dialog
+        open={open}
+        onClose={() => setOpen(false)}
+        size="sm"
+        title="Change your email"
+        description="We'll send a link to your new address. Your email only changes once you open it."
+        footer={
+          <div className="flex w-full justify-end gap-2">
+            <Button variant="ghost" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={send} disabled={busy}>
+              {busy ? "Sending…" : "Send link"}
+            </Button>
+          </div>
+        }
+      >
+        <form
+          className="flex flex-col gap-3"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            send();
+          }}
+        >
+          <Input id="new-email" type="email" label="New email" autoComplete="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} error={errors.email} />
+          <Input
+            id="email-password"
+            type="password"
+            label="Your password"
+            autoComplete="current-password"
+            hint="So nobody else can change it from your phone or computer."
+            value={form.password}
+            onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+            error={errors.password}
+          />
+          <p className="m-0 text-xs text-ink-3">We&rsquo;ll also let your current address know. If the email doesn&rsquo;t arrive, check your spam folder.</p>
+          <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+        </form>
+      </Dialog>
+    </div>
+  );
+}
+
 function AccountSection({ settings }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -199,11 +328,7 @@ function AccountSection({ settings }) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-1 border-t border-divider pt-3">
-        <span className="text-sm font-medium text-navy">Email</span>
-        <span className="text-meta text-ink-2">{settings.email}</span>
-        <span className="text-xs text-ink-3">Changing your email is coming soon.</span>
-      </div>
+      <EmailRow email={settings.email} pending={settings.pending_email} />
       <form onSubmit={submit} className="flex flex-col gap-3 border-t border-divider pt-4" noValidate>
         <span className="text-sm font-semibold text-navy">Change password</span>
         <Input id="current-password" type="password" label="Current password" autoComplete="current-password" value={form.current} onChange={set("current")} error={errors.current} />

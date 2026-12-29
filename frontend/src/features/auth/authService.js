@@ -42,3 +42,10 @@ export const confirmVerification = (token) => post("/auth/verification/confirm",
 export const changeEmail = (email) => post("/auth/change-email", { email: email.trim().toLowerCase() });
 export const requestPasswordReset = (email) => post("/auth/password/forgot", { email: email.trim().toLowerCase() });
 export const resetPassword = (token, password) => post("/auth/password/reset", { token, password });
+
+// Changing a verified email (Settings → Account). Nothing changes until the
+// link sent to the new address is opened.
+export const requestEmailChange = (email, password) => post("/auth/email/change", { email: email.trim().toLowerCase(), password });
+export const resendEmailChange = () => post("/auth/email/change/resend");
+export const cancelEmailChange = () => post("/auth/email/change/cancel");
+export const confirmEmailChange = (token) => post("/auth/email/change/confirm", { token });

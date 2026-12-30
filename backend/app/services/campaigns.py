@@ -48,6 +48,7 @@ TARGETS = {
     "thirty_days": ("/thirty-days", "30 Days of Becoming"),
     "showing_up": ("/showing-up", "Showing up"),
     "onboarding": ("/onboarding", "Finish setting up"),
+    "messages": ("/messages", "Messages"),
 }
 TIMES = {"07:30": "7:30 AM", "10:00": "10 AM", "12:00": "12 noon", "18:00": "6 PM", "20:00": "8 PM"}
 QUIET_GROUPS = {"gone_quiet", "inactive", "onboarding_incomplete", "no_journey", "stopped_circle", "campaign_rest"}

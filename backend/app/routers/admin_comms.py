@@ -158,7 +158,7 @@ class CampaignInput(BaseModel):
     subject: str = Field(default="", max_length=140)
     body: str = Field(default="", max_length=1200)
     button: str = Field(default="Open Becoming", max_length=40)
-    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding"] = "today"
+    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding", "messages"] = "today"
     template: str | None = Field(default=None, max_length=40)
     in_app: bool = True
     email: bool = True
@@ -357,7 +357,7 @@ class TestInput(BaseModel):
     subject: str = Field(min_length=1, max_length=140)
     body: str = Field(min_length=1, max_length=1200)
     button: str = Field(default="Open Becoming", max_length=40)
-    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding"] = "today"
+    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding", "messages"] = "today"
 
 
 @router.post("/campaigns/test")
@@ -432,7 +432,7 @@ class TemplateInput(BaseModel):
     subject: str = Field(min_length=1, max_length=140)
     body: str = Field(min_length=1, max_length=1200)
     button: str = Field(default="Open Becoming", max_length=40)
-    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding"] = "today"
+    target: Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding", "messages"] = "today"
 
 
 async def _templates(db) -> list[dict]:

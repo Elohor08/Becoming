@@ -22,7 +22,7 @@ from app.services.owned import object_id
 
 router = APIRouter(prefix="/api/admin", tags=["Admin"])
 
-Target = Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding"]
+Target = Literal["today", "journeys", "habits", "community", "thirty_days", "showing_up", "onboarding", "messages"]
 # A follow-up group from Step 24 -> the trigger that finds the same people.
 FROM_GROUP = {"gone_quiet": ("away", "active"), "inactive": ("away", "inactive"), "onboarding_incomplete": ("onboarding", "onboarding"), "no_journey": ("no_journey", None)}
 

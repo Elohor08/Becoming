@@ -229,3 +229,19 @@ def test_templates_preview_and_ai_draft(client, db, outbox, verified_user, admin
     monkeypatch.setattr("app.services.ai.is_configured", lambda: True)
     d = client.post("/api/admin/campaigns/draft-ai", headers=admin, json={"audience_key": "gone_quiet"}).json()
     assert d["subject"] == "A fresh start, {first_name}" and "{secret}" not in d["body"]
+
+
+def test_in_app_announcement_can_open_messages(client, db, outbox, verified_user, admin_emails, codes):
+    """Step 47: news for everyone (like live chat) as a card on Today, no email."""
+    tunde = other_member(client, outbox)
+    admin = open_admin(client, verified_user, codes)
+    c = campaign(client, admin, kind="announcement", name="Live chat", audience={"key": "everyone"}, subject="New: chat in real time",
+                 body="Messages now arrive the moment they're sent.", button="Open messages", target="messages", email=False)
+    sent = [d for d in deliveries(db, c["id"]) if d["status"] == "sent"]
+    tunde_id = user_by_email(db, "tunde@example.com")["_id"]
+    mine = next(d for d in sent if d["user_id"] == tunde_id)
+    assert mine["in_app"] and not mine["email"]
+    assert not [m for m in db.email_outbox.docs if m["key"] == "becoming"]
+    latest = client.get("/api/team-messages/latest", headers=h(tunde)).json()["message"]
+    assert latest["title"] == "New: chat in real time" and latest["button"] == "Open messages"
+    assert latest["link"] == f"/messages?cm={mine['_id']}"

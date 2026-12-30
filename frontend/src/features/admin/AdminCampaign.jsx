@@ -16,6 +16,7 @@ export const TARGETS = [
   ["thirty_days", "30 Days of Becoming"],
   ["showing_up", "Showing up"],
   ["onboarding", "Finish setting up"],
+  ["messages", "Messages"],
 ];
 export const TIMES = [
   ["07:30", "7:30 AM their time"],

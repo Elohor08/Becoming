@@ -44,6 +44,8 @@ def test_devices_get_pushes_they_asked_for(client, db, outbox, verified_user, se
     _, stops = reached(client, verified_user)
     slug = client.put(f"/api/shares/milestone/{stops[0]['id']}", json={}, headers=h(verified_user)).json()["id"]
     tunde = other_member(client, outbox)
+    # Default quiet hours (10 PM to 7 AM) would hold pushes back when the tests run at night.
+    await_set(db, me(client, verified_user), {"general": {"quiet_on": False}})
 
     # No device yet: nothing is pushed.
     client.post(f"/api/shares/public/{slug}/cheer", headers=h(tunde))

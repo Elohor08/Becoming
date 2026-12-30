@@ -25,6 +25,8 @@ def test_new_messages_are_pushed(client, db, verified_user, outbox, sent):  # no
     tunde = other_member(client, outbox)
     client.post("/api/push/devices", json=DEVICE, headers=h(verified_user))
     adaeze = me(client, verified_user)
+    # Default quiet hours (10 PM to 7 AM) would hold pushes back when the tests run at night.
+    await_set(db, adaeze, {"general": {"quiet_on": False}})
 
     # A stranger's first message is a request.
     cid = start(client, tunde, "adaeze", "Would love to swap budgeting tips.").json()["conversation_id"]

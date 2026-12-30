@@ -21,18 +21,11 @@ def _unauthorised(detail: str) -> HTTPException:
     )
 
 
-async def get_signed_in_user(
-    request: Request,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
-) -> dict:
-    """Any signed-in person, verified or not. Only for the few endpoints an
-    unverified account needs (/auth/me, resend verification, change email)."""
-    if credentials is None:
-        raise _unauthorised("Authentication required.")
-
+async def user_from_token(db, token: str) -> dict:
+    """The account a sign-in token belongs to, or a 401."""
     try:
         payload = jwt.decode(
-            credentials.credentials,
+            token,
             settings.JWT_SECRET_KEY,
             algorithms=[settings.JWT_ALGORITHM],
         )
@@ -42,7 +35,7 @@ async def get_signed_in_user(
     except InvalidTokenError:
         raise _unauthorised("Invalid or expired access token.")
 
-    user = await request.app.state.db.users.find_one({"_id": ObjectId(user_id)})
+    user = await db.users.find_one({"_id": ObjectId(user_id)})
     if not user:
         raise _unauthorised("User account not found.")
 
@@ -51,6 +44,17 @@ async def get_signed_in_user(
         raise _unauthorised("Your session has ended. Please log in again.")
 
     return user
+
+
+async def get_signed_in_user(
+    request: Request,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+) -> dict:
+    """Any signed-in person, verified or not. Only for the few endpoints an
+    unverified account needs (/auth/me, resend verification, change email)."""
+    if credentials is None:
+        raise _unauthorised("Authentication required.")
+    return await user_from_token(request.app.state.db, credentials.credentials)
 
 
 async def get_current_user(request: Request, user: Annotated[dict, Depends(get_signed_in_user)]) -> dict:

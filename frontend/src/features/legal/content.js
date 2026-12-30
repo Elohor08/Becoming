@@ -40,7 +40,7 @@ const privacy = {
       heading: "Who can see what",
       body: [
         "Your journal, habits, tasks, notes and AI conversations are only for you. Journeys and vision boards are private unless you make them public. Your profile is public unless you make it private, and you can choose whether people can find you, who can message you and who can ask you to be their accountability partner, in Settings.",
-        "Posts are seen by the community, or only by a Growth Circle when you post there. Messages are seen by the people in the conversation.",
+        "Posts are seen by the community, or only by a Growth Circle when you post there. Messages are seen by the people in the conversation. People you chat with can see when you have Becoming open and when you're typing, unless you turn off \"Show when I'm online\" in Settings. The dot itself isn't saved anywhere.",
         "Our team and circle moderators can see content that is reported to them, including the messages you choose to report, so they can keep the community safe. Becoming's admins can also see account details and how active members are, to run and improve the service. They don't read your private journal or your private messages.",
       ],
     },

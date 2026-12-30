@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Archive, ArrowLeft, BellOff, Bell, Check, Flag, Pin, PinOff, Plus, Search, Trash2, MessageSquare, MessageSquareDot } from "lucide-react";
 import { Avatar, Skeleton } from "../../components/ui";
+import OnlineDot from "./OnlineDot";
 import OptionsMenu from "../safety/OptionsMenu";
 import { listTime } from "./chatTime";
 
@@ -43,6 +44,7 @@ export default function ChatList({ data, filter, setFilter, q, setQ, currentId, 
       <>
         <span className="relative flex-none">
           <Avatar name={c.person.name} photoId={c.person.photo_id} size="md" />
+          <OnlineDot personId={c.person.id} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
           <span className="flex items-center justify-between gap-2">

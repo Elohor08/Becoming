@@ -111,6 +111,9 @@ async def block_member(db, user: dict, member_id) -> None:
         {"follower_id": member_id, "followee_id": user["_id"]},
     ]})
     await db.notifications.delete_many({"user_id": user["_id"], "actor_ids": member_id})
+    from app.routers.live import refresh_presence  # Avoids an import loop.
+
+    await refresh_presence(db, user["_id"])
 
 
 @router.delete("/{username}/block", status_code=status.HTTP_204_NO_CONTENT)
@@ -119,6 +122,9 @@ async def unblock(username: str, user: CurrentUser, request: Request):
     member = await find_member(db, username)
     if member:
         await db.blocks.delete_many({"blocker_id": user["_id"], "blocked_id": member["_id"]})
+        from app.routers.live import refresh_presence  # Avoids an import loop.
+
+        await refresh_presence(db, user["_id"])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

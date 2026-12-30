@@ -10,8 +10,12 @@ import NewMessageDialog from "./NewMessageDialog";
 import ReportChatDialog from "./ReportChatDialog";
 import Thread, { DetailsPanel } from "./Thread";
 import { bulkChats, deleteChat, getConversations, setChatState } from "./messageService";
+import { useLive, useLiveConnected } from "../../lib/live";
 
 const LIST_EVERY = 30_000;
+// With the live connection up, the list updates the moment something changes;
+// this is only a safety net.
+const LIST_EVERY_LIVE = 120_000;
 
 /**
  * /messages and /messages/:id — Messages.html, MessagesManage.html and
@@ -49,10 +53,20 @@ export default function MessagesPage() {
     const t = setTimeout(load, q ? 250 : 0);
     return () => clearTimeout(t);
   }, [load, q]);
+  const live = useLiveConnected();
   useEffect(() => {
-    const timer = setInterval(() => document.visibilityState !== "hidden" && load(), LIST_EVERY);
+    const timer = setInterval(() => document.visibilityState !== "hidden" && load(), live ? LIST_EVERY_LIVE : LIST_EVERY);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, live]);
+  // A message (or a reply to a request) anywhere: refresh the list, a moment
+  // later so several arriving together make one request.
+  const liveTimer = useRef(null);
+  useLive((event) => {
+    if (event.type !== "inbox" && event.type !== "ready") return;
+    clearTimeout(liveTimer.current);
+    liveTimer.current = setTimeout(() => loadRef.current(), 300);
+  });
+  useEffect(() => () => clearTimeout(liveTimer.current), []);
   useEffect(() => {
     setDetails(null);
   }, [id]);

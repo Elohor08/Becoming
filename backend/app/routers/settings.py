@@ -21,7 +21,7 @@ from app.services.prefs import NOTIFICATION_KEYS, PUSH_ONLY, WHEN, merge
 
 router = APIRouter(prefix="/api/settings", tags=["Settings"])
 
-DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True, "messages_from": "everyone"}
+DEFAULT_PRIVACY = {"journeys_public": False, "boards_public": False, "discoverable": True, "partner_requests": True, "messages_from": "everyone", "show_online": True}
 
 # Everything a member owns, for "Download your data" and "Delete account".
 OWNED = [
@@ -115,6 +115,8 @@ class Privacy(BaseModel):
     # Who can message me: anyone (strangers arrive as requests), only people
     # I'm connected with, or only people I follow.
     messages_from: Literal["everyone", "connected", "following"] = "everyone"
+    # Online dot and "typing…" in chats (Step 46). Off hides theirs from me too.
+    show_online: bool = True
 
 
 class SettingsInput(BaseModel):
@@ -159,6 +161,8 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
     db = request.app.state.db
     privacy = data.privacy.model_dump()
     public_profile = privacy.pop("public_profile")
+    before = await db.user_settings.find_one({"user_id": user["_id"]}) or {}
+    was_showing = (before.get("privacy") or {}).get("show_online", True) is not False
     if is_minor(user):
         privacy["messages_from"] = "following"
     notifications = {}
@@ -183,6 +187,10 @@ async def save_settings(data: SettingsInput, user: CurrentUser, request: Request
         {"$set": {"visibility": "public" if public_profile else "private"}, "$setOnInsert": {"user_id": user["_id"]}},
         upsert=True,
     )
+    if was_showing != privacy["show_online"]:
+        from app.routers.live import refresh_presence  # Avoids an import loop.
+
+        await refresh_presence(db, user["_id"])
     return await settings_out(db, user)
 
 

@@ -74,6 +74,12 @@ const PRIVACY = [
   { key: "boards_public", label: "New vision boards are public by default", short: "New vision boards public by default", description: "Vision boards are private unless you share them." },
   { key: "discoverable", label: "Let people find me by journey and interests", short: "Find me by journey and interests" },
   { key: "partner_requests", label: "Allow accountability partner requests", short: "Allow accountability requests", description: "Let other members invite you. You always choose whether to accept." },
+  {
+    key: "show_online",
+    label: "Show when I'm online",
+    short: "Show when I'm online",
+    description: "People you chat with see a dot while you have Becoming open, and when you're typing. If you turn this off, you won't see theirs either.",
+  },
 ];
 
 const NOTIFICATIONS = [

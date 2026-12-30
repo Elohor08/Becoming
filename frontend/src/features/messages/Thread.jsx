@@ -8,12 +8,19 @@ import { listJourneys } from "../journeys/journeyService";
 import { useUnread } from "../notifications/UnreadContext";
 import { dayLabel, sameDay, timeOf } from "./chatTime";
 import { acceptRequest, declineRequest, getNewMessages, openConversation, sendMessage } from "./messageService";
+import { sendTyping, useLive, useLiveConnected, useOnline } from "../../lib/live";
+import OnlineDot from "./OnlineDot";
 
 const OPEN_EVERY = 4000;
+// With the live connection up, new messages arrive the moment they're sent;
+// this slower check is only a safety net.
+const OPEN_EVERY_LIVE = 30_000;
+const TYPING_SHOWN = 4000;
 
 /**
  * The middle column of Messages.html, and MessageThreadM.html on phone.
- * New messages are checked every few seconds while it's open.
+ * New messages arrive over the live connection (lib/live.js), with a check
+ * every few seconds while that's down.
  */
 export default function Thread({ id, onChanged, onOptions, onReport, setDetails }) {
   const navigate = useNavigate();
@@ -25,9 +32,13 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
   const [sending, setSending] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [olderBusy, setOlderBusy] = useState(false);
+  const [typing, setTyping] = useState(false);
   const bottom = useRef(null);
   const lastSeen = useRef(null);
   const input = useRef(null);
+  const typingTimer = useRef(null);
+  const live = useLiveConnected();
+  const online = useOnline(data?.person?.id);
 
   const load = useCallback(() => {
     setError(null);
@@ -44,35 +55,58 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
   useEffect(() => {
     setData(null);
     setDraft("");
+    setTyping(false);
     load();
   }, [load]);
+  useEffect(() => () => clearTimeout(typingTimer.current), []);
+
+  const ready = Boolean(data);
+  const checkNew = useCallback(() => {
+    if (document.visibilityState === "hidden" || !lastSeen.current) return;
+    getNewMessages(id, lastSeen.current)
+      .then((news) => {
+        setData((d) => {
+          if (!d) return d;
+          const known = new Set(d.messages.map((m) => m.id));
+          const fresh = news.messages.filter((m) => !known.has(m.id));
+          if (fresh.length) lastSeen.current = fresh.at(-1).created_at;
+          if (!fresh.length && news.their_read_at === d.their_read_at && news.pending === d.pending) return d;
+          if (fresh.some((m) => !m.mine)) {
+            setTyping(false);
+            onChanged?.();
+          }
+          return { ...d, messages: [...d.messages, ...fresh], their_read_at: news.their_read_at, pending: news.pending };
+        });
+      })
+      .catch(() => {});
+  }, [id, onChanged]);
 
   // Check for new messages while the chat is open and the tab is visible.
   useEffect(() => {
-    if (!data) return undefined;
-    const timer = setInterval(() => {
-      if (document.visibilityState === "hidden" || !lastSeen.current) return;
-      getNewMessages(id, lastSeen.current)
-        .then((news) => {
-          setData((d) => {
-            if (!d) return d;
-            const known = new Set(d.messages.map((m) => m.id));
-            const fresh = news.messages.filter((m) => !known.has(m.id));
-            if (fresh.length) lastSeen.current = fresh.at(-1).created_at;
-            if (!fresh.length && news.their_read_at === d.their_read_at && news.pending === d.pending) return d;
-            if (fresh.some((m) => !m.mine)) onChanged?.();
-            return { ...d, messages: [...d.messages, ...fresh], their_read_at: news.their_read_at, pending: news.pending };
-          });
-        })
-        .catch(() => {});
-    }, OPEN_EVERY);
+    if (!ready) return undefined;
+    const timer = setInterval(checkNew, live ? OPEN_EVERY_LIVE : OPEN_EVERY);
     return () => clearInterval(timer);
-  }, [id, data, onChanged]);
+  }, [ready, checkNew, live]);
+
+  useLive((event) => {
+    if (!ready) return;
+    if (event.type === "ready") return checkNew();
+    if (event.conversation_id !== id) return;
+    if (event.type === "message" || event.type === "read") checkNew();
+    if (event.type === "typing") {
+      setTyping(true);
+      clearTimeout(typingTimer.current);
+      typingTimer.current = setTimeout(() => setTyping(false), TYPING_SHOWN);
+    }
+  });
+  useEffect(() => {
+    if (!online) setTyping(false);
+  }, [online]);
 
   const count = data?.messages.length ?? 0;
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [count]);
+  }, [count, typing]);
 
   async function send(body) {
     setSending(true);
@@ -177,7 +211,10 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
         >
           <ArrowLeft size={20} strokeWidth={1.8} aria-hidden="true" />
         </button>
-        <Avatar name={person.name} photoId={person.photo_id} size="md" />
+        <span className="relative flex-none">
+          <Avatar name={person.name} photoId={person.photo_id} size="md" />
+          <OnlineDot personId={person.id} />
+        </span>
         <span className="flex min-w-0 flex-1 flex-col leading-tight">
           {person.username ? (
             <Link to={`/u/${person.username}`} className="truncate text-[15px] font-semibold text-navy no-underline">
@@ -186,7 +223,13 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
           ) : (
             <span className="text-[15px] font-semibold text-navy">{person.name}</span>
           )}
-          <span className="truncate text-xs text-ink-3">{data.relation}</span>
+          {online ? (
+            <span className="truncate text-xs text-ink-3">
+              <span className="text-coral">Online</span> · {data.relation}
+            </span>
+          ) : (
+            <span className="truncate text-xs text-ink-3">{data.relation}</span>
+          )}
         </span>
         <button
           type="button"
@@ -228,6 +271,7 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
             </Fragment>
           );
         })}
+        {typing && <span className="text-xs text-ink-3">{first} is typing…</span>}
         <div ref={bottom} />
       </div>
 
@@ -279,7 +323,10 @@ export default function Thread({ id, onChanged, onOptions, onReport, setDetails 
                 ref={input}
                 type="text"
                 value={draft}
-                onChange={(e) => setDraft(e.target.value)}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (e.target.value.trim()) sendTyping(id);
+                }}
                 maxLength={2000}
                 placeholder="Write a message…"
                 className="h-10 w-full rounded-full border border-edge bg-white px-4 text-sm text-navy outline-none placeholder:text-ink-3 focus:border-navy"

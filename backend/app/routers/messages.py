@@ -4,9 +4,10 @@ Only the two people in a conversation can read it. No admin, community admin
 or moderator role can open one. When someone reports a conversation they pick
 which messages to include, and only those are copied into the report.
 
-New messages reach the other person when their app next checks (every few
-seconds while a chat is open, every 30 seconds otherwise). Live delivery over
-WebSockets, "typing…" and push alerts come later.
+New messages reach the other person straight away over the live connection
+(routers/live.py, Step 46), with "typing…" and online dots. If that
+connection is down, the app checks every few seconds while a chat is open and
+every 30 seconds otherwise. Push alerts: _alert below.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -16,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field, field_validator
 
 from app.deps import CurrentUser
+from app.routers import live
 from app.routers.reports import REASONS
 from app.routers.uploads import owned_upload
 from app.services import push
@@ -118,22 +120,28 @@ async def _deliver(db, convo: dict, sender: dict, kind: str, body: str | None, e
     now = datetime.now(timezone.utc)
     doc = {"conversation_id": convo["_id"], "sender_id": sender["_id"], "kind": kind, "body": body, "created_at": now, **extra}
     doc["_id"] = (await db.messages.insert_one(doc)).inserted_id
+    other = _other_id(convo, sender["_id"])
+    their = await db.conversation_members.find_one({"conversation_id": convo["_id"], "user_id": other})
+    reaches = bool(their) and their.get("status") != "declined"
+    told = [sender["_id"], other] if reaches else [sender["_id"]]
+    if reaches:
+        await db.conversation_members.update_one(
+            {"_id": their["_id"]}, {"$set": {"archived": False, "last_at": now}, "$inc": {"unread": 1}}
+        )
+    # Open chats hear first and fetch the message; inbox lists once it's all saved.
+    await live.chat_changed(told, convo["_id"])
     preview = _preview(kind, body)
     await db.conversations.update_one(
         {"_id": convo["_id"]}, {"$set": {"last": {"sender_id": sender["_id"], "preview": preview, "kind": kind}, "last_at": now}}
     )
-    other = _other_id(convo, sender["_id"])
     # The sender's own copy comes back to the inbox; the other person's too,
     # unless they declined a request (then they never see it).
     await db.conversation_members.update_one(
         {"conversation_id": convo["_id"], "user_id": sender["_id"]},
         {"$set": {"archived": False, "read_at": now, "last_at": now, "marked_unread": False, "unread": 0}},
     )
-    their = await db.conversation_members.find_one({"conversation_id": convo["_id"], "user_id": other})
-    if their and their.get("status") != "declined":
-        await db.conversation_members.update_one(
-            {"_id": their["_id"]}, {"$set": {"archived": False, "last_at": now}, "$inc": {"unread": 1}}
-        )
+    await live.chat_changed(told, convo["_id"], "inbox")
+    if reaches:
         await _alert(db, convo, sender, their, preview, now)
     return doc
 
@@ -434,6 +442,8 @@ async def open_conversation(conversation_id: str, request: Request, user: Curren
     now = datetime.now(timezone.utc)
     if not before:
         await db.conversation_members.update_one({"_id": row["_id"]}, {"$set": {"unread": 0, "marked_unread": False, "read_at": now}})
+        if row.get("unread"):
+            await live.chat_changed([other_id], convo["_id"], "read")
     theirs = await db.conversation_members.find_one({"conversation_id": convo["_id"], "user_id": other_id}) or {}
     first_sender = convo.get("created_by")
     return {
@@ -470,9 +480,11 @@ async def new_messages(conversation_id: str, request: Request, user: CurrentUser
         stamp = utc(row["cleared_at"])
     found = [m async for m in db.messages.find({"conversation_id": convo["_id"], "created_at": {"$gt": stamp}}).sort("created_at", 1).limit(PAGE)]
     now = datetime.now(timezone.utc)
+    other_id = _other_id(convo, user["_id"])
     if found or row.get("unread"):
         await db.conversation_members.update_one({"_id": row["_id"]}, {"$set": {"unread": 0, "marked_unread": False, "read_at": now}})
-    other_id = _other_id(convo, user["_id"])
+        if any(m["sender_id"] != user["_id"] for m in found) or row.get("unread"):
+            await live.chat_changed([other_id], convo["_id"], "read")
     theirs = await db.conversation_members.find_one({"conversation_id": convo["_id"], "user_id": other_id}) or {}
     return {
         "messages": [message_out(m, user["_id"]) for m in found],
@@ -513,6 +525,11 @@ async def accept_request(conversation_id: str, request: Request, user: CurrentUs
         return {"status": "active"}
     await db.conversation_members.update_one({"_id": row["_id"]}, {"$set": {"status": "active"}})
     await db.conversations.update_one({"_id": convo["_id"]}, {"$set": {"request_to": None}})
+    other_id = _other_id(convo, user["_id"])
+    await live.chat_changed([other_id], convo["_id"])
+    await live.chat_changed([other_id], convo["_id"], "inbox")
+    for person in (user["_id"], other_id):
+        await live.refresh_presence(db, person)
     return {"status": "active"}
 
 

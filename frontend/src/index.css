@@ -10,7 +10,7 @@
     scroll-behavior: smooth;
   }
   body {
-    @apply m-0 min-w-[320px] bg-cream font-sans text-body text-ink;
+    @apply m-0 min-w-[320px] bg-cream print:bg-white font-sans text-body text-ink;
   }
   h1, h2, h3 {
     @apply font-display;

@@ -38,7 +38,7 @@ function Shell() {
 
   return (
     <CreateProvider>
-      <div className="min-h-screen bg-cream">
+      <div className="min-h-screen bg-cream print:min-h-0 print:bg-white">
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-full focus:bg-navy focus:px-4 focus:py-2 focus:text-cream"

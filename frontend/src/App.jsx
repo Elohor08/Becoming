@@ -42,6 +42,7 @@ const MyBecomingPage = lazyPage(() => import("./features/identities/MyBecomingPa
 const TimelinePage = lazyPage(() => import("./features/timeline/TimelinePage"));
 const SettingsPage = lazyPage(() => import("./features/settings/SettingsPage"));
 const NotificationPrefsPage = lazyPage(() => import("./features/settings/NotificationPrefsPage"));
+const ReportPage = lazyPage(() => import("./features/settings/ReportPage"));
 const UnsubscribePage = lazyPage(() => import("./features/settings/UnsubscribePage"));
 const ThirtyDaysPage = lazyPage(() => import("./features/thirty/ThirtyDaysPage"));
 const ShowingUpPage = lazyPage(() => import("./features/showing/ShowingUpPage"));
@@ -212,6 +213,7 @@ export default function App() {
               <Route path="/showing-up" element={<ShowingUpPage />} />
               <Route path="/timeline" element={<TimelinePage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/settings/report" element={<ReportPage />} />
               <Route path="/settings/notifications" element={<NotificationPrefsPage />} />
               <Route path="/vision" element={<VisionBoardsPage />} />
               <Route path="/vision/:id/review" element={<VisionReviewPage />} />

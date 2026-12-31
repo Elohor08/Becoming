@@ -10,7 +10,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Main"
-      className="pb-safe fixed inset-x-0 bottom-0 z-40 flex border-t border-line bg-white px-2 pt-1.5 md:hidden"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 flex print:hidden border-t border-line bg-white px-2 pt-1.5 md:hidden"
     >
       {BOTTOM_NAV.map((item) =>
         item.create ? (

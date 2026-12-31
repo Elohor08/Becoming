@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Bell, ChevronRight, Download, Shield, Users } from "lucide-react";
+import { Ban, Bell, ChevronRight, Download, FileText, Shield, Sheet, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Avatar, Button, Dialog, Input, Select, Skeleton, Switch, useToast } from "../../components/ui";
 import { downloadFile } from "../../lib/download";
@@ -9,7 +9,7 @@ import { getToken, setToken } from "../../services/session";
 import { useAccount } from "../auth/AccountContext";
 import { getBlocked, unblockPerson } from "../safety/safetyService";
 import { cancelEmailChange, requestEmailChange, resendEmailChange } from "../auth/authService";
-import { addBirthDate, changePassword, deleteAccount, exportData, getSettings, saveSettings } from "./settingsService";
+import { addBirthDate, changePassword, deleteAccount, downloadSpreadsheet, exportData, getSettings, saveSettings } from "./settingsService";
 
 /**
  * design/screens/07-timeline-profile-settings/Settings.html and SettingsM.html.
@@ -459,6 +459,17 @@ function AccountSection({ settings }) {
 function DataSection() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const [sheetBusy, setSheetBusy] = useState(false);
+  async function spreadsheet() {
+    setSheetBusy(true);
+    try {
+      await downloadSpreadsheet();
+    } catch (err) {
+      toast.show(err.message, { tone: "error" });
+    } finally {
+      setSheetBusy(false);
+    }
+  }
   async function download() {
     setBusy(true);
     try {
@@ -473,12 +484,25 @@ function DataSection() {
   return (
     <div className="flex flex-col gap-3 border-t border-divider pt-3">
       <p className="m-0 text-meta text-ink-2">
-        One file with your profile, identities, journeys, goals, milestones, habits, tasks and journal. Your password is never included.
+        Your progress in a form you can read: journeys, goals, milestones, habit streaks and tasks. Journal entries and notes stay out.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button to="/settings/report" size="sm">
+          <FileText size={16} strokeWidth={1.7} aria-hidden="true" />
+          Printable report (PDF)
+        </Button>
+        <Button variant="secondary" size="sm" onClick={spreadsheet} disabled={sheetBusy}>
+          <Sheet size={16} strokeWidth={1.7} aria-hidden="true" />
+          {sheetBusy ? "Preparing…" : "Spreadsheet (Excel)"}
+        </Button>
+      </div>
+      <p className="m-0 mt-1 text-meta text-ink-2">
+        Or a full copy for safekeeping: one file with your profile, identities, journeys, goals, milestones, habits, tasks and journal. Your password is never included.
       </p>
       <div>
         <Button variant="secondary" size="sm" onClick={download} disabled={busy}>
           <Download size={16} strokeWidth={1.7} aria-hidden="true" />
-          {busy ? "Preparing…" : "Download your data"}
+          {busy ? "Preparing…" : "Download all your data"}
         </Button>
       </div>
     </div>
@@ -490,7 +514,7 @@ const SECTION_COPY = {
   privacy: { title: "Privacy and visibility", description: "Defaults for new things you create. You can change each item individually." },
   notifications: { title: "Notifications", description: "Useful, never overwhelming. Choose what reaches you." },
   blocked: { title: "Blocked users", description: "People you blocked can't see your profile, posts or replies, and you won't see theirs. They aren't told." },
-  data: { title: "Your data", description: "Take a copy of everything you've put into Becoming." },
+  data: { title: "Your data", description: "Your progress as a report or spreadsheet, or a full copy of everything." },
 };
 
 export default function SettingsPage() {

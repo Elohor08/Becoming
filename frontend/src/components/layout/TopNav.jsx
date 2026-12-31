@@ -20,7 +20,7 @@ export default function TopNav({ user, counts = {} }) {
   }
 
   return (
-    <header className="hidden border-b border-line bg-cream md:block">
+    <header className="hidden border-b border-line bg-cream md:block print:hidden">
       <div className="mx-auto flex max-w-content flex-wrap items-center gap-x-6 gap-y-2.5 px-6 py-3">
         <SunLogo to="/home" />
         <nav aria-label="Main" className="flex flex-wrap gap-1">

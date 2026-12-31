@@ -156,6 +156,7 @@ function Body({ data }) {
         <div className="flex flex-col gap-4 md:gap-5">
           {data.attention > 0 && <Attention count={data.attention} className="hidden xl:flex" />}
           <States states={data.states} total={data.state_total} />
+          {data.funnel && <Funnel steps={data.funnel} />}
         </div>
       </div>
     </div>
@@ -203,6 +204,51 @@ function Activity({ rows }) {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/** Step 51: how many members reached each step, and where people stop. */
+function Funnel({ steps }) {
+  const total = steps[0]?.count || 0;
+  // The biggest drop between two steps in a row (not counting "active this week").
+  let drop = null;
+  for (let i = 1; i < steps.length - 1; i++) {
+    const lost = steps[i - 1].count - steps[i].count;
+    if (lost > 0 && (!drop || lost > drop.lost)) drop = { lost, from: steps[i - 1].label, to: steps[i].label };
+  }
+  return (
+    <section aria-labelledby="funnel-title" className={`${CARD} flex flex-col gap-3 p-5`}>
+      <div className="flex flex-col gap-0.5">
+        <h2 id="funnel-title" className={H2}>
+          Where members got to
+        </h2>
+        <span className="text-meta text-ink-2">All {total.toLocaleString()} members, since launch</span>
+      </div>
+      <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
+        {steps.map((s) => (
+          <li key={s.key} className="flex flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-3 text-meta">
+              <span className="font-semibold text-navy">{s.label}</span>
+              <span className="text-ink-2">
+                <strong className="text-navy">{s.count.toLocaleString()}</strong> · {s.share}%
+              </span>
+            </div>
+            <span className="block h-2 overflow-hidden rounded-full bg-[#F3E6DA]" aria-hidden="true">
+              <span
+                className={`block h-full rounded-full ${s.key === "active" ? "bg-[#2F6B4F]" : "bg-coral"}`}
+                style={{ width: `${Math.max(s.count ? 2 : 0, s.share)}%` }}
+              />
+            </span>
+          </li>
+        ))}
+      </ol>
+      {drop && (
+        <p className="m-0 rounded-2xl bg-[#FFF4EA] px-3.5 py-2.5 text-meta text-navy">
+          Most people stop between <strong>{drop.from.toLowerCase()}</strong> and <strong>{drop.to.toLowerCase()}</strong>: {drop.lost.toLocaleString()}{" "}
+          {drop.lost === 1 ? "member" : "members"}.
+        </p>
+      )}
     </section>
   );
 }

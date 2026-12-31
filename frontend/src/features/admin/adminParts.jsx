@@ -89,3 +89,29 @@ export function Pill({ on, onClick, label, count }) {
     </button>
   );
 }
+
+/**
+ * Where a member got to (Step 51): the furthest step from signing up to a
+ * first milestone, six small segments, and a dot when active this week.
+ */
+export function StageChip({ stage }) {
+  if (!stage) return null;
+  return (
+    <span className="inline-flex flex-col gap-1">
+      <span className="flex items-center gap-1.5 whitespace-nowrap text-sm font-semibold text-navy">
+        {stage.label}
+        {stage.active && (
+          <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#2F6B4F]" title="Active this week">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#2F6B4F]" aria-hidden="true" />
+            <span className="sr-only">,</span> this week
+          </span>
+        )}
+      </span>
+      <span className="flex gap-0.5" aria-label={`Step ${stage.number} of ${stage.of}`} role="img">
+        {Array.from({ length: stage.of }, (_, i) => (
+          <span key={i} className={`h-1.5 w-4 rounded-full ${i < stage.number ? "bg-coral" : "bg-[#F0E3D6]"}`} />
+        ))}
+      </span>
+    </span>
+  );
+}

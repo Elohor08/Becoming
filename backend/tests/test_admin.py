@@ -191,3 +191,34 @@ def test_audit_log_cannot_be_changed_from_the_api(client, verified_user, admin_e
     headers = open_admin(client, verified_user, codes)
     assert client.delete("/api/admin/audit", headers=headers).status_code == 405
     assert client.put("/api/admin/audit", headers=headers, json={}).status_code == 405
+
+
+def test_where_each_member_got_to(client, db, outbox, verified_user, admin_emails, codes):
+    """Step 51: the stage on the list and member page, the funnel on Overview,
+    and each journey as category and stops, never its title."""
+    tunde = other_member(client, outbox)
+    t = user_by_email(db, "tunde@example.com")
+    t["onboarded_at"] = datetime.now(timezone.utc)
+    made = client.post(
+        "/api/journeys",
+        json={"title": "My secret journey", "category": "health", "goals": [{"title": "Secret goal", "milestones": [{"title": "Run 3K"}, {"title": "Run 5K"}]}]},
+        headers=h(tunde),
+    ).json()
+    stop = client.get(f"/api/journeys/{made['id']}", headers=h(tunde)).json()["stops"][0]
+    client.put(f"/api/milestones/{stop['id']}/status", json={"completed": True}, headers=h(tunde))
+    headers = open_admin(client, verified_user, codes)
+
+    rows = {m["name"]: m for m in client.get("/api/admin/members", headers=headers).json()["members"]}
+    assert rows["Tunde Kareem"]["stage"]["key"] == "milestone" and rows["Tunde Kareem"]["stage"]["of"] == 6
+    assert rows["Adaeze Okafor"]["stage"]["key"] == "signed_up" and rows["Adaeze Okafor"]["stage"]["active"] is True
+
+    r = client.get(f"/api/admin/members/{t['_id']}", headers=headers)
+    data = r.json()
+    steps = {s["key"]: s["reached"] for s in data["steps"]}
+    assert steps["setup"] and steps["journey"] and steps["milestone"] and not steps["habit"] and not steps["checkin"]
+    assert data["journeys"] == [{"category": "Health and Fitness", "status": "Active", "stops_reached": 1, "stops_total": 2}]
+    assert "My secret journey" not in r.text and "Secret goal" not in r.text and "Run 3K" not in r.text
+
+    funnel = {f["key"]: f["count"] for f in client.get("/api/admin/overview", headers=headers).json()["funnel"]}
+    assert funnel["signed_up"] == 2 and funnel["journey"] == 1 and funnel["milestone"] == 1 and funnel["habit"] == 0
+    assert "Got to" in client.get("/api/admin/members.csv", headers=headers).text

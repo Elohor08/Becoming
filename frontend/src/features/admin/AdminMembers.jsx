@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ChevronDown, Download, Search } from "lucide-react";
 import { Avatar, Button, LoadError, Skeleton, useToast } from "../../components/ui";
 import { useAdmin } from "./AdminLayout";
-import { CARD, PageHeader, PrivacyNote, StateChip, shortDate, Pill } from "./adminParts";
+import { CARD, PageHeader, PrivacyNote, StageChip, StateChip, shortDate, Pill } from "./adminParts";
 import { downloadCsv, getMembers } from "./adminService";
 
 const FILTERS = [
@@ -169,7 +169,7 @@ function Table({ rows }) {
             <th scope="col" className={`${th} pl-5`}>Member</th>
             <th scope="col" className={th}>Joined</th>
             <th scope="col" className={th}>Last active</th>
-            <th scope="col" className={th}>Onboarding</th>
+            <th scope="col" className={th}>Got to</th>
             <th scope="col" className={`${th} text-right`}>Journeys</th>
             <th scope="col" className={`${th} text-right`}>Goals</th>
             <th scope="col" className={`${th} text-right`}>Habit check-ins (30d)</th>
@@ -188,7 +188,9 @@ function Table({ rows }) {
               </td>
               <td className={td}>{shortDate(m.joined)}</td>
               <td className={td}>{shortDate(m.last_active)}</td>
-              <td className={td}>{m.onboarding === "done" ? "Done" : <span className="rounded-full bg-[#FDF0D5] px-2.5 py-1 text-xs font-bold text-[#6E4210]">{m.onboarding}</span>}</td>
+              <td className={td}>
+                <StageChip stage={m.stage} />
+              </td>
               <td className={`${td} text-right`}>{m.journeys}</td>
               <td className={`${td} text-right`}>{m.goals}</td>
               <td className={`${td} text-right`}>{m.checkins}</td>
@@ -216,6 +218,7 @@ function PhoneList({ rows }) {
               <span className="text-xs text-ink-2">
                 {m.last_active ? `Last active ${shortDate(m.last_active)}` : "Not active yet"} · {m.journeys} {m.journeys === 1 ? "journey" : "journeys"} · {m.checkins} check-ins
               </span>
+              {m.stage && <span className="text-xs font-semibold text-navy">Got to: {m.stage.label}</span>}
             </span>
             <StateChip state={m.state} small />
           </Link>

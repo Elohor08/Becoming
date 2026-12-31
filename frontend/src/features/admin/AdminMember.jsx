@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 import { Avatar, Button, Dialog, LoadError, Skeleton, Textarea, useToast } from "../../components/ui";
 import { useAdmin } from "./AdminLayout";
-import { CARD, H2, PageHeader, PrivacyNote, StateChip, shortDate } from "./adminParts";
+import { CARD, H2, PageHeader, PrivacyNote, StageChip, StateChip, shortDate } from "./adminParts";
 import { getMember, messageMember, unsuspendMember } from "./adminService";
 
 const WHEN = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
@@ -150,6 +150,7 @@ export default function AdminMember() {
 
           <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[minmax(0,1fr)_436px]">
             <div className="flex flex-col gap-4 md:gap-5">
+              {m.steps && <WhereTheyGot member={m} />}
               <section aria-labelledby="summary-title" className={`${CARD} flex flex-col gap-4 p-5`}>
                 <h2 id="summary-title" className={H2}>
                   Activity summary
@@ -212,6 +213,61 @@ export default function AdminMember() {
         </div>
       )}
     </>
+  );
+}
+
+/** Step 51: each step reached, and each journey as category and stops. */
+function WhereTheyGot({ member }) {
+  return (
+    <section aria-labelledby="got-title" className={`${CARD} flex flex-col gap-4 p-5`}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <h2 id="got-title" className={H2}>
+          Where they got to
+        </h2>
+        <StageChip stage={member.stage} />
+      </div>
+      <ol className="m-0 grid list-none grid-cols-1 gap-x-6 gap-y-2 p-0 sm:grid-cols-2">
+        {member.steps.map((s) => (
+          <li key={s.key} className="flex items-center gap-2.5 text-sm">
+            <span
+              className={`flex h-5 w-5 flex-none items-center justify-center rounded-full ${s.reached ? "bg-coral text-white" : "border-2 border-dashed border-[#D9D2CA]"}`}
+              aria-hidden="true"
+            >
+              {s.reached && <Check size={12} strokeWidth={3} />}
+            </span>
+            <span className={s.reached ? "font-semibold text-navy" : "text-ink-3"}>
+              <span className="sr-only">{s.reached ? "Reached: " : "Not yet: "}</span>
+              {s.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <div className="flex flex-col gap-2 border-t border-divider pt-3">
+        <h3 className="m-0 text-sm font-bold text-navy">Journeys</h3>
+        {member.journeys.length === 0 ? (
+          <p className="m-0 text-sm text-ink-2">No journeys yet.</p>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {member.journeys.map((j, i) => (
+              <li key={i} className="flex flex-col gap-1">
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="text-navy">
+                    {j.category} <span className="text-ink-2">· {j.status}</span>
+                  </span>
+                  <span className="flex-none text-ink-2">
+                    {j.stops_reached} of {j.stops_total} {j.stops_total === 1 ? "stop" : "stops"}
+                  </span>
+                </div>
+                <span className="block h-1.5 overflow-hidden rounded-full bg-[#F3E6DA]" aria-hidden="true">
+                  <span className="block h-full rounded-full bg-coral" style={{ width: `${j.stops_total ? Math.round((j.stops_reached / j.stops_total) * 100) : 0}%` }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="m-0 text-xs text-ink-3">Journey names stay private. Only the area of life and the stops reached are shown.</p>
+      </div>
+    </section>
   );
 }
 

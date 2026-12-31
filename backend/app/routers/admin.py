@@ -19,10 +19,13 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.onboarding import TOTAL_STEPS
 from app.services import admin_access as access
 from app.services import audit
+from app.services import member_stages as stages
+from app.services.progress import stops_for
 from app.services.age import is_minor
 from app.services.admin_stats import (
     STATE_LABELS,
@@ -237,6 +240,8 @@ async def overview(request: Request, user: access.Overview, days: int = 30):
         "states": [{"key": s, "label": STATE_LABELS[s], "count": states[s]} for s in STATES],
         "state_total": sum(states.values()),
         "attention": states["needs_engagement"],
+        # How many members reached each step, all time (Step 51).
+        "funnel": await stages.funnel(db, now),
     }
 
 
@@ -283,11 +288,12 @@ async def _members_filter(db, state, q, joined, active, onboarding, circle):
 
 async def _row(db, u: dict, since: str) -> dict:
     uid = u["_id"]
-    journeys, goals, checkins, circles = await asyncio.gather(
+    journeys, goals, checkins, circles, steps = await asyncio.gather(
         db.journeys.count_documents({"owner_id": uid}),
         db.goals.count_documents({"owner_id": uid}),
         db.habit_logs.count_documents({"owner_id": uid, "date": {"$gte": since}}),
         db.circle_members.count_documents({"user_id": uid, "status": {"$in": ["active", "muted"]}}),
+        stages.reached(db, u, _now()),
     )
     return {
         "id": str(uid),
@@ -302,6 +308,8 @@ async def _row(db, u: dict, since: str) -> dict:
         "checkins": checkins,
         "circles": circles,
         "state": u.get("engagement_state"),
+        # Where they got to (Step 51).
+        "stage": stages.stage_of(steps),
     }
 
 
@@ -363,7 +371,7 @@ async def members_csv(
     since = iso((_now() - timedelta(days=29)).date())
     out = io.StringIO()
     writer = csv.writer(out)
-    writer.writerow(["Name", "Username", "Joined", "Last active", "Onboarding", "Journeys", "Goals", "Habit check-ins (30 days)", "Circles", "State"])
+    writer.writerow(["Name", "Username", "Joined", "Last active", "Onboarding", "Got to", "Journeys", "Goals", "Habit check-ins (30 days)", "Circles", "State"])
     n = 0
     async for u in db.users.find(query).sort(SORTS[sort]).limit(EXPORT_MAX):
         r = await _row(db, u, since)
@@ -373,6 +381,7 @@ async def members_csv(
                 r["joined"].date().isoformat() if r["joined"] else "",
                 r["last_active"].date().isoformat() if r["last_active"] else "",
                 "Done" if r["onboarding"] == "done" else r["onboarding"],
+                r["stage"]["label"],
                 r["journeys"], r["goals"], r["checkins"], r["circles"], STATE_LABELS.get(r["state"], ""),
             ]
         )
@@ -403,7 +412,7 @@ async def member(member_id: str, request: Request, user: access.Members):
     now = _now()
     since = iso((now - timedelta(days=29)).date())
     (
-        (notifications, general), (_, my_challenges), journeys, goals, checkins, circles, milestones, recent, messages,
+        (notifications, general), (_, my_challenges), journeys, goals, checkins, circles, milestones, recent, messages, steps, paths,
     ) = await asyncio.gather(
         load_prefs(db, uid),
         live_challenges(db, now.date(), uid),
@@ -414,6 +423,8 @@ async def member(member_id: str, request: Request, user: access.Members):
         db.milestones.count_documents({"owner_id": uid, "completed_on": {"$ne": None}}),
         _recent(db, m),
         _messages(db, uid),
+        stages.reached(db, m, now),
+        _paths(db, uid),
     )
     becoming = notifications.get("becoming", {})
 
@@ -449,12 +460,37 @@ async def member(member_id: str, request: Request, user: access.Members):
             "in_app": bool(becoming.get("in_app")),
         },
         "summary": summary,
+        # Where they got to, and each journey's category and stops (Step 51).
+        # Journey titles can be private, so they're never shown.
+        "stage": stages.stage_of(steps),
+        "steps": stages.steps_out(steps),
+        "journeys": paths,
         "recent": recent,
         "messages": messages,
         "suspended": suspension_out(m),
         "team_warnings": m.get("team_warnings", 0),
         "admin_role": m.get("admin_role"),
     }
+
+
+async def _paths(db, uid) -> list[dict]:
+    """Each journey as category, status and stops reached. No titles."""
+    journeys = [j async for j in db.journeys.find({"owner_id": uid}).sort("created_at", 1)]
+    goals = [g async for g in db.goals.find({"owner_id": uid})]
+    milestones = [ms async for ms in db.milestones.find({"owner_id": uid})]
+    out = []
+    for j in journeys:
+        mine = [g for g in goals if g["journey_id"] == j["_id"]]
+        stops = stops_for(mine, [ms for ms in milestones if ms["journey_id"] == j["_id"]])
+        out.append(
+            {
+                "category": CATEGORIES.get(j.get("category"), "Journey"),
+                "status": {"completed": "Completed", "paused": "Paused", "not_started": "Not started"}.get(j.get("status"), "Active"),
+                "stops_reached": sum(1 for s in stops if s.get("completed_on")),
+                "stops_total": len(stops),
+            }
+        )
+    return out
 
 
 async def _recent(db, m: dict) -> list[dict]:

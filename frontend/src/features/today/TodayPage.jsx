@@ -12,6 +12,7 @@ import useIsDesktop from "../../lib/useIsDesktop";
 import TodayAICard from "../ai/TodayAICard";
 import ThirtyCard from "../thirty/ThirtyCard";
 import PlanCard from "../plan/PlanCard";
+import GuideCard from "../guide/GuideCard";
 import { getToday, setTaskDone, tickHabit, untickHabit } from "./todayService";
 import { markTicked } from "../../lib/install";
 import { isOffline, queueTick, savedToday, saveToday, settledTick, SYNCED_EVENT, syncTicks, pendingTicks, withPending } from "../../lib/offline";
@@ -158,6 +159,7 @@ export default function TodayPage() {
                 {savedAt && <SavedNote at={savedAt} date={data.date} dateLabel={data.date_label} />}
                 {data && !savedAt && <TeamMessageCard />}
                 {data && !savedAt && <PlanCard />}
+                {data && !savedAt && <GuideCard />}
                 {data?.nudge && <NudgeCard nudge={data.nudge} onDone={() => setData((d) => ({ ...d, nudge: null }))} />}
                 {data ? <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} /> : <StepsSkeleton />}
               </div>

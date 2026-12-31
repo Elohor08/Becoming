@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Bell, ChevronRight, Download, FileText, Shield, Sheet, Users } from "lucide-react";
+import { Ban, Bell, ChevronRight, CircleHelp, Download, FileText, Shield, Sheet, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Avatar, Button, Dialog, Input, Select, Skeleton, Switch, useToast } from "../../components/ui";
 import { downloadFile } from "../../lib/download";
@@ -620,6 +620,13 @@ export default function SettingsPage() {
                   </button>
                 </li>
               ))}
+              <li>
+                <Link to="/guide" className="flex min-h-[52px] w-full items-center gap-3 text-[15px] text-navy no-underline">
+                  <CircleHelp size={18} strokeWidth={1.7} className="text-ink-2" aria-hidden="true" />
+                  <span className="flex-1">How to use Becoming</span>
+                  <ChevronRight size={16} strokeWidth={1.7} className="text-ink-3" aria-hidden="true" />
+                </Link>
+              </li>
             </ul>
           </div>
           {settings ? (
@@ -668,6 +675,10 @@ export default function SettingsPage() {
               {label}
             </button>
           ))}
+          <Link to="/guide" className="mt-1 flex h-10 items-center gap-2.5 rounded-row border-t border-divider px-3 text-sm text-navy no-underline hover:bg-hover">
+            <CircleHelp size={16} strokeWidth={1.7} className="text-ink-2" aria-hidden="true" />
+            How to use Becoming
+          </Link>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {!settings

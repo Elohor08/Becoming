@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Award, BookOpen, ShieldCheck, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
+import { Award, BookOpen, CircleHelp, ShieldCheck, CalendarCheck, ChevronRight, History, ListChecks, LogOut, Pencil, Route, Settings, Sparkles } from "lucide-react";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import { Button } from "../../components/ui";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -20,6 +20,7 @@ const LINKS = [
   { to: "/journal", label: "Journal", detail: "Private, just for you", icon: BookOpen },
   { to: "/companion", label: "Becoming AI", detail: "Your growth companion", icon: CompanionIcon },
   { to: "/settings", label: "Settings", detail: "Privacy, notifications, account", icon: Settings },
+  { to: "/guide", label: "How to use Becoming", detail: "A short tour of the app", icon: CircleHelp },
 ];
 
 /** "Me": your own profile as others see it, plus the way into everything that's yours. */

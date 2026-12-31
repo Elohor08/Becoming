@@ -7,6 +7,7 @@ import { useAdmin } from "./AdminLayout";
 import LineChart from "./LineChart";
 import { CARD, H2, PageHeader, STATE_STYLE, StateChip, Stat } from "./adminParts";
 import { getOverview } from "./adminService";
+import AdminVisitors from "./AdminVisitors";
 
 const RANGES = [7, 30, 90];
 const LONG = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long" });
@@ -55,7 +56,12 @@ export default function AdminOverview() {
           ))}
         </div>
       ) : (
-        <Body data={data} />
+        <>
+          <Body data={data} />
+          <div className="mt-4 md:mt-5">
+            <AdminVisitors days={days} />
+          </div>
+        </>
       )}
     </>
   );

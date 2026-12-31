@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Button } from "../../components/ui";
+import { trackVisit } from "../../lib/visits";
 import CohortPreview from "./sections/CohortPreview";
 import DemoSection from "./sections/DemoSection";
 import OrgFooter from "./sections/OrgFooter";
@@ -11,6 +13,7 @@ import { HowItWorks, Included, PrivacyModel, WhoItsFor } from "./sections/OrgSec
  * Phone: design/screens/02-landing-and-auth/ForOrganisationsM.html
  */
 export default function OrganisationsPage() {
+  useEffect(() => trackVisit("landing"), []);
   return (
     <div id="top" className="min-h-screen bg-white text-[15px] text-navy">
       <OrgHeader />

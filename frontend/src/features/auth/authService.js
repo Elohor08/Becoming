@@ -1,6 +1,7 @@
 // src/features/auth/authService.js
 
 import { apiRequest } from "../../services/api";
+import { visitorInfo } from "../../lib/visits";
 
 const post = (endpoint, body) =>
   apiRequest(endpoint, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
@@ -14,6 +15,7 @@ export async function registerUser({ name, username, email, password, birthDate,
     password,
     birth_date: birthDate,
     invited_by: invitedBy || null,
+    ...visitorInfo(),
   });
 }
 

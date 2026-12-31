@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { trackVisit } from "../../lib/visits";
 import ClosingSection from "./sections/ClosingSection";
 import CirclePreview from "./sections/CirclePreview";
 import DayPreview from "./sections/DayPreview";
@@ -13,6 +15,7 @@ import OrganisationsSection from "./sections/OrganisationsSection";
  * Phone (below 768px): design/screens/02-landing-and-auth/LandingM.html
  */
 export default function LandingPage() {
+  useEffect(() => trackVisit("landing"), []);
   return (
     <div className="min-h-screen bg-white text-body text-ink">
       <Hero />

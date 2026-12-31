@@ -51,6 +51,7 @@ const query = (params) => {
 };
 
 export const getOverview = (days = 30) => adminRequest(`/api/admin/overview${query({ days })}`);
+export const getVisitors = (days = 30) => adminRequest(`/api/admin/visitors${query({ days })}`);
 export const getMembers = (params) => adminRequest(`/api/admin/members${query(params)}`);
 export const getMember = (id) => adminRequest(`/api/admin/members/${id}`);
 export const getAudit = (params) => adminRequest(`/api/admin/audit${query(params)}`);

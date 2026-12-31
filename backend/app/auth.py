@@ -20,6 +20,7 @@ from app.services.email import (
     send_verification_email,
 )
 from app.services.rate_limit import rate_limit
+from app.services.visitors import clean_source, clean_visitor
 from app.services.age import birth_problem, is_minor
 from app.services.suspension import suspension_out
 
@@ -51,6 +52,9 @@ class RegisterInput(BaseModel):
     birth_date: str = Field(min_length=10, max_length=10)
     # The username from an invite link, /join/<username> (Step 44).
     invited_by: str | None = Field(default=None, max_length=40)
+    # The visitor tracker's code for this browser, and where they came from (Step 56).
+    visitor: str | None = Field(default=None, max_length=80)
+    came_from: str | None = Field(default=None, max_length=80)
 
     @field_validator("birth_date")
     @classmethod
@@ -262,6 +266,8 @@ async def register(data: RegisterInput, request: Request, background: Background
         "password_hash": password_hasher.hash(data.password),
         "birth_date": data.birth_date,
         "invited_by": inviter["_id"] if inviter else None,
+        "visitor_id": clean_visitor(data.visitor),
+        "came_from": clean_source(data.came_from),
         "token_version": 0,
         "onboarded_at": None,
         "created_at": now(),

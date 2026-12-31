@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { trackVisit } from "../../lib/visits";
 import { MIN_AGE } from "../legal/content";
 import { INVITE_KEY } from "../invites/InvitePage";
 import { Link, useNavigate } from "react-router-dom";
@@ -85,6 +86,7 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
 
   const usernameCheck = useUsernameCheck(username, name);
+  useEffect(() => trackVisit("signup_open"), []);
   const [takenOnSubmit, setTakenOnSubmit] = useState(null);
 
   const show = (field) => submitted || touched[field];
@@ -179,7 +181,7 @@ export default function SignupPage() {
 
   return (
     <AuthLayout title="Create your account" subtitle="Start becoming who you set out to be.">
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-3.5 md:gap-4">
+      <form onSubmit={handleSubmit} onInput={() => trackVisit("signup_start")} noValidate className="flex flex-col gap-3.5 md:gap-4">
         {error && <FormAlert icon={ShieldAlert}>{error}</FormAlert>}
 
         <Input

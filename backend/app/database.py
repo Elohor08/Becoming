@@ -24,6 +24,9 @@ async def create_indexes(db) -> None:
     await db.auth_tokens.create_index([("user_id", ASCENDING), ("purpose", ASCENDING), ("created_at", DESCENDING)])
     await db.auth_tokens.create_index("expires_at", expireAfterSeconds=0)
     await db.profiles.create_index("user_id", unique=True)
+    # Visitor tracker (Step 56): read by kind and date; accounts by browser code.
+    await db.visits.create_index([("event", ASCENDING), ("created_at", ASCENDING)])
+    await db.users.create_index("visitor_id", sparse=True)
     await db.user_settings.create_index("user_id", unique=True)
     await db.journeys.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
     # Today page: habits, their daily ticks, tasks by due date, one journal line a day.

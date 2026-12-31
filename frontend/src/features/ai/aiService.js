@@ -107,6 +107,7 @@ export function greeting(name) {
 
 /* Becoming AI inside other screens (Step 16). */
 export const draftJourney = (body) => apiRequest(`${base}/assist/journey-draft`, json("POST", body));
+export const buildSystem = (goalId, body) => apiRequest(`${base}/assist/goals/${goalId}/system`, json("POST", body));
 export const suggestForJourney = (journeyId, body) => apiRequest(`${base}/assist/journeys/${journeyId}/suggest`, json("POST", body));
 export const assistAspiration = (boardId, itemId, mode) => apiRequest(`${base}/assist/vision/${boardId}/items/${itemId}`, json("POST", { mode }));
 export const reflectOnEntry = (entryId) => apiRequest(`${base}/assist/journal/${entryId}/reflect`, { method: "POST" });

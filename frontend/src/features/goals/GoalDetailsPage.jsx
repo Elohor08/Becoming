@@ -10,6 +10,8 @@ import AddMilestoneDialog from "./AddMilestoneDialog";
 import CreateGoalDialog from "./CreateGoalDialog";
 import MilestoneDialog from "./MilestoneDialog";
 import MilestoneComplete from "./MilestoneComplete";
+import SystemPanel from "../ai/SystemPanel";
+import CompanionIcon from "../../components/brand/CompanionIcon";
 import { EvidenceChips } from "./Evidence";
 import { completeGoal, deleteGoal, getGoal, setTaskDone } from "./goalService";
 
@@ -90,6 +92,7 @@ export default function GoalDetailsPage() {
   const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null); // "edit" | "add" | "delete" | milestone object
   const [editing, setEditing] = useState(null); // milestone whose name, note or date is being changed
+  const [building, setBuilding] = useState(false); // "Build my system" with Becoming AI (Step 52)
   const [busy, setBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(null);
 
@@ -215,7 +218,7 @@ export default function GoalDetailsPage() {
           <div className="flex flex-wrap items-end justify-between gap-3 md:py-1">
             <div className="flex flex-col gap-2 md:gap-1">
               <h1 className="m-0 font-display text-[22px] font-bold tracking-[-0.02em] text-navy md:text-[26px]">{goal.title}</h1>
-              {goal.description && <p className="m-0 text-sm text-ink-2">{goal.description}</p>}
+              {goal.description && <p className="m-0 whitespace-pre-line text-sm text-ink-2">{goal.description}</p>}
             </div>
             <div className="hidden gap-2 md:flex">
               <Button variant="secondary" size="sm" onClick={() => setDialog("edit")}>
@@ -241,6 +244,23 @@ export default function GoalDetailsPage() {
 
         <div className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-start">
           <div className="flex min-w-0 flex-col gap-3 md:flex-[2_1_540px]">
+            {!completed && (
+              <section aria-label="Build my system" className="mx-4 flex flex-col gap-2.5 rounded-[18px] border border-ai-border bg-ai-tint p-4 md:mx-0 md:flex-row md:items-center md:justify-between md:gap-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-white text-ai" aria-hidden="true">
+                    <CompanionIcon size={18} strokeWidth={2} />
+                  </span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-[15px] font-bold text-navy">Build a system for this goal</span>
+                    <span className="text-meta text-ink-2">Becoming AI suggests daily habits with reminders, next steps and milestone dates. You choose what to keep.</span>
+                  </span>
+                </div>
+                <Button variant="secondary" size="sm" onClick={() => setBuilding(true)} className="flex-none self-start !border-ai-border !text-ai md:self-center">
+                  <CompanionIcon size={14} strokeWidth={2} />
+                  Build my system
+                </Button>
+              </section>
+            )}
             {/* Milestones */}
             <section aria-label="Milestones" className={CARD}>
               <div className="flex flex-col gap-3 px-4 pb-3.5 pt-4">
@@ -411,6 +431,7 @@ export default function GoalDetailsPage() {
         }}
       />
       <MilestoneComplete milestone={celebrating} onClose={() => setCelebrating(null)} />
+      <SystemPanel open={building} goal={goal} onClose={() => setBuilding(false)} onSaved={load} />
       <Dialog
         open={dialog === "delete"}
         onClose={close}

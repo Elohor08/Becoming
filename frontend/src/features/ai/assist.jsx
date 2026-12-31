@@ -100,7 +100,7 @@ export function Proposal({ item, meta, onChange }) {
         <input
           aria-label="Edit suggestion"
           value={draft}
-          maxLength={item.kind === "habit" ? 80 : 120}
+          maxLength={item.kind === "habit" ? 80 : item.kind === "plan" ? 240 : 120}
           autoFocus
           onChange={(event) => setDraft(event.target.value)}
           className="h-10 rounded-field border border-field bg-white px-2.5 text-sm text-navy focus:outline-none focus-visible:outline-2 focus-visible:outline-coral"

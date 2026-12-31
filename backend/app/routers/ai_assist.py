@@ -12,6 +12,7 @@ endpoints. Each request counts towards the daily limit, except the Today
 note, which is written at most once a day.
 """
 
+import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
@@ -358,6 +359,156 @@ async def suggest_for_journey(journey_id: str, data: SuggestInput, user: Current
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, FAILED)
     await record_use(db, user["_id"], today)
     return {"ask": ask, "intro": _clean(result.get("intro"), 400), "goals": goals, "habits": habits, "journey": {"id": journey_id, "title": journey["title"], "category": journey.get("category")}}
+
+
+# ---------- build my system, for one goal (Step 52) ----------
+
+
+class SystemInput(BaseModel):
+    text: str | None = Field(default=None, max_length=500)
+    time: Literal["15", "30", "60", "90"] = "30"
+
+    @field_validator("text")
+    @classmethod
+    def tidy(cls, value: str | None) -> str | None:
+        return " ".join((value or "").split()) or None
+
+
+SYSTEM_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "intro": {"type": "string"},
+        "habits": {
+            "type": "array",
+            "items": {"type": "object", "properties": {**HABIT_FIELDS, "reminder": {"type": "string"}}, "required": ["title", "frequency"]},
+        },
+        "tasks": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"title": {"type": "string"}, "due_date": {"type": "string"}}, "required": ["title"]},
+        },
+        "dates": {
+            "type": "array",
+            "items": {"type": "object", "properties": {"number": {"type": "integer"}, "due_date": {"type": "string"}}, "required": ["number", "due_date"]},
+        },
+        "plan": {"type": "string"},
+    },
+    "required": ["intro", "habits", "tasks", "dates", "plan"],
+}
+
+SYSTEM_PROMPT = """You are Becoming AI, the growth companion inside Becoming. {name} asked you to build a simple system for one goal: the small, repeatable things that make the goal happen without relying on motivation.
+
+Today is {today}.
+
+{rules}
+
+The goal {name} asked about:
+{goal}
+
+They can give it about {time} minutes on a normal day.
+
+Background only (other things {name} allowed you to see; use it to fit their time and style, never as a topic):
+{context}
+
+What to return:
+- intro: 1 to 2 sentences on how this system works. Under 240 characters.
+- habits: 2 or 3 small, specific habits that move this goal forward and fit the time they have, each with a "detail" under 120 characters. {habit_rule} Give each a "reminder" time (HH:MM, 24-hour) when it would be easiest to do; use what they told you about their day if they did.
+- tasks: 2 to 4 one-off steps for the next two weeks, each under 100 characters, with a "due_date" (YYYY-MM-DD after today, within 14 days).
+- dates: for milestones listed as "no due date" only, a realistic "due_date" (YYYY-MM-DD after today{deadline_rule}), by their number. Leave out milestones that already have a date or are done.
+- plan: one or two sentences for when they miss a day, starting "If I miss a day,". Kind and practical. Under 200 characters.
+- Never suggest something they already have."""
+
+
+REMINDER = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+
+
+async def _goal_summary(db, user, goal: dict, journey: dict | None, milestones: list[dict]) -> str:
+    lines = [f'Goal "{goal["title"]}"' + (f' on the journey "{journey["title"]}" ({CATEGORIES.get(journey.get("category"), "")})' if journey else "")]
+    if goal.get("description"):
+        lines.append(f"About it: {_clean(goal['description'], 300)}")
+    if goal.get("deadline"):
+        lines.append(f"Deadline {goal['deadline']}")
+    for number, m in enumerate(milestones, start=1):
+        state = "done" if m.get("completed_on") else f"due {m['due_date']}" if m.get("due_date") else "no due date"
+        lines.append(f'Milestone {number}: "{m["title"]}", {state}')
+    if not milestones:
+        lines.append("No milestones yet.")
+    tasks = [t async for t in db.tasks.find({"owner_id": user["_id"], "goal_id": goal["_id"], "done_on": None})]
+    for t in tasks[:8]:
+        lines.append(f'Open task "{t["title"]}"')
+    if journey:
+        async for h in db.habits.find({"owner_id": user["_id"], "journey_id": journey["_id"], "archived": False}):
+            lines.append(f'Habit they already have: "{h["title"]}"')
+    return "\n".join(lines)
+
+
+@router.post("/goals/{goal_id}/system", dependencies=[Depends(burst)])
+async def build_system(goal_id: str, data: SystemInput, user: CurrentUser, today: Today, request: Request):
+    """Habits with reminder times, a few tasks, dates for undated milestones
+    and a plan for missed days, for one goal. Nothing is saved here: the app
+    creates only what the member accepts."""
+    db = request.app.state.db
+    goal = await db.goals.find_one({"_id": object_id(goal_id, "goal"), "owner_id": user["_id"]})
+    if not goal:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "We couldn't find that goal.")
+    journey = await db.journeys.find_one({"_id": goal.get("journey_id"), "owner_id": user["_id"]})
+    milestones = sorted([m async for m in db.milestones.find({"owner_id": user["_id"], "goal_id": goal["_id"]})], key=lambda m: (m.get("order", 0), m.get("created_at")))
+    mine = await _ready(db, user, today)
+    ctx = await build(db, user, mine["permissions"], today)
+    deadline = None
+    if goal.get("deadline"):
+        try:
+            deadline = date.fromisoformat(goal["deadline"])
+        except ValueError:
+            deadline = None
+    system = SYSTEM_PROMPT.format(
+        name=_first_name(user), today=f"{today:%A} {iso(today)}", rules=DISCLAIMER_RULES, time=data.time,
+        goal=await _goal_summary(db, user, goal, journey, milestones), context=ctx.text(), habit_rule=HABIT_RULE,
+        deadline_rule=f", and no later than the goal's deadline {iso(deadline)}" if deadline and deadline > today else "",
+    )
+    ask = data.text or f'Build a simple system for my goal "{goal["title"]}".'
+    result = await call_model(system, [{"role": "user", "text": ask}], SYSTEM_SCHEMA)
+
+    habits = []
+    for raw in (result.get("habits") or [])[:3]:
+        habit = _habit(raw)
+        if not habit:
+            continue
+        reminder = str((raw or {}).get("reminder") or "").strip()[:5]
+        habit["reminder"] = reminder if REMINDER.fullmatch(reminder) else None
+        if habit["reminder"]:
+            hours, minutes = (int(x) for x in reminder.split(":"))
+            habit["label"] += f" · {hours % 12 or 12}:{minutes:02d} {'PM' if hours >= 12 else 'AM'}"
+        habits.append(habit)
+    tasks = []
+    for raw in (result.get("tasks") or [])[:4]:
+        title = _clean((raw or {}).get("title"), 100) if isinstance(raw, dict) else ""
+        if len(title) >= 2:
+            tasks.append({"id": uuid.uuid4().hex[:10], "title": title, "due_date": _future(raw.get("due_date"), today, today + timedelta(days=14))})
+    dates, seen = [], set()
+    latest = deadline if deadline and deadline > today else None
+    for raw in result.get("dates") or []:
+        number = raw.get("number") if isinstance(raw, dict) else None
+        if not isinstance(number, int) or not 1 <= number <= len(milestones) or number in seen:
+            continue
+        m = milestones[number - 1]
+        due = _future(raw.get("due_date"), today, latest)
+        if m.get("completed_on") or m.get("due_date") or not due:
+            continue
+        seen.add(number)
+        dates.append({"id": uuid.uuid4().hex[:10], "milestone_id": str(m["_id"]), "title": m["title"], "description": m.get("description"), "due_date": due})
+    plan = _clean(result.get("plan"), 240)
+    if not habits and not tasks and not dates:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, FAILED)
+    await record_use(db, user["_id"], today)
+    return {
+        "ask": ask,
+        "intro": _clean(result.get("intro"), 400),
+        "habits": habits,
+        "tasks": tasks,
+        "dates": dates,
+        "plan": plan,
+        "goal": {"id": goal_id, "title": goal["title"], "journey_id": str(journey["_id"]) if journey else None, "category": journey.get("category") if journey else None},
+    }
 
 
 # ---------- vision assistant (AIVisionAssist) ----------

@@ -189,3 +189,40 @@ def test_daily_limit_applies(client, verified_user, fake, monkeypatch):
     response = client.post(f"/api/ai/assist/journeys/{journey['id']}/suggest", json={}, headers=h(verified_user))
     assert response.status_code == 429
     assert fake.calls == []
+
+
+def test_build_a_system_for_one_goal(client, verified_user, fake, outbox):
+    """Step 52: habits with reminder times, tasks, dates for undated milestones
+    and a missed-day plan. Nothing is saved until the member accepts."""
+    journey = make_journey(client, verified_user)
+    detail = client.get(f"/api/journeys/{journey['id']}", headers=h(verified_user)).json()
+    goal = detail["goals"][0]
+    first, second = [s for s in detail["stops"] if s["goal_id"] == goal["id"]]
+    client.put(f"/api/milestones/{first['id']}/status", json={"completed": True}, headers=h(verified_user))
+    consent(client, verified_user)
+    fake.answer = {
+        "intro": "A little every day.",
+        "habits": [
+            {"title": "Code for 30 minutes", "frequency": "weekdays", "reminder": "06:30", "minutes": 30},
+            {"title": "Review the week", "frequency": "one_day", "day": "sunday", "reminder": "25:99"},
+        ],
+        "tasks": [{"title": "Pick the 3 apps", "due_date": later(3)}, {"title": "Too far", "due_date": later(40)}, {"title": ""}],
+        "dates": [{"number": 1, "due_date": later(10)}, {"number": 2, "due_date": later(20)}, {"number": 9, "due_date": later(5)}],
+        "plan": "If I miss a day, I do 10 minutes the next morning.",
+    }
+    before = len(client.get("/api/habits", headers=h(verified_user)).json())
+    response = client.post(f"/api/ai/assist/goals/{goal['id']}/system", json={"time": "30"}, headers=h(verified_user))
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert [x["reminder"] for x in data["habits"]] == ["06:30", None]
+    assert data["habits"][0]["label"] == "Weekdays · 30 min · 6:30 AM"
+    assert data["tasks"][0]["due_date"] == later(3) and data["tasks"][1]["due_date"] is None and len(data["tasks"]) == 2
+    # Only the undated milestone that isn't done gets a date.
+    assert [(d["milestone_id"], d["due_date"]) for d in data["dates"]] == [(second["id"], later(20))]
+    assert data["plan"].startswith("If I miss a day")
+    system = fake.calls[-1]["system"]
+    assert goal["title"] in system and "Milestone 1" in system and "about 30 minutes" in system
+    assert len(client.get("/api/habits", headers=h(verified_user)).json()) == before  # Nothing saved.
+    tunde = other_member(client, outbox)
+    consent(client, tunde)
+    assert client.post(f"/api/ai/assist/goals/{goal['id']}/system", json={}, headers=tunde).status_code == 404

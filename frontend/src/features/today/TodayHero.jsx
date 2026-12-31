@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { MessageSquare, Search } from "lucide-react";
+import { MessageSquare, Search, Users } from "lucide-react";
 import Landscape, { PATH_POINTS } from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
 import Avatar from "../../components/ui/Avatar";
@@ -49,6 +49,13 @@ export default function TodayHero({ name, photoId, dateLabel, statement, done = 
             className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-navy"
           >
             <Search size={16} strokeWidth={1.7} aria-hidden="true" />
+          </Link>
+          <Link
+            to="/community"
+            aria-label="Community"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-white/85 text-navy"
+          >
+            <Users size={16} strokeWidth={1.7} aria-hidden="true" />
           </Link>
           <Link
             to="/messages"

@@ -43,15 +43,8 @@ const DAYS = [
   { short: "S", name: "Sunday", plural: "Sun" },
 ];
 
-const REMINDERS = [
-  ["", "No reminder"],
-  ["07:00", "7:00 AM"],
-  ["08:00", "8:00 AM"],
-  ["12:00", "12:00 PM"],
-  ["18:00", "6:00 PM"],
-  ["19:00", "7:00 PM"],
-  ["21:00", "9:00 PM"],
-];
+/** A reminder can be any time of day (Step 49); this is where a new one starts. */
+const FIRST_REMINDER = "08:00";
 
 function daysSummary(days) {
   if (days.length === 0) return "Pick the days you'll do it.";
@@ -270,17 +263,26 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
           <Select
             id="habit-reminder"
             label="Reminder"
-            value={form.reminder}
-            onChange={set("reminder")}
-            hint={form.reminder ? "Sent on the days it's due, the way you chose in notification settings." : undefined}
+            value={form.reminder ? "on" : ""}
+            onChange={(event) => {
+              const on = Boolean(event.target.value);
+              setForm((current) => ({ ...current, reminder: on ? current.reminder || FIRST_REMINDER : "" }));
+            }}
           >
-            {REMINDERS.map(([value, label]) => (
-              <option key={label} value={value}>
-                {label}
-              </option>
-            ))}
+            <option value="">No reminder</option>
+            <option value="on">Remind me at a time</option>
           </Select>
           <Input id="habit-start" label="Start" type="date" value={form.start_date} onChange={set("start_date")} className="hidden md:flex" />
+          {form.reminder && (
+            <Input
+              id="habit-reminder-time"
+              label="Reminder time"
+              type="time"
+              value={form.reminder}
+              onChange={set("reminder")}
+              hint="Any time, day or night. Sent on the days it's due, within about 15 minutes, even in your quiet hours."
+            />
+          )}
         </div>
       </form>
     </Dialog>

@@ -132,6 +132,27 @@ def test_quiet_hours_hold_email_until_they_end(client, db, verified_user):
     assert db.email_outbox.docs[0]["sent_at"] is not None
 
 
+def test_own_reminder_time_goes_off_in_quiet_hours(client, db, verified_user):
+    """Step 49: a reminder the member timed themselves, even at 11:30 PM,
+    isn't held by quiet hours (10 PM to 7 AM by default). Other emails still wait."""
+    late = habit(client, db, verified_user, "Night prayer")
+    response = client.put(f"/api/habits/{late['_id']}", json={"title": "Night prayer", "reminder": "23:30"}, headers=h(verified_user))
+    assert response.status_code == 200, response.text
+    assert client.get("/api/settings", headers=h(verified_user)).json()["general"]["quiet_on"] is True
+    choose(client, verified_user, {"reminders": {"email": True}})
+    # An ordinary email already waiting in the same run.
+    db.email_outbox.docs.append(
+        {"_id": ObjectId(), "user_id": late["owner_id"], "key": "deadlines", "subject": "Due soon", "line": "Due soon.", "link": "/home",
+         "button": None, "send_after": at(MONDAY, "23:00"), "created_at": at(MONDAY, "23:00"), "sent_at": None}
+    )
+    run(db, MONDAY, "23:35")
+    [own] = [n for n in mine(db, "habit_reminder") if n["extra"].get("slot") == "own"]
+    assert own["extra"]["titles"] == ["Night prayer"]
+    sent = {e["key"]: e for e in db.email_outbox.docs}
+    assert sent["reminders"]["sent_at"] is not None and sent["reminders"]["anytime"] is True
+    assert sent["deadlines"]["sent_at"] is None and sent["deadlines"]["send_after"] == at("2027-01-05", "07:00")
+
+
 def test_daily_summary_waits_until_six(client, db, verified_user):
     journey = make_journey(client, verified_user)
     next(d for d in db.goals.docs if d["journey_id"] == ObjectId(journey["id"]))["deadline"] = "2027-01-05"

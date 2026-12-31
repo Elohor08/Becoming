@@ -79,8 +79,9 @@ class Member:
         except DuplicateKeyError:
             return False
 
-    async def send(self, setting: str, kind: str, *, link: str, subject: str, line: str, extra: dict, channels: dict | None = None, button: str | None = None) -> None:
-        """channels: an automation's own channels; the member's choice still decides."""
+    async def send(self, setting: str, kind: str, *, link: str, subject: str, line: str, extra: dict, channels: dict | None = None, button: str | None = None, anytime: bool = False) -> None:
+        """channels: an automation's own channels; the member's choice still decides.
+        anytime: the member set this time themselves, so quiet hours don't hold it."""
         channels = channels or {"in_app": True, "email": True}
         choice = self.notifications.get(setting, {})
         if choice.get("in_app") and channels.get("in_app"):
@@ -99,9 +100,9 @@ class Member:
                 }
             )
         if channels.get("email"):
-            await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now, button=button)
+            await queue_email(self.db, self.user["_id"], setting, subject, line, link, now=self.now, button=button, anytime=anytime)
         if channels.get("push", channels.get("in_app")):
-            await push.push(self.db, self.user, setting, subject, line, link, tag=kind, notifications=self.notifications, general=self.general, now=self.now)
+            await push.push(self.db, self.user, setting, subject, line, link, tag=kind, notifications=self.notifications, general=self.general, now=self.now, anytime=anytime)
         self.sent += 1
 
 
@@ -146,7 +147,7 @@ async def _habits(m: Member) -> None:
         if await m.once(f"habit:{habit['_id']}:{iso(m.today)}"):
             await m.send(
                 "reminders", "habit_reminder", link="/home", subject=f"Time for {habit['title']}",
-                line=f"It's time for \u201c{habit['title']}\u201d.", extra={"titles": [habit["title"]], "count": 1, "slot": "own"},
+                line=f"It's time for \u201c{habit['title']}\u201d.", extra={"titles": [habit["title"]], "count": 1, "slot": "own"}, anytime=True,
             )
 
 

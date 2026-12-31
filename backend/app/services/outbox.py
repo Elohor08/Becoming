@@ -61,9 +61,10 @@ def _next_summary(tz_name: str | None, now: datetime) -> datetime:
     return at if at > local else at + timedelta(days=1)
 
 
-async def queue_email(db, user_id, key: str, subject: str, line: str, link: str, *, now: datetime | None = None, button: str | None = None) -> bool:
+async def queue_email(db, user_id, key: str, subject: str, line: str, link: str, *, now: datetime | None = None, button: str | None = None, anytime: bool = False) -> bool:
     """Queue one email line for user_id if their choices allow it. `line` is
-    one plain sentence; `link` a path in the app, like /home."""
+    one plain sentence; `link` a path in the app, like /home. anytime: a
+    reminder the member timed themselves, sent even in quiet hours (Step 49)."""
     now = now or _now()
     user = await db.users.find_one({"_id": user_id})
     if not user or not user.get("email_verified"):
@@ -75,7 +76,7 @@ async def queue_email(db, user_id, key: str, subject: str, line: str, link: str,
         return False
     send_after = _next_summary(user.get("timezone"), now) if general.get("bundle") else now
     await db.email_outbox.insert_one(
-        {"user_id": user_id, "key": key, "subject": subject, "line": line, "link": link, "button": button, "send_after": send_after, "created_at": now, "sent_at": None}
+        {"user_id": user_id, "key": key, "subject": subject, "line": line, "link": link, "button": button, "send_after": send_after, "created_at": now, "sent_at": None, "anytime": anytime}
     )
     return True
 
@@ -123,8 +124,14 @@ async def send_due(db, now: datetime | None = None) -> int:
             continue
         wait = quiet_until(general, user.get("timezone"), now)
         if wait:
-            await db.email_outbox.update_many({"_id": {"$in": ids}}, {"$set": {"send_after": wait}})
-            continue
+            # Quiet hours: only reminders the member timed themselves go now.
+            held = [i["_id"] for i in items if not i.get("anytime")]
+            if held:
+                await db.email_outbox.update_many({"_id": {"$in": held}}, {"$set": {"send_after": wait}})
+            fresh = [i for i in fresh if i.get("anytime")]
+            ids = [i for i in ids if i not in held]
+            if not fresh:
+                continue
         subject, text, page = _compose(user, fresh)
         if await send_email(user["email"], subject, text, page):
             sent += 1

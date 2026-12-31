@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronRight, Globe, Lock, Plus, Target } from "lucide-react";
+import { Check, ChevronRight, Globe, Lock, Pencil, Plus, Target } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { useCreate } from "../../components/layout/CreateMenu";
 import { Button, Dialog, ProgressSegments, Skeleton, useToast } from "../../components/ui";
@@ -89,6 +89,7 @@ export default function GoalDetailsPage() {
   const [goal, setGoal] = useState(null);
   const [error, setError] = useState(null);
   const [dialog, setDialog] = useState(null); // "edit" | "add" | "delete" | milestone object
+  const [editing, setEditing] = useState(null); // milestone whose name, note or date is being changed
   const [busy, setBusy] = useState(false);
   const [celebrating, setCelebrating] = useState(null);
 
@@ -274,6 +275,14 @@ export default function GoalDetailsPage() {
                         <EvidenceChips files={milestone.evidence} className="mt-1" />
                       </div>
                       <span className="flex-none text-xs text-ink-3">{milestoneDate(milestone)}</span>
+                      <button
+                        type="button"
+                        onClick={() => setEditing(milestone)}
+                        aria-label={`Edit "${milestone.title}"`}
+                        className="-mr-1.5 -mt-1.5 flex h-8 w-8 flex-none items-center justify-center rounded-full text-ink-3 hover:bg-hover hover:text-navy"
+                      >
+                        <Pencil size={14} strokeWidth={1.8} aria-hidden="true" />
+                      </button>
                     </div>
                   </li>
                 ))}
@@ -373,6 +382,20 @@ export default function GoalDetailsPage() {
 
       <CreateGoalDialog open={dialog === "edit"} goal={goal} journey={goal.journey} onClose={close} onSaved={() => saved("Goal saved.")} />
       <AddMilestoneDialog open={dialog === "add"} goal={goal} onClose={close} onSaved={() => saved("Milestone added.")} />
+      <AddMilestoneDialog
+        open={editing !== null}
+        goal={goal}
+        milestone={editing}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          saved("Milestone saved.");
+        }}
+        onDeleted={() => {
+          setEditing(null);
+          saved("Milestone deleted.");
+        }}
+      />
       <MilestoneDialog
         open={typeof dialog === "object" && dialog !== null}
         milestone={typeof dialog === "object" ? dialog : null}

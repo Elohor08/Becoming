@@ -121,7 +121,6 @@ export default function Landscape({
   labelFill,
 }) {
   const scene = photo ? { ...SCENES.night, path: "#FFFFFF" } : SCENES[variant] ?? SCENES.sunrise;
-  const dark = Boolean(photo) || variant === "night";
   const gradientId = `sky-${useId().replace(/:/g, "")}`;
   const [back, middle, front] = scene.hills;
 
@@ -178,19 +177,44 @@ export default function Landscape({
           <g className="max-md:hidden">
             {stops
               .filter((stop) => stop.label)
-              .map((stop) => (
-                <text
-                  key={`label-${stop.x}-${stop.y}`}
-                  x={stop.x + 18}
-                  y={stop.y - 14}
-                  fontFamily="Figtree, system-ui, sans-serif"
-                  fontSize="15"
-                  fontWeight="700"
-                  fill={labelFill ?? (dark || stop.state !== "done" ? "#FFFFFF" : "#14213D")}
-                >
-                  {stop.label}
-                </text>
-              ))}
+              .map((stop) =>
+                labelFill ? (
+                  <text
+                    key={`label-${stop.x}-${stop.y}`}
+                    x={stop.x + 18}
+                    y={stop.y - 14}
+                    fontFamily="Figtree, system-ui, sans-serif"
+                    fontSize="15"
+                    fontWeight="700"
+                    fill={labelFill}
+                  >
+                    {stop.label}
+                  </text>
+                ) : (
+                  // Navy on a white label, readable on every scene and cover photo.
+                  <g key={`label-${stop.x}-${stop.y}`}>
+                    <rect
+                      x={stop.x + 12}
+                      y={stop.y - 34}
+                      width={stop.label.length * 8.4 + 20}
+                      height="28"
+                      rx="14"
+                      fill="#FFFFFF"
+                      opacity=".94"
+                    />
+                    <text
+                      x={stop.x + 22}
+                      y={stop.y - 15}
+                      fontFamily="Figtree, system-ui, sans-serif"
+                      fontSize="15"
+                      fontWeight="700"
+                      fill="#14213D"
+                    >
+                      {stop.label}
+                    </text>
+                  </g>
+                )
+              )}
           </g>
         </g>
       )}

@@ -65,9 +65,12 @@ async def has_devices(db, user_id) -> bool:
 
 
 async def push(db, user, setting: str | None, title: str, body: str | None, link: str | None, *, tag: str | None = None,
-               notifications: dict | None = None, general: dict | None = None, now: datetime | None = None) -> bool:
+               notifications: dict | None = None, general: dict | None = None, now: datetime | None = None,
+               anytime: bool = False) -> bool:
     """Sends to the member's devices if they want this by push and it isn't
-    their quiet hours. `user` is the user document or its id. True if sent."""
+    their quiet hours. `user` is the user document or its id. True if sent.
+    anytime: a reminder the member set for that exact time themselves, so
+    quiet hours don't hold it (Step 49); pausing everything still does."""
     if not configured():
         return False
     user_id = user["_id"] if isinstance(user, dict) else user
@@ -80,7 +83,7 @@ async def push(db, user, setting: str | None, title: str, body: str | None, link
         return False
     doc = user if isinstance(user, dict) else await db.users.find_one({"_id": user_id}, {"timezone": 1})
     now = now or datetime.now(timezone.utc)
-    if quiet_until(general, (doc or {}).get("timezone"), now) or is_paused(general, local_today(doc or {}, now)):
+    if (not anytime and quiet_until(general, (doc or {}).get("timezone"), now)) or is_paused(general, local_today(doc or {}, now)):
         return False
     payload = json.dumps({"title": title, "body": body or "", "link": link or "/notifications", "tag": tag})
     if BACKGROUND:

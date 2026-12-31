@@ -199,3 +199,55 @@ def test_no_provider_means_log_only(monkeypatch):
     monkeypatch.setattr(settings, "EMAIL_PROVIDER", "brevo")
     monkeypatch.setattr(settings, "EMAIL_FROM_ADDRESS", None)
     assert email._request("a@example.com", "s", "t", "h") is None
+
+
+# ---------- "How to use Becoming" email (Step 54) ----------
+
+
+def test_guide_email_once_after_verifying(client, outbox, db):
+    token = register(client)["access_token"]
+    assert outbox.count("guide") == 0
+    client.post("/auth/verification/confirm", json={"token": outbox.last_token("verify")})
+    assert outbox.count("guide") == 1
+    assert outbox.sent[-1]["to"] == "adaeze@example.com"
+    # A reset later doesn't send it again.
+    client.post("/auth/password/forgot", json={"email": "adaeze@example.com"})
+    client.post("/auth/password/reset", json={"token": outbox.last_token("reset"), "password": "new-password-1"})
+    assert outbox.count("guide") == 1
+    # The reset signed the old session out, as always.
+    assert client.get("/auth/me", headers=bearer(token)).status_code == 401
+
+
+def test_guide_email_after_reset_that_verifies(client, outbox, db):
+    register(client)
+    client.post("/auth/password/forgot", json={"email": "adaeze@example.com"})
+    client.post("/auth/password/reset", json={"token": outbox.last_token("reset"), "password": "new-password-1"})
+    assert outbox.count("guide") == 1
+    # Members who joined before Step 54 (verified, no flag) don't get it on a reset.
+    register(client, username="older", email="older@example.com")
+    user = next(u for u in db.users.docs if u["email"] == "older@example.com")
+    user["email_verified"] = True
+    client.post("/auth/password/forgot", json={"email": "older@example.com"})
+    client.post("/auth/password/reset", json={"token": outbox.last_token("reset"), "password": "new-password-1"})
+    assert outbox.count("guide") == 1
+
+
+def test_guide_email_wording():
+    import asyncio
+    from app.services import email
+
+    sent = {}
+
+    async def fake(to, subject, text, page, link=None):
+        sent.update(to=to, subject=subject, text=text, page=page)
+        return True
+
+    original = email.send_email
+    email.send_email = fake
+    try:
+        asyncio.run(email.send_guide_email("a@example.com", "Adaeze <Okafor>"))
+    finally:
+        email.send_email = original
+    assert sent["subject"] == "Welcome to Becoming: here's how to start"
+    assert "Hi Adaeze" in sent["text"] and "/guide" in sent["text"] and "Build my system" in sent["text"]
+    assert "Read the full guide" in sent["page"] and "/journeys/new" in sent["page"]

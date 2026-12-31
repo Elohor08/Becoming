@@ -15,6 +15,7 @@ from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  
 from app.services.email import (
     send_email_change_email,
     send_email_change_notice,
+    send_guide_email,
     send_reset_email,
     send_verification_email,
 )
@@ -356,8 +357,22 @@ async def resend_verification(current_user: SignedInUser, request: Request, back
     return {"sent": True, "retry_after": settings.EMAIL_RESEND_SECONDS}
 
 
+async def send_guide_once(db, user_id, background: BackgroundTasks) -> None:
+    """The "How to use Becoming" email, once per person, sent after the
+    answer so confirming stays quick (Step 54)."""
+    claimed = await db.users.update_one(
+        {"_id": user_id, "guide_emailed": {"$ne": True}},
+        {"$set": {"guide_emailed": True}},
+    )
+    if not claimed.modified_count:
+        return
+    user = await db.users.find_one({"_id": user_id})
+    if user:
+        background.add_task(send_guide_email, user["email"], user.get("name") or "")
+
+
 @router.post("/verification/confirm", dependencies=[Depends(rate_limit("verify-confirm", 20, 300))])
-async def confirm_verification(data: TokenInput, request: Request):
+async def confirm_verification(data: TokenInput, request: Request, background: BackgroundTasks):
     """Opened from the emailed link. Works without being signed in, because
     people often open the email on a different device."""
     db = request.app.state.db
@@ -374,6 +389,7 @@ async def confirm_verification(data: TokenInput, request: Request):
     joined = await db.users.find_one({"_id": record["user_id"]})
     if joined:
         await welcome(db, joined)
+    await send_guide_once(db, record["user_id"], background)
     return {"email_verified": True}
 
 
@@ -520,7 +536,7 @@ async def forgot_password(data: EmailInput, request: Request, background: Backgr
 
 
 @router.post("/password/reset", dependencies=[Depends(rate_limit("reset", 10, 300))])
-async def reset_password(data: ResetInput, request: Request):
+async def reset_password(data: ResetInput, request: Request, background: BackgroundTasks):
     db = request.app.state.db
     record = await consume_link_token(db, data.token, "reset")
     if not record:
@@ -528,6 +544,7 @@ async def reset_password(data: ResetInput, request: Request):
 
     # A new password signs out every existing session (token_version), and
     # opening the emailed link proves the address, so it counts as verified.
+    before = await db.users.find_one({"_id": record["user_id"]})
     await db.users.update_one(
         {"_id": record["user_id"]},
         {
@@ -543,6 +560,8 @@ async def reset_password(data: ResetInput, request: Request):
         {"user_id": record["user_id"], "purpose": "reset", "used_at": None},
         {"$set": {"used_at": now()}},
     )
+    if before and not before.get("email_verified"):
+        await send_guide_once(db, record["user_id"], background)
     return {"message": "Your password has been updated. Log in with your new password."}
 
 

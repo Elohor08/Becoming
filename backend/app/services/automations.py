@@ -29,8 +29,8 @@ ORDER = ["welcome", "onboarding", "no_journey", "first_step", "away7", "away14",
 
 BUILTINS: dict[str, dict] = {
     "welcome": {
-        "name": "Welcome", "trigger": "joined", "days": [0], "channels": {"in_app": True, "email": True},
-        "about": "A short hello on the day someone joins.", "result": "onboarded",
+        "name": "Welcome", "trigger": "joined", "days": [0], "channels": {"in_app": True, "email": False},
+        "about": "A short hello on the day someone joins. In the app only: the \u201cHow to use Becoming\u201d email goes out when they confirm their email.", "result": "onboarded",
         "default_title": "Welcome to Becoming, {first_name}",
         "default_body": "Start with who you want to become. From there, one small step a day is enough.",
     },

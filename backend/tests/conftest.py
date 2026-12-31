@@ -98,6 +98,11 @@ def outbox(monkeypatch):
     monkeypatch.setattr(auth, "send_reset_email", reset)
     monkeypatch.setattr(auth, "send_email_change_email", email_change)
     monkeypatch.setattr(auth, "send_email_change_notice", email_change_notice)
+
+    async def guide(to, name):
+        box.sent.append({"kind": "guide", "to": to})
+
+    monkeypatch.setattr(auth, "send_guide_email", guide)
     return box
 
 

@@ -83,7 +83,7 @@ def _layout(heading: str, paragraphs: list[str], button_label: str, link: str, f
     body = "".join(
         f'<p style="margin:0 0 14px;font-size:15px;line-height:1.5;color:#4A4656">{p}</p>' for p in paragraphs
     )
-    return f"""<!doctype html><html><body style="margin:0;background:#FFF7EE;font-family:Figtree,Arial,sans-serif">
+    return f"""<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#FFF7EE;font-family:Figtree,Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFF7EE;padding:32px 16px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#FFFFFF;border:1px solid #F1E6DA;border-radius:20px;padding:32px">
 <tr><td>
@@ -129,6 +129,41 @@ async def send_reset_email(to: str, name: str, token: str) -> bool:
         f"This link expires in {settings.RESET_TOKEN_MINUTES} minutes. If you didn't ask for this, you can ignore this email; your password won't change.",
     )
     return await send_email(to, "Reset your Becoming password", text, page, link=link)
+
+
+GUIDE_STEPS = [
+    ("Make your first journey", "Who you want to become, with goals and milestones as stops along the way."),
+    ("Add small daily habits", "Pick the days, and set a reminder for any time that suits you."),
+    ("Open Today every day", "It shows only what to do now. Tick things off as you go."),
+    ("Let Becoming AI help", "On any goal, tap \u201cBuild my system\u201d for suggested habits, next steps and dates."),
+    ("Put Becoming on your phone", "Open it in your browser and choose \u201cAdd to Home screen\u201d so it opens like an app."),
+]
+
+
+async def send_guide_email(to: str, name: str) -> bool:
+    """"How to use Becoming", once, right after someone verifies (Step 54)."""
+    guide = f"{settings.FRONTEND_URL}/guide"
+    start = f"{settings.FRONTEND_URL}/journeys/new"
+    first = html.escape(name.split()[0]) if name else "there"
+    steps_text = "\n".join(f"{i}. {title}. {about}" for i, (title, about) in enumerate(GUIDE_STEPS, 1))
+    text = (
+        f"Hi {first},\n\nYour email is confirmed. Welcome to Becoming! Here's how to start:\n\n{steps_text}\n\n"
+        f"Read the full guide: {guide}\nStart your first journey: {start}\n\n"
+        "One small step a day is enough. We're glad you're here."
+    )
+    steps = [
+        f'<strong style="color:#14213D">{i}. {html.escape(title)}.</strong> {html.escape(about)}'
+        for i, (title, about) in enumerate(GUIDE_STEPS, 1)
+    ]
+    page = _layout(
+        "Welcome to Becoming",
+        [f"Hi {first},", "Your email is confirmed. Here's how to start, in five small steps:", *steps],
+        "Read the full guide",
+        guide,
+        f'Ready now? <a href="{html.escape(start)}" style="color:#E8553A;font-weight:600">Start your first journey</a>. '
+        "One small step a day is enough. We're glad you're here.",
+    )
+    return await send_email(to, "Welcome to Becoming: here's how to start", text, page)
 
 
 def mask(address: str) -> str:

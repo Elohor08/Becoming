@@ -3,6 +3,7 @@ import { MessageSquare, Search, Users } from "lucide-react";
 import Landscape, { PATH_POINTS } from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
 import Avatar from "../../components/ui/Avatar";
+import PhoneFloatingBar from "../../components/layout/PhoneFloatingBar";
 import { greeting, numberWord } from "../../lib/dates";
 
 /** The sky follows the member's clock: sunrise in the morning, day, then dusk. */
@@ -40,7 +41,7 @@ export default function TodayHero({ name, photoId, dateLabel, statement, done = 
       <Landscape variant={scene} path stops={stops} className="h-[250px] md:h-[300px]" />
 
       {/* Phone header sits on the sky (Mobile.html). */}
-      <div className="absolute inset-x-[18px] top-3.5 flex items-center justify-between md:hidden">
+      <PhoneFloatingBar>
         <SunLogo to="/home" markSize={26} textClassName="text-lg" />
         <div className="flex gap-2">
           <Link
@@ -72,7 +73,7 @@ export default function TodayHero({ name, photoId, dateLabel, statement, done = 
             <Avatar name={name || ""} photoId={photoId} />
           </Link>
         </div>
-      </div>
+      </PhoneFloatingBar>
 
       <div className="absolute left-5 right-5 top-[76px] flex max-w-[560px] flex-col md:left-9 md:right-auto md:top-8 md:gap-2.5">
         <span className="text-meta font-bold text-navy/75 md:text-sm">{dateLabel}</span>

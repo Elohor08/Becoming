@@ -71,7 +71,7 @@ function PhoneHeader({ title }) {
   const { user } = useAccount();
   const { count } = useUnread();
   return (
-    <div className="md:hidden">
+    <div className="sticky top-0 z-30 md:hidden">
       <header className="flex items-center gap-2.5 border-b border-line bg-white px-3 py-2.5">
         <Avatar name={user?.name} photoId={user?.photo_id} size="sm" tone="forest" />
         <h1 className="m-0 flex-1 font-display text-lg font-bold text-navy">{title}</h1>

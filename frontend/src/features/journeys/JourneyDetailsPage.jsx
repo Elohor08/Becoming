@@ -1,3 +1,4 @@
+import PhoneFloatingBar from "../../components/layout/PhoneFloatingBar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Pencil, Plus } from "lucide-react";
@@ -310,7 +311,7 @@ export default function JourneyDetailsPage() {
       <section aria-labelledby="journey-title" className="relative overflow-hidden md:rounded-hero">
         <JourneyLandscape coverId={journey.cover_id} variant={journey.scene} path stops={stops} className="h-[330px] md:h-[520px]" />
 
-        <div className="absolute inset-x-3 top-3 flex items-center justify-between md:hidden">
+        <PhoneFloatingBar className="px-3 py-3">
           <button
             type="button"
             aria-label="Back"
@@ -336,7 +337,7 @@ export default function JourneyDetailsPage() {
               <Pencil size={18} strokeWidth={1.8} aria-hidden="true" />
             </Link>
           </span>
-        </div>
+        </PhoneFloatingBar>
         <div className="absolute right-8 top-8 hidden items-center gap-2 md:flex">
           <button
             type="button"

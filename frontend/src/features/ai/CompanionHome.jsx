@@ -17,7 +17,7 @@ const USES = {
 export function PhoneHeader({ title = "Becoming AI" }) {
   const { user } = useAccount();
   return (
-    <header className="flex items-center gap-2.5 border-b border-line bg-white px-3 py-2.5 md:hidden">
+    <header className="sticky top-0 z-30 flex items-center gap-2.5 border-b border-line bg-white px-3 py-2.5 md:hidden">
       <Avatar name={user?.name} photoId={user?.photo_id} size="sm" tone="forest" />
       <h1 className="m-0 flex-1 font-display text-lg font-bold text-navy">{title}</h1>
       <Link

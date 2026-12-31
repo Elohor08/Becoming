@@ -1,3 +1,4 @@
+import PhoneFloatingBar from "../../components/layout/PhoneFloatingBar";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarRange, Plus, Search } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
@@ -125,7 +126,7 @@ export default function JourneysPage() {
       {/* Hero */}
       <section aria-labelledby="journeys-title" className="relative overflow-hidden bg-navy md:rounded-hero">
         <Landscape variant="night" path className="h-[210px] md:h-[240px]" />
-        <div className="absolute inset-x-[18px] top-3.5 flex items-center justify-between md:hidden">
+        <PhoneFloatingBar solid="bg-navy/95">
           <SunLogo to="/home" tone="light" markSize={26} textClassName="text-lg" />
           <span className="flex gap-1.5">
             <button
@@ -141,7 +142,7 @@ export default function JourneysPage() {
               <Plus size={20} strokeWidth={2.2} aria-hidden="true" />
             </Button>
           </span>
-        </div>
+        </PhoneFloatingBar>
         <div className="absolute inset-x-5 top-[76px] md:inset-x-9 md:top-9 md:flex md:items-start md:justify-between md:gap-6">
           <div className="md:flex md:flex-col md:gap-2">
           <h1 id="journeys-title" className="m-0 font-display text-4xl font-extrabold leading-none tracking-[-0.03em] text-cream md:text-[52px]">

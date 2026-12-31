@@ -12,7 +12,7 @@ export default function PhoneBackBar({ title, subtitle = null, fallback = "/jour
     else navigate(fallback);
   }
   return (
-    <header className="flex items-center gap-1 border-b border-line bg-cream px-2 py-1.5 md:hidden">
+    <header className="sticky top-0 z-30 flex items-center gap-1 border-b border-line bg-cream px-2 py-1.5 md:hidden">
       <button
         type="button"
         onClick={goBack}

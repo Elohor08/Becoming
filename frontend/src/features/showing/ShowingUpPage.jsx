@@ -111,7 +111,7 @@ export default function ShowingUpPage() {
 function BackHeader() {
   const navigate = useNavigate();
   return (
-    <header className="flex items-center gap-1 border-b border-line bg-cream px-2 py-1.5 md:hidden">
+    <header className="sticky top-0 z-30 flex items-center gap-1 border-b border-line bg-cream px-2 py-1.5 md:hidden">
       <button type="button" onClick={() => navigate("/home")} aria-label="Back to Today" className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover">
         <ChevronLeft size={20} strokeWidth={1.8} aria-hidden="true" />
       </button>

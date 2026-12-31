@@ -5,11 +5,15 @@ import { WEEKDAY_LETTERS, canTick, categoryColour, percent, weeksOf } from "./ha
 
 const CARD = "rounded-dialog border border-edge bg-white shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 
-function HabitName({ habit }) {
+/** wrap: the whole name over as many lines as it needs (phone week view, Step 49). */
+function HabitName({ habit, wrap = false }) {
   return (
-    <Link to={`/habits/${habit.id}`} className="flex min-w-0 items-center gap-2 text-meta font-medium text-navy no-underline hover:underline">
-      <span className="h-2 w-2 flex-none rounded-full" style={{ background: categoryColour(habit.category) }} aria-hidden="true" />
-      <span className="truncate">{habit.title}</span>
+    <Link
+      to={`/habits/${habit.id}`}
+      className={`flex min-w-0 gap-2 text-meta font-medium text-navy no-underline hover:underline ${wrap ? "items-start leading-snug" : "items-center"}`}
+    >
+      <span className={`h-2 w-2 flex-none rounded-full ${wrap ? "mt-[6px]" : ""}`} style={{ background: categoryColour(habit.category) }} aria-hidden="true" />
+      <span className={wrap ? "break-words" : "truncate"}>{habit.title}</span>
     </Link>
   );
 }
@@ -189,10 +193,8 @@ export function WeekGrid({ grid, indexes, weekNumber, busyKey, onToggle, classNa
           {grid.habits.map((habit) => (
             <tr key={habit.id}>
               <th scope="row" className="border-t border-[#F2E8DD] py-2.5 pl-3 pr-1 text-left font-normal md:pl-4">
-                {/* A cell's max-width is ignored in tables, so the name gets its own box. */}
-                <div className="w-[88px] md:w-auto">
-                  <HabitName habit={habit} />
-                </div>
+                {/* The name takes the room the days leave, and wraps instead of being cut off. */}
+                <HabitName habit={habit} wrap />
               </th>
               {indexes.map((index) => {
                 const day = grid.days[index];

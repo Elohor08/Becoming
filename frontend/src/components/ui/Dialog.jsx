@@ -12,6 +12,11 @@ export default function Dialog({ open, onClose, title, eyebrow, description, chi
   const panelRef = useRef(null);
   const titleId = useId();
   const descriptionId = useId();
+  // Kept in a ref: a parent that makes a new onClose on every render (each
+  // letter typed) must not re-run the effect below, which moves focus and
+  // closed the phone keyboard after every letter.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -24,7 +29,7 @@ export default function Dialog({ open, onClose, title, eyebrow, description, chi
     function onKeyDown(event) {
       if (event.key === "Escape") {
         event.stopPropagation();
-        onClose?.();
+        closeRef.current?.();
       }
       if (event.key === "Tab" && panel) {
         const items = [...panel.querySelectorAll(FOCUSABLE)];
@@ -46,7 +51,7 @@ export default function Dialog({ open, onClose, title, eyebrow, description, chi
       document.body.style.overflow = overflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

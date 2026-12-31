@@ -119,6 +119,8 @@ export default function ShareDialog({ milestone, open, onClose, eyebrow = "Miles
   const [details, setDetails] = useState(false); // phone: "Change what's shown"
   const desktop = useIsDesktop();
   const uploadedFor = useRef(null); // the settings the uploaded picture was drawn with
+  const closeRef = useRef(onClose); // So typing doesn't re-run the effect below and move focus.
+  closeRef.current = onClose;
 
   useEffect(() => {
     if (!open || !milestone?.id) return;
@@ -141,7 +143,7 @@ export default function ShareDialog({ milestone, open, onClose, eyebrow = "Miles
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.activeElement;
-    const onKey = (e) => e.key === "Escape" && onClose();
+    const onKey = (e) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", onKey);
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
@@ -150,7 +152,7 @@ export default function ShareDialog({ milestone, open, onClose, eyebrow = "Miles
       document.body.style.overflow = overflow;
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (data) panel.current?.querySelector("button")?.focus();

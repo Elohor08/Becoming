@@ -1,0 +1,43 @@
+# Step 60: once a month, check the libraries Becoming uses for known
+# security problems. If any are found, this run fails and GitHub emails the
+# repository owner; nothing changes on the live site by itself.
+name: Security check
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the website's libraries
+        run: npm audit --audit-level=high
+
+  server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the server's libraries
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt

@@ -15,11 +15,14 @@ from app.deps import CurrentUser, SignedInUser, get_current_user  # noqa: F401  
 from app.services.email import (
     send_email_change_email,
     send_email_change_notice,
+    send_failed_logins_email,
     send_guide_email,
+    send_new_sign_in_email,
     send_reset_email,
     send_verification_email,
 )
 from app.services.rate_limit import rate_limit
+from app.services.security import failed_attempt, seen_device
 from app.services.visitors import clean_source, clean_visitor
 from app.services.age import birth_problem, is_minor
 from app.services.suspension import suspension_out
@@ -291,7 +294,7 @@ async def register(data: RegisterInput, request: Request, background: Background
 
 
 @router.post("/login", dependencies=[Depends(rate_limit("login", 10, 60))])
-async def login(data: LoginInput, request: Request):
+async def login(data: LoginInput, request: Request, background: BackgroundTasks):
     db = request.app.state.db
     identifier = data.identifier.strip().lower()
 
@@ -300,16 +303,57 @@ async def login(data: LoginInput, request: Request):
     else:
         user = await db.users.find_one({"username_lower": identifier})
 
-    if not user or not password_hasher.verify(data.password, user["password_hash"]):
+    if user and not password_hasher.verify(data.password, user["password_hash"]):
+        # Several wrong passwords: tell the member, at most once a day (Step 60).
+        changes, alert = failed_attempt(user, now())
+        await db.users.update_one({"_id": user["_id"]}, {"$set": changes})
+        if alert:
+            # Sent now: background tasks don't run when the answer is an error.
+            try:
+                await send_failed_logins_email(user["email"], user["name"])
+            except Exception:  # noqa: BLE001  A failed email mustn't change the login answer.
+                logging.getLogger(__name__).warning("Couldn't send the failed sign-in email.")
+        user = None
+    if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="That email or username and password don't match. Check for typos, or reset your password.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    # A sign-in on a new kind of device gets an email (Step 60).
+    moment = now()
+    devices, alert = seen_device(user, request.headers.get("user-agent"), moment)
+    await db.users.update_one(
+        {"_id": user["_id"]},
+        {"$set": {"known_devices": devices, "failed_login_count": 0, "last_login_at": moment}},
+    )
+    if alert:
+        when = moment.strftime("%d %b %Y, %H:%M UTC")
+        background.add_task(send_new_sign_in_email, user["email"], user["name"], devices[0]["name"], when)
+
     # Unverified accounts still get a session, but every endpoint except the
     # verification ones refuses it until the email is confirmed.
     return session(user)
+
+
+@router.post("/refresh", dependencies=[Depends(rate_limit("refresh", 30, 3600))])
+async def refresh_session(current_user: SignedInUser):
+    """A fresh sign-in token for someone still using the app (Step 60).
+    Tokens now last 14 days, so an active member never has to sign in
+    again, but a token left on a lost device stops working."""
+    return session(current_user)
+
+
+@router.post("/logout-all", dependencies=[Depends(rate_limit("logout-all", 5, 3600))])
+async def logout_everywhere(current_user: SignedInUser, request: Request):
+    """Settings → Account → Log out of all devices. Every existing token stops
+    working (token_version); this device gets a new one and stays signed in."""
+    db = request.app.state.db
+    version = current_user.get("token_version", 0) + 1
+    await db.users.update_one({"_id": current_user["_id"]}, {"$set": {"token_version": version, "known_devices": []}})
+    current_user["token_version"] = version
+    return session(current_user)
 
 
 @router.get("/username-available", response_model=UsernameCheck)

@@ -28,6 +28,7 @@ export async function downloadSpreadsheet() {
   downloadFile(name, await response.blob(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
 export const addBirthDate = (birth_date) => apiRequest("/api/settings/birth-date", json("PUT", { birth_date }));
+export const logoutEverywhere = () => apiRequest("/auth/logout-all", { method: "POST" });
 export const deleteAccount = (password) => apiRequest("/api/settings/delete-account", json("POST", { password }));
 export const changePassword = (current_password, new_password) =>
   apiRequest("/auth/password/change", json("POST", { current_password, new_password }));

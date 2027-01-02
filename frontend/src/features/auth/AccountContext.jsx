@@ -1,6 +1,32 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { SESSION_ENDED_EVENT, SUSPENDED_EVENT } from "../../services/api";
-import { clearToken, getToken } from "../../services/session";
+import { apiRequest, SESSION_ENDED_EVENT, SUSPENDED_EVENT } from "../../services/api";
+import { clearToken, getToken, setToken } from "../../services/session";
+
+// Sign-ins last 14 days (Step 60). Once a day, someone using the app gets a
+// fresh one, so they're never logged out while active.
+const RENEW_AFTER_MS = 24 * 60 * 60 * 1000;
+
+function issuedAt(token) {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return (payload.iat || 0) * 1000;
+  } catch {
+    return 0;
+  }
+}
+
+async function renewIfOld() {
+  const token = getToken();
+  if (!token || Date.now() - issuedAt(token) < RENEW_AFTER_MS) return;
+  const remember = Boolean(localStorage.getItem("becoming_token"));
+  try {
+    const result = await apiRequest("/auth/refresh", { method: "POST" });
+    // Only if nobody signed out or in meanwhile.
+    if (getToken() === token) setToken(result.access_token, { remember });
+  } catch {
+    // Keep the current one; it still works until it runs out.
+  }
+}
 import { getCurrentUser } from "./authService";
 
 const AccountContext = createContext(null);
@@ -32,6 +58,7 @@ export function AccountProvider({ children }) {
     try {
       const data = await getCurrentUser();
       setUser(data);
+      renewIfOld();
       try {
         localStorage.setItem(SAVED_ME, JSON.stringify(data));
       } catch {

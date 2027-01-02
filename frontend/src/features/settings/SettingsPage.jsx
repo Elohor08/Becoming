@@ -9,7 +9,7 @@ import { getToken, setToken } from "../../services/session";
 import { useAccount } from "../auth/AccountContext";
 import { getBlocked, unblockPerson } from "../safety/safetyService";
 import { cancelEmailChange, requestEmailChange, resendEmailChange } from "../auth/authService";
-import { addBirthDate, changePassword, deleteAccount, downloadSpreadsheet, exportData, getSettings, saveSettings } from "./settingsService";
+import { addBirthDate, changePassword, deleteAccount, logoutEverywhere, downloadSpreadsheet, exportData, getSettings, saveSettings } from "./settingsService";
 
 /**
  * design/screens/07-timeline-profile-settings/Settings.html and SettingsM.html.
@@ -356,7 +356,23 @@ function AccountSection({ settings }) {
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteError, setDeleteError] = useState("");
   const [deleting, setDeleting] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const set = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  // Step 60: end every other sign-in (a lost phone, a shared computer).
+  async function leaveEverywhere() {
+    setLeaving(true);
+    try {
+      const remember = Boolean(localStorage.getItem("becoming_token")) || !getToken();
+      const result = await logoutEverywhere();
+      setToken(result.access_token, { remember });
+      toast.show("Done. Every other device has been logged out.");
+    } catch (err) {
+      toast.show(err.message || "That didn't work. Please try again.", { tone: "error" });
+    } finally {
+      setLeaving(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -414,6 +430,17 @@ function AccountSection({ settings }) {
           </Button>
         </div>
       </form>
+      <div className="flex flex-col gap-2 border-t border-divider pt-4">
+        <span className="text-sm font-semibold text-navy">Log out of all devices</span>
+        <p className="m-0 text-meta text-ink-2">
+          Signed in on a phone you lost, or a computer you shared? This logs out everywhere except here. We also email you when your account signs in on a new device.
+        </p>
+        <div>
+          <Button variant="secondary" size="sm" onClick={leaveEverywhere} disabled={leaving}>
+            {leaving ? "Logging out…" : "Log out of all devices"}
+          </Button>
+        </div>
+      </div>
       <div className="flex flex-col gap-2 border-t border-divider pt-4">
         <span className="text-sm font-semibold text-navy">Delete account</span>
         <p className="m-0 text-meta text-ink-2">

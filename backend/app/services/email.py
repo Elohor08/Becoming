@@ -166,6 +166,54 @@ async def send_guide_email(to: str, name: str) -> bool:
     return await send_email(to, "Welcome to Becoming: here's how to start", text, page)
 
 
+async def send_new_sign_in_email(to: str, name: str, device: str, when: str) -> bool:
+    """Step 60: the account signed in on a device we haven't seen before."""
+    reset = f"{settings.FRONTEND_URL}/forgot-password"
+    first = html.escape(name.split()[0]) if name else "there"
+    text = (
+        f"Hi {first},\n\nYour Becoming account was just signed in on {device} ({when}).\n\n"
+        "If this was you, there's nothing to do.\n\n"
+        f"If it wasn't you, reset your password now: {reset}\n"
+        "Then go to Settings → Account and choose \"Log out of all devices\"."
+    )
+    page = _layout(
+        "New sign-in to your account",
+        [
+            f"Hi {first},",
+            f"Your Becoming account was just signed in on <strong style=\"color:#14213D\">{html.escape(device)}</strong> ({html.escape(when)}).",
+            "If this was you, there's nothing to do.",
+            "If it wasn't you, reset your password now. Then go to Settings → Account and choose \"Log out of all devices\".",
+        ],
+        "Reset my password",
+        reset,
+        "We send this to keep your account safe. It isn't a marketing email.",
+    )
+    return await send_email(to, "New sign-in to your Becoming account", text, page)
+
+
+async def send_failed_logins_email(to: str, name: str) -> bool:
+    """Step 60: several wrong passwords in a short time."""
+    reset = f"{settings.FRONTEND_URL}/forgot-password"
+    first = html.escape(name.split()[0]) if name else "there"
+    text = (
+        f"Hi {first},\n\nSomeone tried to sign in to your Becoming account several times with the wrong password.\n\n"
+        "If it was you, you can ignore this. If not, your account is still safe, but choosing a new, stronger password is a good idea: "
+        f"{reset}"
+    )
+    page = _layout(
+        "Someone tried to sign in",
+        [
+            f"Hi {first},",
+            "Someone tried to sign in to your Becoming account several times with the wrong password.",
+            "If it was you, you can ignore this. If not, your account is still safe, but choosing a new, stronger password is a good idea.",
+        ],
+        "Choose a new password",
+        reset,
+        "We send this to keep your account safe. It isn't a marketing email.",
+    )
+    return await send_email(to, "Someone tried to sign in to your Becoming account", text, page)
+
+
 def mask(address: str) -> str:
     """a***@gmail.com: enough to recognise, not enough to copy."""
     local, _, domain = address.partition("@")

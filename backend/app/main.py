@@ -68,6 +68,9 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+from app.services.security import add_headers  # noqa: E402
+
+app.middleware("http")(add_headers)
 app.include_router(auth_router)
 app.include_router(onboarding_router)
 app.include_router(journeys_router)

@@ -130,7 +130,7 @@ function Hero({ data }) {
         <h1 id="showing-title" className="m-0 font-display text-[34px] font-extrabold leading-none tracking-[-0.035em] text-navy md:text-[52px]">
           {days}
         </h1>
-        <p className="m-0 hidden text-[17px] text-navy/85 md:block">{data.line}</p>
+        <p className="m-0 mt-1 hidden w-fit rounded-xl bg-white/80 px-3 py-1.5 text-[16px] font-medium text-navy backdrop-blur-sm md:block">{data.line}</p>
       </div>
     </section>
   );

@@ -20,7 +20,8 @@ class Settings:
     JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
     # 30 days, so "Keep me signed in" means it. Changing or resetting a
     # password still ends every session at once (token_version).
-    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24 * 30)))
+    # 14 days (Step 60); the app renews it each day someone uses it (/auth/refresh).
+    ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", str(60 * 24 * 14)))
 
     # Where links in emails point to (the React app).
     FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")

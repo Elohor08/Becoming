@@ -104,6 +104,15 @@ def outbox(monkeypatch):
         box.sent.append({"kind": "guide", "to": to})
 
     monkeypatch.setattr(auth, "send_guide_email", guide)
+
+    async def new_sign_in(to, name, device, when):
+        box.sent.append({"kind": "new_sign_in", "to": to, "device": device})
+
+    async def failed_logins(to, name):
+        box.sent.append({"kind": "failed_logins", "to": to})
+
+    monkeypatch.setattr(auth, "send_new_sign_in_email", new_sign_in)
+    monkeypatch.setattr(auth, "send_failed_logins_email", failed_logins)
     return box
 
 
@@ -122,6 +131,9 @@ def client(db, outbox, monkeypatch):
     monkeypatch.setattr(settings, "AI_API_KEY", None)
     rate_limit.reset_all()
     app = FastAPI()
+    from app.services.security import add_headers
+
+    app.middleware("http")(add_headers)
     app.include_router(auth.router)
     app.include_router(onboarding_router)
     for extra in (journeys_router, today_router, habits_router, tasks_router, journal_router, goals_router, milestones_router, identities_router, weekly_goals_router, month_notes_router, profile_router, timeline_router, settings_router, my_data_router, visits_router, vision_router, uploads_router, follows_router, posts_router, community_router, circles_router, comments_router, circle_admin_router, circle_activities_router, circle_events_router, plan_router, shares_router, push_router, search_router, invites_router, live_router, notifications_router, reports_router, messages_router, partners_router, challenges_router, ai_router, ai_memory_router, ai_assist_router, ai_reviews_router, jobs_router, unsubscribe_router, engagement_router, programmes_router, showing_up_router, admin_router, admin_communities_router, admin_roles_router, admin_reports_router, role_invites_router, admin_engagement_router, admin_comms_router, team_messages_router, admin_automations_router, admin_analytics_router):

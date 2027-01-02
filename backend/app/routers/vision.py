@@ -18,6 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.categories import CATEGORIES
+from app.vision_library import LIBRARY
 from app.deps import CurrentUser
 from app.services import media
 from app.services.days import Today, iso
@@ -48,6 +49,8 @@ class Item(BaseModel):
     size: Literal["sm", "md", "lg", "xl"] | None = None
     image_id: str | None = None
     scene: SCENES | None = None
+    # A picture from the Becoming library (Step 66), e.g. "sunrise-run".
+    library: str | None = Field(default=None, max_length=40)
     category: str | None = None
     journey_id: str | None = None
     achieved_on: str | None = None
@@ -69,6 +72,13 @@ class Item(BaseModel):
             raise ValueError("Choose one of the categories.")
         return value or None
 
+    @field_validator("library")
+    @classmethod
+    def known_picture(cls, value: str | None) -> str | None:
+        if value and value not in LIBRARY:
+            raise ValueError("Choose a picture from the library.")
+        return value or None
+
     @field_validator("achieved_on")
     @classmethod
     def valid_date(cls, value: str | None) -> str | None:
@@ -79,7 +89,7 @@ class Item(BaseModel):
     @model_validator(mode="after")
     def has_content(self):
         if self.kind == "image":
-            if not (self.image_id or self.scene):
+            if not (self.image_id or self.scene or self.library):
                 raise ValueError("A picture needs an image.")
         elif not self.text:
             raise ValueError("Write something for this item.")
@@ -131,7 +141,7 @@ class AchievedInput(BaseModel):
 
 def _item_out(item: dict) -> dict:
     return {
-        **{key: item.get(key) for key in ("id", "kind", "text", "detail", "colour", "size", "scene", "category", "achieved_on", "x", "y", "w", "h", "z")},
+        **{key: item.get(key) for key in ("id", "kind", "text", "detail", "colour", "size", "scene", "library", "category", "achieved_on", "x", "y", "w", "h", "z")},
         "image_id": str(item["image_id"]) if item.get("image_id") else None,
         "journey_id": str(item["journey_id"]) if item.get("journey_id") else None,
     }

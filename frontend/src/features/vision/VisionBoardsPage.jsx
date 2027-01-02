@@ -11,6 +11,7 @@ import { getSettings } from "../settings/settingsService";
 import { BoardImage } from "./BoardCanvas";
 import BoardDetailsDialog from "./BoardDetailsDialog";
 import { COLOURS } from "./boardLook";
+import { libraryUrl } from "./library";
 import { createBoard, listBoards } from "./visionService";
 
 /** design/screens/05-vision-boards/VisionBoards.html and VisionBoardsM.html */
@@ -34,7 +35,13 @@ function BoardThumb({ board }) {
             if (item.kind === "image") {
               return (
                 <span key={item.id} className={`overflow-hidden rounded-lg ${shape}`}>
-                  {item.scene ? <Landscape variant={item.scene} className="h-full" /> : <BoardImage imageId={item.image_id} size="thumb" className="h-full w-full" />}
+                  {item.scene ? (
+                    <Landscape variant={item.scene} className="h-full" />
+                  ) : item.library ? (
+                    <img src={libraryUrl(item.library)} alt="" className="block h-full w-full object-cover" />
+                  ) : (
+                    <BoardImage imageId={item.image_id} size="thumb" className="h-full w-full" />
+                  )}
                 </span>
               );
             }

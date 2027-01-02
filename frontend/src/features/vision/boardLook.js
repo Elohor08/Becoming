@@ -64,6 +64,7 @@ export function newItem(kind, items, fields = {}) {
     size: base.size ?? null,
     image_id: null,
     scene: null,
+    library: null,
     category: null,
     journey_id: null,
     achieved_on: null,

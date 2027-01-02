@@ -3,6 +3,7 @@ import { Check, Route } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import { BACKGROUNDS, BOARD_H, BOARD_W, COLOURS, TEXT_SIZES, portraitLayout } from "./boardLook";
 import { imageUrl } from "./visionService";
+import { libraryLabel, libraryUrl } from "./library";
 
 /** A private photo: fetched with the sign-in token, then shown. */
 export function BoardImage({ imageId, board, size = "full", alt = "", className = "" }) {
@@ -107,6 +108,8 @@ function ItemBody({ item, board, linked, imageBoard }) {
     <span className="absolute inset-0 overflow-hidden rounded-xl">
       {item.scene ? (
         <Landscape variant={item.scene} className="h-full" />
+      ) : item.library ? (
+        <img src={libraryUrl(item.library)} alt={item.detail || libraryLabel(item.library)} className="block h-full w-full object-cover" draggable={false} />
       ) : (
         <BoardImage imageId={item.image_id} board={imageBoard} alt={item.detail || ""} className="h-full w-full" />
       )}

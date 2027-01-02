@@ -186,3 +186,20 @@ def test_delete_account_removes_photos(client, verified_user, cloud):
     response = client.post("/api/settings/delete-account", json={"password": "password123"}, headers=h(verified_user))
     assert response.status_code == 204, response.text
     assert cloud["deleted"] == cloud["uploads"]
+
+
+def test_library_pictures(client, verified_user):
+    """Step 66: pictures from the Becoming library are named, not uploaded."""
+    import os
+
+    from app.vision_library import LIBRARY
+
+    board = new_board(client, verified_user)
+    saved = save(client, verified_user, board, [item("l1", kind="image", library="sunrise-run", detail="Run a half marathon")])
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["items"][0]["library"] == "sunrise-run"
+    assert save(client, verified_user, board, [item("l2", kind="image", library="not-a-picture")]).status_code == 422
+
+    # Every name on the list has a drawing the app can serve.
+    folder = os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "public", "library")
+    assert LIBRARY == {name[:-4] for name in os.listdir(folder) if name.endswith(".svg")}

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Trash2, Upload } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
-import { Dialog, Button, SegmentedControl, useToast } from "../../components/ui";
+import { Dialog, Button, Chip, SegmentedControl, useToast } from "../../components/ui";
+import { categoryLabel } from "../../lib/categories";
+import { LIBRARY, libraryUrl } from "./library";
 import { BoardImage } from "./BoardCanvas";
 import { deleteImage, listImages, uploadImage } from "./visionService";
 
 /**
  * design/screens/05-vision-boards/VisionAI.html (Upload and Library tabs) and
  * VisionUploadM.html. "Generate with AI" comes with Becoming AI.
- * The library is our own landscape illustrations.
+ * The library is our own illustrations (Step 66): the four landscapes and
+ * pictures for common dreams, drawn for Becoming. Nothing comes from an
+ * outside photo service, so nothing about you is sent anywhere.
  */
+const PICTURE_GROUPS = ["all", ...new Set(LIBRARY.map((p) => p.category))];
 const SCENES = [
   { key: "sunrise", label: "Sunrise" },
   { key: "day", label: "Day" },
@@ -17,7 +22,7 @@ const SCENES = [
   { key: "night", label: "Night" },
 ];
 
-export default function UploadPanel({ onAddImage, onAddScene, onDeleted, initialTab = "upload" }) {
+export default function UploadPanel({ onAddImage, onAddScene, onAddLibrary, onDeleted, initialTab = "upload" }) {
   const toast = useToast();
   const input = useRef(null);
   const [tab, setTab] = useState(initialTab);
@@ -25,6 +30,8 @@ export default function UploadPanel({ onAddImage, onAddScene, onDeleted, initial
   const [busy, setBusy] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [removing, setRemoving] = useState(null);
+  const [group, setGroup] = useState("all");
+  const pictures = group === "all" ? LIBRARY : LIBRARY.filter((p) => p.category === group);
 
   useEffect(() => {
     listImages()
@@ -133,7 +140,29 @@ export default function UploadPanel({ onAddImage, onAddScene, onDeleted, initial
         </>
       ) : (
         <div className="flex flex-col gap-2">
-          <span className="text-meta font-medium text-navy">Becoming landscapes</span>
+          {onAddLibrary && (
+            <>
+              <span className="text-meta font-medium text-navy">Pictures for your dreams</span>
+              <div className="-mx-0.5 flex flex-wrap gap-1.5">
+                {PICTURE_GROUPS.map((key) => (
+                  <Chip key={key} selected={group === key} onClick={() => setGroup(key)}>
+                    {key === "all" ? "All" : categoryLabel(key).split(" ")[0]}
+                  </Chip>
+                ))}
+              </div>
+              <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
+                {pictures.map((picture) => (
+                  <li key={picture.key}>
+                    <button type="button" onClick={() => onAddLibrary(picture.key)} className="block w-full overflow-hidden rounded-row text-left" aria-label={`Add the picture "${picture.label}"`}>
+                      <img src={libraryUrl(picture.key)} alt="" loading="lazy" className="block h-[86px] w-full object-cover" />
+                    </button>
+                    <span className="mt-1 block text-[11px] text-ink-3">{picture.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <span className="mt-2 text-meta font-medium text-navy">Becoming landscapes</span>
           <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
             {SCENES.map((scene) => (
               <li key={scene.key}>
@@ -143,7 +172,7 @@ export default function UploadPanel({ onAddImage, onAddScene, onDeleted, initial
               </li>
             ))}
           </ul>
-          <p className="m-0 text-xs text-ink-3">More pictures for the library are coming.</p>
+          <p className="m-0 text-xs text-ink-3">All drawn for Becoming. Free to use on any board.</p>
         </div>
       )}
 

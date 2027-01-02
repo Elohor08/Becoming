@@ -390,11 +390,12 @@ export default function VisionEditorPage() {
 
   const addImage = (imageId) => addItem("image", { image_id: imageId });
   const addScene = (scene) => addItem("image", { scene });
+  const addLibrary = (library) => addItem("image", { library });
   const dropImage = (imageId) => change((b) => ({ ...b, items: b.items.filter((i) => i.image_id !== imageId) }));
 
   const tools = [
     { kind: "aspiration", label: "Aspiration", icon: Route, action: () => setAdding("aspiration") },
-    { kind: "images", label: "Upload your images", icon: ImageIcon, action: () => setPanel("images") },
+    { kind: "images", label: "Add pictures", icon: ImageIcon, action: () => setPanel("images") },
     { kind: "text", label: "Text", icon: Type, action: () => setAdding("text") },
     { kind: "affirmation", label: "Affirmation", icon: Heart, action: () => setAdding("affirmation") },
     { kind: "quote", label: "Quote", icon: Quote, action: () => setAdding("quote") },
@@ -527,7 +528,7 @@ export default function VisionEditorPage() {
           <nav aria-label="Add to board" className="pb-safe grid grid-cols-4">
             {[
               ["Aspiration", Route, () => setAdding("aspiration")],
-              ["Upload", ImageIcon, () => setSheet("images")],
+              ["Pictures", ImageIcon, () => setSheet("images")],
               ["Text", Type, () => setSheet("text")],
               ["Layout", LayoutGrid, () => setSheet("layout")],
             ].map(([label, Icon, action]) => (
@@ -540,7 +541,7 @@ export default function VisionEditorPage() {
         </div>
 
         <Dialog open={Boolean(sheet)} onClose={() => setSheet(null)} title={sheetTitle ?? ""}>
-          {sheet === "images" && <UploadPanel onAddImage={addImage} onAddScene={addScene} onDeleted={dropImage} />}
+          {sheet === "images" && <UploadPanel onAddImage={addImage} onAddScene={addScene} onAddLibrary={addLibrary} onDeleted={dropImage} />}
           {sheet === "text" && (
             <div className="flex flex-col">
               {[
@@ -642,7 +643,7 @@ export default function VisionEditorPage() {
                   All tools
                 </button>
               </div>
-              <UploadPanel onAddImage={addImage} onAddScene={addScene} onDeleted={dropImage} />
+              <UploadPanel onAddImage={addImage} onAddScene={addScene} onAddLibrary={addLibrary} onDeleted={dropImage} />
             </div>
           ) : (
             <div className="flex flex-col gap-5">

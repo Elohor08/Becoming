@@ -24,7 +24,7 @@ from app.categories import CATEGORIES
 from app.deps import CurrentUser
 from app.routers.ai import ai_settings, burst, call_model, record_use, saved_out
 from app.routers.ai_assist import DISCLAIMER_RULES, _clean, _first_name, _ready
-from app.routers.habits import done_dates, range_counts, scheduled_on
+from app.routers.habits import done_dates, flexible, range_counts, scheduled_on
 from app.services.days import Today, iso, parse_day, today_in
 from app.services.owned import object_id
 
@@ -182,7 +182,7 @@ async def gather(db, user: dict, start: date, end: date, today: date, *, by_day:
 
     per_day = []
     if by_day:
-        daily = [h for h in habits if h.get("frequency") != "weekly"]
+        daily = [h for h in habits if not flexible(h)]
         for offset in range((end - start).days + 1):
             day = start + timedelta(days=offset)
             due = [h for h in daily if scheduled_on(h, day)]

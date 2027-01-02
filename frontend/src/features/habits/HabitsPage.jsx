@@ -324,7 +324,8 @@ export default function HabitsPage() {
             >
               Small steps, every day.
             </h1>
-            <p className="m-0 mt-3 hidden text-[15px] text-navy/80 md:block">
+            {/* On a soft light band: it sat on the dark wave and couldn't be read. */}
+            <p className="m-0 mt-3 hidden w-fit rounded-xl bg-white/80 px-3 py-1.5 text-[15px] font-medium text-navy backdrop-blur-sm md:block">
               Each habit is a step on one of your paths. Miss a day and the path
               is still there tomorrow.
             </p>

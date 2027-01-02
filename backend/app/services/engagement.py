@@ -81,9 +81,9 @@ def light_week(user: dict, today: date) -> bool:
 async def habit_days(db, owner_id, today: date, days: int = WINDOW) -> int:
     """Days in the last `days` on which every daily habit due that day was
     done (days with nothing due don't count)."""
-    from app.routers.habits import scheduled_on  # Avoids an import loop.
+    from app.routers.habits import flexible, scheduled_on  # Avoids an import loop.
 
-    habits = [h async for h in db.habits.find({"owner_id": owner_id, "archived": False}) if h.get("frequency") != "weekly"]
+    habits = [h async for h in db.habits.find({"owner_id": owner_id, "archived": False}) if not flexible(h)]
     if not habits:
         return 0
     first = today - timedelta(days=days - 1)

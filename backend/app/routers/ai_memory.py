@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
-from app.routers.habits import done_dates, scheduled_on
+from app.routers.habits import done_dates, flexible, scheduled_on
 from app.services.days import Today
 from app.services.owned import object_id
 from app.services.progress import progress_by_journey
@@ -186,7 +186,7 @@ async def _activity_items(db, user: dict, permissions: dict, today) -> dict[str,
         for habit in habits:
             due = sum(1 for n in range(14) if scheduled_on(habit, start + timedelta(days=n)))
             done = len(ticks.get(habit["_id"], set()))
-            if habit.get("frequency") == "weekly" or due < 5:
+            if flexible(habit) or due < 5:
                 continue
             rate = done / due
             if rate >= 0.6 and (best is None or rate > best[0]):

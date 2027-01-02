@@ -19,7 +19,7 @@ from fastapi import APIRouter, Query, Request
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
-from app.routers.habits import scheduled_on, week_start, weekly_target
+from app.routers.habits import flexible, period_of, scheduled_on, weekly_target
 from app.routers.uploads import evidence_out
 from app.services.days import Today, iso, today_in
 from app.services.owned import object_id
@@ -38,18 +38,18 @@ def streak_marks(habit: dict, ticks: set, today: date) -> list[tuple[str, int, s
     start = date.fromisoformat(habit.get("start_date") or iso(today))
     marks = []
     run = 0
-    if habit.get("frequency") == "weekly":
-        week = week_start(start)
-        while week <= today:
-            count = sum(1 for offset in range(7) if iso(week + timedelta(days=offset)) in ticks)
-            if count >= weekly_target(habit):
+    if flexible(habit):
+        unit = "months" if habit.get("frequency") == "monthly" else "weeks"
+        first, last = period_of(habit, start)
+        while first <= today:
+            inside = [key for key in ticks if iso(first) <= key <= iso(last)]
+            if len(inside) >= weekly_target(habit):
                 run += 1
                 if run in STREAK_MARKS:
-                    last = max(iso(week + timedelta(days=o)) for o in range(7) if iso(week + timedelta(days=o)) in ticks)
-                    marks.append((last, run, "weeks"))
-            elif week + timedelta(days=6) < today:
+                    marks.append((max(inside), run, unit))
+            elif last < today:
                 run = 0
-            week += timedelta(days=7)
+            first, last = period_of(habit, last + timedelta(days=1))
         return marks
     day = start
     while day <= today:
@@ -57,7 +57,7 @@ def streak_marks(habit: dict, ticks: set, today: date) -> list[tuple[str, int, s
             if iso(day) in ticks:
                 run += 1
                 if run in STREAK_MARKS:
-                    marks.append((iso(day), run, "days"))
+                    marks.append((iso(day), run, "months" if habit.get("frequency") == "monthly" else "days"))
             elif day < today:
                 run = 0
         day += timedelta(days=1)

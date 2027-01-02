@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Repeat } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Repeat } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Dialog, Skeleton, useToast } from "../../components/ui";
 import { categoryLabel } from "../../lib/categories";
 import { dayDate, longDate, shortDate } from "../../lib/dates";
 import CreateHabitDialog from "./CreateHabitDialog";
 import { CARD, PANEL } from "./HabitPanels";
-import { canTick, categoryColour, mondayOf, monthName, shiftMonth } from "./habitLook";
+import { canTick, categoryColour, mondayOf, monthName, ordinal, shiftMonth } from "./habitLook";
 import { archiveHabit, deleteHabit, getHabitStats, listJourneys, pauseHabit, tickHabit, untickHabit } from "./habitService";
 
 /**
@@ -24,6 +24,10 @@ function frequencyLabel(habit) {
   }
   if (habit.frequency === "weekly") return habit.times_per_week === 1 ? "Once a week" : `${habit.times_per_week} times a week`;
   if (habit.frequency === "interval") return `Every ${habit.every_days} days`;
+  if (habit.frequency === "monthly") {
+    if (habit.monthly_mode === "date") return `Monthly, on the ${ordinal(habit.month_day)}`;
+    return habit.times_per_month > 1 ? `${habit.times_per_month} times a month` : "Once a month";
+  }
   return "Every day";
 }
 
@@ -90,7 +94,7 @@ function Calendar({ stats, month, onMonth, busy, onToggle }) {
         ))}
         {stats.calendar.map(({ date, state }) => {
           const day = Number(date.slice(8));
-          const editable = canTick(date, stats.today) && state !== "off" && state !== "future";
+          const editable = canTick(date, stats.today) && state !== "future";
           const style =
             state === "done"
               ? { backgroundColor: colour, color: "#FFFFFF", border: 0 }
@@ -205,34 +209,7 @@ export default function HabitDetailsPage() {
   if (error) {
     return (
       <>
-        <PhoneBackBar
-        title="Habit"
-        fallback="/habits"
-        action={
-          <div className="relative">
-            <button
-              type="button"
-              aria-label="Habit options"
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={() => setMenuOpen((open) => !open)}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover"
-            >
-              <MoreHorizontal size={20} strokeWidth={1.8} aria-hidden="true" />
-            </button>
-            {menuOpen && (
-              <div role="menu" className="absolute right-1 top-11 z-30 w-40 rounded-row border border-edge bg-white p-1 shadow-[0_12px_32px_rgba(20,33,61,.12)]">
-                <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("edit"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-navy hover:bg-hover">
-                  Edit habit
-                </button>
-                <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("delete"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-danger hover:bg-hover">
-                  Delete habit
-                </button>
-              </div>
-            )}
-          </div>
-        }
-      />
+        <PhoneBackBar title="Habit" fallback="/habits" />
         <div className="mx-auto flex max-w-[1128px] flex-col items-start gap-3 p-4 md:px-6 md:pt-10">
           <h1 className="m-0 font-display text-2xl font-extrabold text-navy">{error.status === 404 ? "We couldn't find that habit" : "We couldn't load this habit"}</h1>
           <p className="m-0 text-[15px] text-ink-2">{error.status === 404 ? "It may have been deleted, or the link is wrong." : error.message}</p>
@@ -259,8 +236,12 @@ export default function HabitDetailsPage() {
   const currentMonth = month ?? stats.month;
   const journey = journeys.find((j) => j.id === stats.journey_id);
   const { streak } = stats;
-  const unitWord = (n) => (streak.unit === "weeks" ? (n === 1 ? "week" : "weeks") : n === 1 ? "day" : "days");
-  const todayButton = stats.done_today ? (
+  const unitWord = (n) => {
+    const unit = streak.unit === "weeks" ? "week" : streak.unit === "months" ? "month" : "day";
+    return n === 1 ? unit : `${unit}s`;
+  };
+  const ended = Boolean(stats.run?.finished);
+  const todayButton = ended ? null : stats.done_today ? (
     <Button variant="secondary" size="sm" onClick={() => toggleDay(stats.today, "done")} disabled={busy}>
       <Check size={15} strokeWidth={2.2} aria-hidden="true" />
       Done today
@@ -288,11 +269,40 @@ export default function HabitDetailsPage() {
       ),
     ],
     ["Started", stats.start_date ? longDate(stats.start_date) : "—"],
+    ["Ends", stats.end_date ? longDate(stats.end_date) : "No end date"],
   ];
 
   return (
     <>
-      <PhoneBackBar title="Habit" fallback="/habits" />
+      {/* Phone: Edit and Delete live in this menu (it was only on the error page before). */}
+      <PhoneBackBar
+        title="Habit"
+        fallback="/habits"
+        action={
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Habit options"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+              className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover"
+            >
+              <MoreHorizontal size={20} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <div role="menu" className="absolute right-1 top-11 z-30 w-40 rounded-row border border-edge bg-white p-1 shadow-[0_12px_32px_rgba(20,33,61,.12)]">
+                <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("edit"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-navy hover:bg-hover">
+                  Edit habit
+                </button>
+                <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("delete"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-danger hover:bg-hover">
+                  Delete habit
+                </button>
+              </div>
+            )}
+          </div>
+        }
+      />
       <div className="mx-auto flex max-w-[1128px] flex-col gap-3 pb-8 md:px-6 md:pb-14 md:pt-5">
         <nav aria-label="Breadcrumb" className="hidden items-center gap-1.5 text-meta text-ink-3 md:flex">
           <Link to="/home" className="text-ink-3">Home</Link>
@@ -308,6 +318,7 @@ export default function HabitDetailsPage() {
               <Repeat size={14} strokeWidth={1.7} aria-hidden="true" />
               Habit · {frequencyLabel(stats).toLowerCase()}
               {stats.paused && " · paused"}
+              {stats.run && !stats.run.finished && stats.run.day > 0 && ` · day ${stats.run.day} of ${stats.run.days}`}
             </span>
             <h1 className="m-0 font-display text-2xl font-bold tracking-[-0.02em] text-navy md:text-[26px]">{stats.title}</h1>
             {stats.description && <p className="m-0 text-sm text-ink-2">{stats.description}</p>}
@@ -329,14 +340,34 @@ export default function HabitDetailsPage() {
           <StatCard label="Longest streak" value={`${streak.longest} ${unitWord(streak.longest)}`} detail={streak.longest_month ? monthName(streak.longest_month).label : "Not yet"} />
           <StatCard label="Completion rate" value={stats.completion_rate === null ? "–" : `${stats.completion_rate}%`} detail="Last 30 days" />
           <StatCard
-            label="This week"
+            label={stats.this_week.period === "month" ? "This month" : "This week"}
             value={`${stats.this_week.done} / ${stats.this_week.scheduled}`}
             detail={stats.this_week.today_open ? "Today still open" : stats.done_today ? "Today done" : "Rest day today"}
           />
         </div>
 
-        <div className="px-4 md:hidden">
-          {stats.done_today ? (
+        {stats.run?.finished && (
+          <section aria-label="Habit finished" className="mx-4 flex flex-wrap items-center justify-between gap-3 rounded-dialog border border-[#CFE3D4] bg-[#EEF6F0] px-4 py-3.5 md:mx-0">
+            <p className="m-0 text-[15px] text-navy">
+              <strong>Finished on {longDate(stats.end_date)}.</strong> You did {stats.run.done} of {stats.run.due} {stats.run.due === 1 ? "time" : "times"}. Your ticks still count.
+            </p>
+            <span className="flex gap-2">
+              <Button size="sm" onClick={() => setDialog("edit")}>
+                Keep going
+              </Button>
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(() => archiveHabit(id), "Habit archived. Its ticks still count.", () => navigate("/habits", { replace: true }))}>
+                Archive
+              </Button>
+            </span>
+          </section>
+        )}
+
+        <div className="flex gap-2 px-4 md:hidden">
+          <Button variant="secondary" onClick={() => setDialog("edit")} className="flex-none px-5">
+            <Pencil size={15} strokeWidth={2} aria-hidden="true" />
+            Edit
+          </Button>
+          {ended ? null : stats.done_today ? (
             <Button variant="secondary" onClick={() => toggleDay(stats.today, "done")} disabled={busy} className="w-full">
               <Check size={16} strokeWidth={2.2} aria-hidden="true" />
               Done today
@@ -352,7 +383,7 @@ export default function HabitDetailsPage() {
         <div className="flex flex-col gap-3 md:flex-row md:items-start">
           <div className="flex min-w-0 flex-col gap-3 md:flex-[2_1_560px]">
             <Calendar stats={stats} month={currentMonth} onMonth={setMonth} busy={busy} onToggle={toggleDay} />
-            <WeeklyBars weeks={stats.weeks} target={stats.frequency === "weekly" ? stats.times_per_week : stats.frequency === "interval" ? Math.ceil(7 / stats.every_days) : 7} />
+            <WeeklyBars weeks={stats.weeks} target={stats.frequency === "weekly" ? stats.times_per_week : stats.frequency === "interval" ? Math.ceil(7 / stats.every_days) : stats.frequency === "monthly" ? 1 : 7} />
           </div>
           <aside className="flex min-w-0 flex-col gap-3 md:flex-[1_1_280px]">
             <section aria-labelledby="settings-title" className={`${PANEL} flex flex-col px-4 py-3.5`}>

@@ -259,3 +259,74 @@ def test_missed_yesterday_can_still_be_ticked_from_today(client, verified_user):
     # Tomorrow stays locked.
     tomorrow = iso(today() + timedelta(days=1))
     assert client.post(f"/api/habits/{daily['id']}/log", json={"date": tomorrow}, headers=h(verified_user)).status_code == 422
+
+
+def today_titles(client, auth):
+    return [s["title"] for s in client.get("/api/today", headers=h(auth)).json()["steps"] if s["kind"] == "habit"]
+
+
+def test_once_a_month_any_day_hides_once_done(client, verified_user):
+    habit = add_habit(client, verified_user, title="Deep clean", frequency="monthly")
+    assert habit["monthly_mode"] == "any" and habit["times_per_month"] == 1 and habit["month_day"] is None
+    assert today_titles(client, verified_user) == ["Deep clean"]
+    steps = client.get("/api/today", headers=h(verified_user)).json()["steps"]
+    assert steps[0]["subtitle"].startswith("0 of 1 this month")
+
+    client.post(f"/api/habits/{habit['id']}/log", json={}, headers=h(verified_user))
+    assert today_titles(client, verified_user) == ["Deep clean"]  # Still shows today, ticked.
+    stats = client.get(f"/api/habits/{habit['id']}/stats", headers=h(verified_user)).json()
+    assert stats["streak"]["unit"] == "months" and stats["streak"]["current"] == 1
+    assert stats["this_week"]["period"] == "month"
+    # A day without a tick isn't missed on its own.
+    start = iso(today().replace(day=1))
+    grid = client.get(f"/api/habits/grid?start={start}&end={iso(today())}", headers=h(verified_user)).json()
+    assert "missed" not in grid["habits"][0]["cells"]
+
+
+def test_two_times_a_month(client, db, verified_user):
+    habit = add_habit(client, verified_user, title="Call grandma", frequency="monthly", times_per_month=2)
+    client.post(f"/api/habits/{habit['id']}/log", json={}, headers=h(verified_user))
+    steps = client.get("/api/today", headers=h(verified_user)).json()["steps"]
+    assert steps[0]["subtitle"].startswith("1 of 2 this month")
+    assert client.post("/api/habits", json={"title": "Too many", "frequency": "monthly", "times_per_month": 4}, headers=h(verified_user)).status_code == 422
+
+
+def test_monthly_on_a_set_date(client, verified_user):
+    on_today = add_habit(client, verified_user, title="Pay tithe", frequency="monthly", monthly_mode="date", month_day=today().day)
+    other_day = 1 if today().day != 1 else 2
+    add_habit(client, verified_user, title="Budget review", frequency="monthly", monthly_mode="date", month_day=other_day)
+    assert today_titles(client, verified_user) == ["Pay tithe"]
+    assert on_today["times_per_month"] is None
+    assert client.post("/api/habits", json={"title": "No date", "frequency": "monthly", "monthly_mode": "date"}, headers=h(verified_user)).status_code == 422
+
+
+def test_set_date_falls_on_last_day_of_short_months():
+    from datetime import date
+
+    from app.routers.habits import scheduled_on
+
+    habit = {"frequency": "monthly", "monthly_mode": "date", "month_day": 31, "start_date": "2027-01-01"}
+    assert scheduled_on(habit, date(2027, 2, 28)) and not scheduled_on(habit, date(2027, 2, 27))
+    assert scheduled_on(habit, date(2027, 3, 31)) and not scheduled_on(habit, date(2027, 3, 30))
+
+
+def test_habit_can_end(client, verified_user):
+    start = today() - timedelta(days=3)
+    habit = add_habit(client, verified_user, title="21 day push", start_date=iso(start), end_date=iso(today() - timedelta(days=1)))
+    assert habit["end_date"] == iso(today() - timedelta(days=1))
+    assert today_titles(client, verified_user) == []
+    grid = client.get(f"/api/habits/grid?start={iso(start)}&end={iso(today())}", headers=h(verified_user)).json()
+    assert grid["habits"][0]["cells"][-1] == "off"  # Today is after the end.
+    bad = client.post("/api/habits", json={"title": "Backwards", "start_date": iso(today()), "end_date": iso(start)}, headers=h(verified_user))
+    assert bad.status_code == 422
+    # Editing the end date away brings it back.
+    client.put(f"/api/habits/{habit['id']}", json={"title": "21 day push", "start_date": iso(start), "end_date": None}, headers=h(verified_user))
+    assert today_titles(client, verified_user) == ["21 day push"]
+
+
+def test_ticking_before_the_start_moves_the_start_back(client, verified_user):
+    habit = add_habit(client, verified_user, title="Pray")
+    yesterday = iso(today() - timedelta(days=1))
+    assert client.post(f"/api/habits/{habit['id']}/log", json={"date": yesterday}, headers=h(verified_user)).status_code == 200
+    moved = client.get(f"/api/habits/{habit['id']}/stats", headers=h(verified_user)).json()
+    assert moved["start_date"] == yesterday

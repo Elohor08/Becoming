@@ -26,7 +26,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from pymongo.errors import DuplicateKeyError
 
-from app.routers.habits import scheduled_on
+from app.routers.habits import flexible, scheduled_on
 from app.services import automations, engagement, push
 from app.services import events as ev_service
 from app.services import rules as platform
@@ -118,7 +118,7 @@ async def _habits(m: Member) -> None:
     slots += [("pm", EVENING)] if when in ("both", "evening") else []
     habits = [
         h async for h in m.db.habits.find({"owner_id": m.user["_id"], "archived": False})
-        if h.get("frequency") != "weekly" and scheduled_on(h, m.today)
+        if not flexible(h) and scheduled_on(h, m.today)
     ]
     if not habits:
         return

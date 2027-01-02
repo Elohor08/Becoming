@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { shortDate } from "../../lib/dates";
 import HabitCell from "./HabitCells";
 import { DragHandle } from "./HabitOrder";
-import { WEEKDAY_LETTERS, canTick, categoryColour, percent, weeksOf } from "./habitLook";
+import { WEEKDAY_LETTERS, canTick, categoryColour, ordinal, percent, weeksOf } from "./habitLook";
 
 const CARD = "rounded-dialog border border-edge bg-white shadow-[0_6px_22px_rgba(20,33,61,.05)]";
 
@@ -249,7 +249,18 @@ export function HabitList({ grid }) {
               {habit.title}
             </span>
             <span className="text-xs text-ink-3">
-              {habit.frequency === "weekly" ? `${habit.times_per_week} times a week` : habit.frequency === "interval" ? `Every ${habit.every_days} days` : SCHEDULE[habit.frequency]}
+              {habit.frequency === "weekly"
+                ? `${habit.times_per_week} times a week`
+                : habit.frequency === "interval"
+                  ? `Every ${habit.every_days} days`
+                  : habit.frequency === "monthly"
+                    ? habit.monthly_mode === "date"
+                      ? `Monthly, on the ${ordinal(habit.month_day)}`
+                      : habit.times_per_month > 1
+                        ? `${habit.times_per_month} times a month`
+                        : "Once a month"
+                    : SCHEDULE[habit.frequency]}
+              {habit.end_date ? ` · Ends ${shortDate(habit.end_date)}` : ""}
               {habit.paused ? " · Paused" : ""}
             </span>
             <span className="text-meta text-ink-2">

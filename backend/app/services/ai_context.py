@@ -13,7 +13,7 @@ import asyncio
 from datetime import date, timedelta
 
 from app.categories import CATEGORIES
-from app.routers.habits import done_dates, scheduled_on
+from app.routers.habits import done_dates, flexible, scheduled_on
 from app.services.days import iso
 from app.services.progress import goal_status, progress_by_journey
 
@@ -123,11 +123,17 @@ async def build(db, user: dict, permissions: dict, today: date) -> Context:
             due = [start + timedelta(days=n) for n in range(14) if scheduled_on(habit, start + timedelta(days=n))]
             done = len(ticks.get(habit["_id"], set()))
             frequency = habit.get("frequency", "daily")
-            how = {"daily": "daily", "days": "on chosen days", "weekly": f"{habit.get('times_per_week') or 1} times a week", "interval": f"every {habit.get('every_days') or 2} days"}.get(frequency, frequency)
+            how = {
+                "daily": "daily",
+                "days": "on chosen days",
+                "weekly": f"{habit.get('times_per_week') or 1} times a week",
+                "interval": f"every {habit.get('every_days') or 2} days",
+                "monthly": f"monthly on day {habit.get('month_day')}" if habit.get("monthly_mode") == "date" else f"{habit.get('times_per_month') or 1} times a month",
+            }.get(frequency, frequency)
             line = f'Habit "{habit["title"]}", {how}'
             if habit.get("paused"):
                 line += ", paused"
-            elif frequency == "weekly":
+            elif flexible(habit):
                 line += f"; done {done} times in the last 14 days"
             else:
                 line += f"; done {min(done, len(due))} of {len(due)} scheduled days in the last 14 days"

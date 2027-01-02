@@ -25,7 +25,9 @@ export default function HabitCell({ habit, state, dateLabel, editable, busy, onT
   else look = { backgroundColor: "#FFFFFF", border: "1px solid #C9C8C4" };
 
   const label = `${habit.title}, ${dateLabel}: ${LABEL[state] ?? state}`;
-  const clickable = editable && state !== "future" && state !== "off";
+  // Grey (not due) days in the past week can be ticked too: an extra day, or
+  // a day before the start, which moves the start back (Step 59).
+  const clickable = editable && state !== "future";
   if (!clickable) {
     return <span role="img" aria-label={label} className={`inline-flex flex-none ${size}`} style={look} />;
   }

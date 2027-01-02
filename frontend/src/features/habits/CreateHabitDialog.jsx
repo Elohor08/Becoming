@@ -3,6 +3,7 @@ import { Button, Dialog, Input, SegmentedControl, Select } from "../../component
 import { CATEGORIES } from "../../lib/categories";
 import { localToday } from "../../lib/dates";
 import { createHabit, updateHabit } from "./habitService";
+import { ordinal } from "./habitLook";
 
 /**
  * design/screens/06-habits-tasks-journal/CreateHabit.html (dialog) and CreateHabitM.html (sheet).
@@ -14,7 +15,23 @@ const FREQUENCIES = [
   { value: "days", label: "Specific days" },
   { value: "weekly", label: "Weekly" },
   { value: "interval", label: "Custom" },
+  { value: "monthly", label: "Monthly" },
 ];
+
+/** Step 59: once, twice or three times a month on any days, or on one date. */
+const MONTHLY = [
+  { value: "any-1", label: "Once a month, any day" },
+  { value: "any-2", label: "2 times a month, any days" },
+  { value: "any-3", label: "3 times a month, any days" },
+  { value: "date", label: "On a set date each month" },
+];
+
+
+const utc = (iso) => Date.UTC(...iso.split("-").map((n, i) => Number(n) - (i === 1 ? 1 : 0)));
+const isoOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const addDays = (iso, n) => isoOf(utc(iso) + n * 86400000);
+const daysBetween = (from, to) => Math.round((utc(to) - utc(from)) / 86400000);
+const shortDay = (iso) => new Date(utc(iso)).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
 const EVERY = Array.from({ length: 29 }, (_, i) => i + 2);
 
@@ -64,7 +81,31 @@ const EMPTY = {
   every_days: 2,
   reminder: "",
   start_date: "",
+  monthly: "any-1",
+  month_day: 1,
+  // How long (Step 59): "none", "days" (a number of days) or "until" (a last day).
+  duration: "none",
+  duration_days: 30,
+  end_date: "",
 };
+
+/** The last day the habit runs, or null for no end. */
+function endDate(form) {
+  const start = form.start_date || localToday();
+  if (form.duration === "days") {
+    const count = Number(form.duration_days);
+    return count >= 1 ? addDays(start, Math.min(count, 3650) - 1) : null;
+  }
+  if (form.duration === "until") return form.end_date || null;
+  return null;
+}
+
+function runsNote(form) {
+  const start = form.start_date || localToday();
+  const end = endDate(form);
+  const count = daysBetween(start, end) + 1;
+  return `Runs ${count} ${count === 1 ? "day" : "days"}: ${shortDay(start)} to ${shortDay(end)}. After that it leaves Today; your ticks still count.`;
+}
 
 export default function CreateHabitDialog({ open, onClose, onCreated, journeys = [], habit = null }) {
   const [form, setForm] = useState(EMPTY);
@@ -85,8 +126,12 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
               every_days: habit.every_days ?? 2,
               reminder: habit.reminder ?? "",
               start_date: habit.start_date ?? "",
+              monthly: habit.monthly_mode === "date" ? "date" : `any-${habit.times_per_month ?? 1}`,
+              month_day: habit.month_day ?? 1,
+              duration: habit.end_date ? "until" : "none",
+              end_date: habit.end_date ?? "",
             }
-          : { ...EMPTY, start_date: localToday() }
+          : { ...EMPTY, start_date: localToday(), month_day: Number(localToday().slice(8)) }
       );
       setErrors({});
     }
@@ -114,12 +159,16 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
     const next = {};
     if (form.title.trim().length < 2) next.title = "Give your habit a name.";
     if (form.frequency === "days" && form.days.length === 0) next.days = "Pick at least one day.";
+    const end = endDate(form);
+    if (form.duration === "days" && !(Number(form.duration_days) >= 1 && Number(form.duration_days) <= 3650)) next.end = "Choose 1 to 3650 days.";
+    if (form.duration === "until" && !form.end_date) next.end = "Pick the last day.";
+    if (end && end < (form.start_date || localToday())) next.end = "The last day can't be before the start.";
     setErrors(next);
     if (next.title) {
       document.getElementById("habit-title")?.focus();
       return;
     }
-    if (next.days) return;
+    if (next.days || next.end) return;
 
     setSaving(true);
     try {
@@ -132,8 +181,12 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
         days: form.days,
         times_per_week: form.frequency === "weekly" ? Number(form.times_per_week) : null,
         every_days: form.frequency === "interval" ? Number(form.every_days) : null,
+        monthly_mode: form.frequency === "monthly" ? (form.monthly === "date" ? "date" : "any") : null,
+        times_per_month: form.frequency === "monthly" && form.monthly !== "date" ? Number(form.monthly.slice(4)) : null,
+        month_day: form.frequency === "monthly" && form.monthly === "date" ? Number(form.month_day) : null,
         reminder: form.reminder || null,
         start_date: form.start_date || null,
+        end_date: end,
       };
       const saved = habit ? await updateHabit(habit.id, fields) : await createHabit(fields);
       onCreated?.(saved);
@@ -173,10 +226,9 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
           value={form.description}
           onChange={set("description")}
           maxLength={280}
-          className="hidden md:flex"
         />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          <Select id="habit-category" label="Category" value={form.category} onChange={set("category")} className="hidden md:flex">
+          <Select id="habit-category" label="Category" value={form.category} onChange={set("category")}>
             <option value="">None</option>
             {CATEGORIES.map((category) => (
               <option key={category.key} value={category.key}>
@@ -201,7 +253,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
             options={FREQUENCIES}
             value={form.frequency}
             onChange={(frequency) => setForm((current) => ({ ...current, frequency }))}
-            className="self-start"
+            className="max-w-full flex-wrap self-start"
           />
           {form.frequency === "days" && (
             <>
@@ -257,6 +309,77 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
               </span>
             </>
           )}
+          {form.frequency === "monthly" && (
+            <>
+              <Select id="habit-monthly" label="When in the month" value={form.monthly} onChange={set("monthly")} className="mt-1.5 md:max-w-[60%]">
+                {MONTHLY.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label}
+                  </option>
+                ))}
+              </Select>
+              {form.monthly === "date" ? (
+                <>
+                  <Select id="habit-month-day" label="Date" value={form.month_day} onChange={set("month_day")} className="md:max-w-[60%]">
+                    {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                      <option key={day} value={day}>
+                        On the {ordinal(day)}
+                      </option>
+                    ))}
+                  </Select>
+                  <span className="text-xs text-ink-3">
+                    {Number(form.month_day) > 28 ? "In months without that date, it's on the last day. " : ""}Other days are never counted as missed.
+                  </span>
+                </>
+              ) : (
+                <span className="text-xs text-ink-3">It shows on Today until it's done for the month. It's only missed if the month ends without it.</span>
+              )}
+            </>
+          )}
+        </fieldset>
+
+        <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+          <legend className="pb-2 text-[13px] font-medium text-navy">How long?</legend>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <Select id="habit-duration" label="Runs for" value={form.duration} onChange={set("duration")}>
+              <option value="none">No end date</option>
+              <option value="days">A number of days</option>
+              <option value="until">Until a date</option>
+            </Select>
+            {form.duration === "days" && (
+              <Input
+                id="habit-duration-days"
+                label="Days"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={3650}
+                value={form.duration_days}
+                onChange={set("duration_days")}
+              />
+            )}
+            {form.duration === "until" && <Input id="habit-end" label="Last day" type="date" min={form.start_date || undefined} value={form.end_date} onChange={set("end_date")} />}
+          </div>
+          {form.duration === "days" && (
+            <div role="group" aria-label="Common lengths" className="flex flex-wrap gap-1.5">
+              {[7, 21, 30, 66, 90, 365].map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  aria-pressed={Number(form.duration_days) === count}
+                  onClick={() => setForm((current) => ({ ...current, duration_days: count }))}
+                  className={`h-9 rounded-full border px-3 text-[13px] font-semibold ${Number(form.duration_days) === count ? "border-navy bg-navy text-white" : "border-field bg-white text-navy hover:bg-hover"}`}
+                >
+                  {count} days
+                </button>
+              ))}
+            </div>
+          )}
+          {(errors.end || endDate(form)) && (
+            <span className={`text-xs ${errors.end ? "font-medium text-danger" : "text-ink-3"}`} role={errors.end ? "alert" : undefined}>
+              {errors.end ?? runsNote(form)}
+            </span>
+          )}
         </fieldset>
 
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -272,7 +395,7 @@ export default function CreateHabitDialog({ open, onClose, onCreated, journeys =
             <option value="">No reminder</option>
             <option value="on">Remind me at a time</option>
           </Select>
-          <Input id="habit-start" label="Start" type="date" value={form.start_date} onChange={set("start_date")} className="hidden md:flex" />
+          <Input id="habit-start" label="Start" type="date" value={form.start_date} onChange={set("start_date")} />
           {form.reminder && (
             <Input
               id="habit-reminder-time"

@@ -61,6 +61,12 @@ export function weeksOf(days) {
 }
 
 /** Ticks can be changed for the last 7 days, never ahead of today. */
+/** 1st, 2nd, 3rd, 4th … 31st (monthly habits, Step 59). */
+export function ordinal(n) {
+  const suffix = n % 100 >= 11 && n % 100 <= 13 ? "th" : { 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th";
+  return `${n}${suffix}`;
+}
+
 export function canTick(day, today) {
   if (day > today) return false;
   return (parseDay(today) - parseDay(day)) / 86400000 <= 7;

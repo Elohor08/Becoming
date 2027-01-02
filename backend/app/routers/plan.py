@@ -16,7 +16,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
 from app.deps import CurrentUser
-from app.routers.habits import done_dates, scheduled_on
+from app.routers.habits import done_dates, flexible, scheduled_on
 from app.routers.journeys import add_goal, schedule_label
 from app.services.activity import record
 from app.services.days import Today, iso
@@ -118,7 +118,7 @@ def _habit_card(h: dict) -> dict:
         "times_per_week": h.get("times_per_week"),
         "every_days": h.get("every_days"),
         "reminder": h.get("reminder"),
-        "schedule": schedule_label(h) if h.get("frequency") in ("days", "weekly", "interval") else "Every day",
+        "schedule": schedule_label(h) if h.get("frequency") in ("days", "weekly", "interval", "monthly") else "Every day",
     }
 
 
@@ -454,7 +454,8 @@ async def my_plan(user: CurrentUser, today: Today, request: Request):
     for j in focus:
         rows = []
         for h in [h for h in habits if str(h["journey_id"]) == j["id"]]:
-            if h.get("paused"):
+            # Monthly habits don't have a weekly number to hit.
+            if h.get("paused") or h.get("frequency") == "monthly":
                 continue
             target = _target(h)
             got = ticks.get(h["_id"], set())
@@ -464,7 +465,7 @@ async def my_plan(user: CurrentUser, today: Today, request: Request):
             rows.append(
                 {
                     "id": str(h["_id"]), "title": h["title"], "target": target, "count": count,
-                    "days": [{"date": iso(d), "done": iso(d) in got, "due": d <= today and h.get("frequency") != "weekly" and scheduled_on(h, d)} for d in week],
+                    "days": [{"date": iso(d), "done": iso(d) in got, "due": d <= today and not flexible(h) and scheduled_on(h, d)} for d in week],
                 }
             )
         groups.append({"journey_id": j["id"], "title": j["title"], "scene": j["scene"], "habits": rows})
@@ -538,6 +539,8 @@ def _scheduled(h: dict, start: date, end: date) -> int:
     days = (end - begin).days + 1
     if h.get("frequency") == "weekly":
         return max(1, round((h.get("times_per_week") or 1) * days / 7))
+    if flexible(h):  # N times a month, any days.
+        return max(1, round((h.get("times_per_month") or 1) * days / 30.4))
     return sum(1 for i in range(days) if scheduled_on({**h, "paused": False}, begin + timedelta(days=i)))
 
 

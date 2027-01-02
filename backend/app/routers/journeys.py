@@ -290,7 +290,17 @@ def schedule_label(habit: dict) -> str:
         return "Once a week" if times == 1 else f"{times} times a week"
     if frequency == "interval":
         return f"Every {habit.get('every_days') or 2} days"
+    if frequency == "monthly":
+        if habit.get("monthly_mode") == "date":
+            return f"Monthly, on the {ordinal(habit.get('month_day') or 1)}"
+        times = habit.get("times_per_month") or 1
+        return "Once a month" if times == 1 else f"{times} times a month"
     return "Daily"
+
+
+def ordinal(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)

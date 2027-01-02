@@ -13,7 +13,7 @@ from fastapi import APIRouter, Request
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
-from app.routers.habits import done_dates, in_order, scheduled_on, week_start
+from app.routers.habits import done_dates, flexible, in_order, period_of, period_target, scheduled_on, week_start
 from app.routers.journeys import journey_out
 from app.services.days import Today, iso, last_days, today_in
 from app.services.progress import progress_by_journey
@@ -60,11 +60,11 @@ async def habit_steps(db, user: dict, today: date, journeys: dict) -> tuple[list
     yesterday = today - timedelta(days=1)
     habits = [h for h in every if scheduled_on(h, today)]
     # Weekly habits can be done on any day, so a day without one isn't missed.
-    late = [h for h in every if h.get("frequency") != "weekly" and scheduled_on(h, yesterday)]
+    late = [h for h in every if not flexible(h) and scheduled_on(h, yesterday)]
     if not habits and not late:
         return [], []
     monday = week_start(today)
-    logs = await done_dates(db, [h["_id"] for h in every], min(monday, yesterday), today)
+    logs = await done_dates(db, [h["_id"] for h in every], min(monday, yesterday, today.replace(day=1)), today)
     missed = [
         {
             "kind": "habit",
@@ -79,15 +79,16 @@ async def habit_steps(db, user: dict, today: date, journeys: dict) -> tuple[list
     ]
     steps = []
     for habit in habits:
-        done_days = {d for d in logs.get(habit["_id"], set()) if d >= iso(monday)}
+        first, _ = period_of(habit, today)
+        done_days = {d for d in logs.get(habit["_id"], set()) if d >= iso(first)}
         done_today = iso(today) in done_days
         context = journeys.get(habit.get("journey_id")) or CATEGORIES.get(habit.get("category") or "", "Habit")
-        if habit.get("frequency") == "weekly":
-            target = habit.get("times_per_week") or 1
-            # Once the week's target is met, it stops showing (unless it was done today).
+        if flexible(habit):
+            target = period_target(habit)
+            # Once the week's (or month's) target is met, it stops showing (unless it was done today).
             if len(done_days) >= target and not done_today:
                 continue
-            context = f"{len(done_days)} of {target} this week · {context}"
+            context = f"{len(done_days)} of {target} this {'month' if habit.get('frequency') == 'monthly' else 'week'} · {context}"
         steps.append(
             {
                 "kind": "habit",

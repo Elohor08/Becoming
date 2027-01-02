@@ -35,3 +35,9 @@ export const SCENE_OPTIONS = [
   { value: "dusk", label: "Dusk" },
   { value: "night", label: "Night" },
 ];
+
+// Drafts (Step 65): a half-filled New journey form, saved to finish later.
+export const listDrafts = () => apiRequest("/api/journey-drafts");
+export const getDraft = (id) => apiRequest(`/api/journey-drafts/${id}`);
+export const saveDraft = (id, data) => (id ? apiRequest(`/api/journey-drafts/${id}`, json("PUT", { data })) : apiRequest("/api/journey-drafts", json("POST", { data })));
+export const deleteDraft = (id) => apiRequest(`/api/journey-drafts/${id}`, { method: "DELETE" });

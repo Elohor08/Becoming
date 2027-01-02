@@ -31,6 +31,7 @@ OWNED = [
     ("programmes", "owner_id"),
     ("badges", "owner_id"),
     ("journeys", "owner_id"),
+    ("journey_drafts", "owner_id"),
     ("goals", "owner_id"),
     ("milestones", "owner_id"),
     ("identities", "owner_id"),

@@ -46,6 +46,7 @@ async def create_indexes(db) -> None:
     await db.uploads.create_index([("owner_id", ASCENDING), ("purpose", ASCENDING)])
     await db.milestones.create_index("evidence_ids")
     await db.journeys.create_index("cover_upload_id", sparse=True)
+    await db.journey_drafts.create_index([("owner_id", ASCENDING), ("updated_at", DESCENDING)])
     await db.activity_events.create_index([("owner_id", ASCENDING), ("created_at", DESCENDING)])
     await db.activity_events.create_index([("goal_id", ASCENDING), ("created_at", DESCENDING)])
     await db.journal_entries.create_index([("owner_id", ASCENDING), ("kind", ASCENDING), ("date", ASCENDING)])

@@ -5,6 +5,7 @@ import Landscape from "../../components/brand/Landscape";
 import SunLogo from "../../components/brand/SunLogo";
 import { Button, EmptyState, LoadError, Skeleton } from "../../components/ui";
 import JourneyCard, { NewJourneyCard } from "./JourneyCard";
+import JourneyDrafts from "./JourneyDrafts";
 import { journeysShortSummary, journeysSummary } from "./journeyLabels";
 import { listJourneys } from "./journeyService";
 import { getPlanStatus } from "../plan/planService";
@@ -180,6 +181,8 @@ export default function JourneysPage() {
           <FilterChips journeys={all} filter={filter} onChange={setFilter} />
           <div className="hidden md:block">{searchInput}</div>
         </div>
+
+        <JourneyDrafts />
 
         {error && !journeys ? (
           <LoadError what="your journeys" onRetry={load} />

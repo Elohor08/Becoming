@@ -13,19 +13,22 @@ import {
   STATUS_OPTIONS,
   createIdentity,
   createJourney,
+  deleteDraft,
   deleteJourney,
+  getDraft,
   getJourney,
   listAspirations,
   listHabits,
   listIdentities,
+  saveDraft,
   updateJourney,
 } from "./journeyService";
 
 /**
  * Create a journey (CreateJourney.html / CreateJourneyM.html), and edit one
  * at /journeys/:id/edit. The cover is one of the four landscape scenes or an
- * uploaded picture. "Save as draft" is left out: status "Not started" does the
- * same job. "With Becoming AI" (?ai=1) opens the AI draft instead.
+ * uploaded picture. "Save as draft" (Step 65) keeps the form to finish later
+ * (?draft=<id> opens it again). "With Becoming AI" (?ai=1) opens the AI draft instead.
  */
 const EMPTY = {
   title: "",
@@ -224,8 +227,39 @@ function JourneyForm() {
   const [newIdentity, setNewIdentity] = useState(null); // null, or the title being typed
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(!editing);
+  const [draftId, setDraftId] = useState(editing ? null : params.get("draft"));
+  const [loaded, setLoaded] = useState(!editing && !params.get("draft"));
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    if (editing || !draftId || loaded) return;
+    getDraft(draftId)
+      .then(({ data }) => {
+        const { goals: savedGoals, habit_ids: savedHabits, ...fields } = data || {};
+        setForm((current) => ({ ...current, ...fields }));
+        if (Array.isArray(savedGoals)) setGoals(savedGoals.map((goal, index) => ({ key: Date.now() + index, title: goal.title ?? "", milestones: goal.milestones?.length ? goal.milestones : [""] })));
+        if (Array.isArray(savedHabits)) setHabitIds(savedHabits);
+        setLoaded(true);
+      })
+      .catch((err) => {
+        setDraftId(null);
+        setLoaded(true);
+        toast.show(err.status === 404 ? "That draft was deleted. You're starting fresh." : err.message, { tone: "error" });
+      });
+  }, [editing, draftId, loaded, toast]);
+
+  async function keepDraft() {
+    setSaving(true);
+    try {
+      const data = { ...form, goals: goals.map(({ title, milestones }) => ({ title, milestones })), habit_ids: habitIds };
+      await saveDraft(draftId, data);
+      toast.show("Draft saved. Find it on your Journeys page.");
+      navigate("/journeys", { replace: true });
+    } catch (err) {
+      setErrors({ form: err.message });
+      setSaving(false);
+    }
+  }
 
   useEffect(() => {
     listIdentities().then(setIdentities).catch(() => {});
@@ -343,6 +377,7 @@ function JourneyForm() {
             .map((goal) => ({ title: goal.title, milestones: goal.milestones.filter((m) => m.trim()).map((title) => ({ title })) })),
           habit_ids: habitIds,
         });
+        if (draftId) deleteDraft(draftId).catch(() => {}); // It's a journey now.
         toast.show("Journey created. The path is yours.");
         navigate(`/journeys/${journey.id}`, { replace: true });
       }
@@ -625,6 +660,11 @@ function JourneyForm() {
           <Button to={cancelTo} variant="ghost" size="sm" className="max-md:flex-1">
             Cancel
           </Button>
+          {!editing && (
+            <Button type="button" variant="secondary" size="sm" onClick={keepDraft} disabled={saving || !loaded} className="max-md:!h-11 max-md:flex-1">
+              {draftId ? "Update draft" : "Save as draft"}
+            </Button>
+          )}
           <Button type="submit" size="sm" disabled={saving || !loaded} className="max-md:!h-11 max-md:flex-[2]">
             {saving ? "Saving…" : editing ? "Save changes" : "Create journey"}
           </Button>

@@ -11,6 +11,7 @@ from app.routers.habits import router as habits_router
 from app.routers.identities import router as identities_router
 from app.routers.journal import router as journal_router
 from app.routers.journeys import router as journeys_router
+from app.routers.journey_drafts import router as journey_drafts_router
 from app.routers.milestones import router as milestones_router
 from app.routers.onboarding import router as onboarding_router
 from app.routers.tasks import router as tasks_router
@@ -74,6 +75,7 @@ app.middleware("http")(add_headers)
 app.include_router(auth_router)
 app.include_router(onboarding_router)
 app.include_router(journeys_router)
+app.include_router(journey_drafts_router)
 app.include_router(today_router)
 app.include_router(habits_router)
 app.include_router(tasks_router)

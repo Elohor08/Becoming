@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
-import { Mail } from "lucide-react";
+import { Mail, PenLine } from "lucide-react";
 import { Button, Dialog, useToast } from "../../components/ui";
 import { CARD } from "./adminParts";
+import AdminGuideLetter from "./AdminGuideLetter";
 import { getGuideEmail, sendGuideEmail } from "./adminService";
 
 /**
  * Step 62: the "How to use Becoming" email goes to new members when they
  * confirm their email (Step 54). Members who confirmed before that never got
- * it: this sends it to them once.
+ * it: this sends it to them once. Step 67: the wording can be edited first.
  */
 export default function AdminGuideEmail() {
   const toast = useToast();
   const [info, setInfo] = useState(null);
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [sending, setSending] = useState(false);
 
   const load = useCallback(() => {
@@ -46,21 +48,34 @@ export default function AdminGuideEmail() {
       <span className="flex h-11 w-11 flex-none items-center justify-center rounded-2xl bg-[#FBE3D3] text-coral" aria-hidden="true">
         <Mail size={20} strokeWidth={1.8} />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-[200px] flex-1 flex-col gap-0.5">
         <h2 id="guide-email-title" className="m-0 text-base font-bold text-navy">
           {info.waiting === 1 ? "1 member" : `${info.waiting.toLocaleString()} members`} never got the &ldquo;How to use Becoming&rdquo; email
         </h2>
         <p className="m-0 text-meta text-ink-2">They confirmed their email before it existed. New members get it automatically.</p>
       </div>
-      <Button size="sm" onClick={() => setAsking(true)}>
-        Send it to them
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+          <PenLine size={15} strokeWidth={1.8} aria-hidden="true" className="mr-1.5" />
+          Edit email
+        </Button>
+        <Button size="sm" onClick={() => setAsking(true)}>
+          Send it to them
+        </Button>
+      </div>
+      <AdminGuideLetter
+        open={editing}
+        onClose={() => setEditing(false)}
+        letter={info.letter}
+        original={info.original}
+        onSaved={(letter) => setInfo((current) => ({ ...current, letter }))}
+      />
       <Dialog
         open={asking}
         onClose={() => setAsking(false)}
         size="sm"
         title="Send the guide email?"
-        description={`${count.toLocaleString()} ${count === 1 ? "member" : "members"} will get “Welcome to Becoming: here's how to start”, once.${info.waiting > info.batch ? ` The rest can get it tomorrow: the free email plan sends about ${info.batch} a day.` : ""} This can't be undone.`}
+        description={`${count.toLocaleString()} ${count === 1 ? "member" : "members"} will get “${info.letter.subject.replaceAll("{name}", "[first name]")}”, once.${info.waiting > info.batch ? ` The rest can get it tomorrow: the free email plan sends about ${info.batch} a day.` : ""} This can't be undone.`}
         footer={
           <>
             <Button variant="secondary" size="sm" onClick={() => setAsking(false)}>
@@ -72,6 +87,18 @@ export default function AdminGuideEmail() {
           </>
         }
       >
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mb-2 -ml-2"
+          onClick={() => {
+            setAsking(false);
+            setEditing(true);
+          }}
+        >
+          <PenLine size={15} strokeWidth={1.8} aria-hidden="true" className="mr-1.5" />
+          Check or edit the wording first
+        </Button>
         {info.sample.length > 0 && (
           <p className="m-0 text-meta text-ink-3">
             For example: {info.sample.join(", ")}

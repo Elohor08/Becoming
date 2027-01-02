@@ -3,6 +3,7 @@ log when no provider is set up."""
 
 import html
 import logging
+import re
 
 import httpx
 
@@ -164,6 +165,52 @@ async def send_guide_email(to: str, name: str) -> bool:
         "One small step a day is enough. We're glad you're here.",
     )
     return await send_email(to, "Welcome to Becoming: here's how to start", text, page)
+
+
+# Step 67: the guide for members who joined before Step 54. Admins can
+# reword it in Admin -> Engagement; this is the wording until they do.
+EARLIER_GUIDE = {
+    "subject": "A quick guide to getting the most out of Becoming",
+    "heading": "Getting the most out of Becoming",
+    "message": "Hi {name},\n\nThanks for being one of the first people on Becoming. Here's a quick guide to getting the most out of it, in five small steps:\n\n"
+    + "\n\n".join(f"{i}. {title}. {about}" for i, (title, about) in enumerate(GUIDE_STEPS, 1))
+    + "\n\nOne small step a day is enough. We're glad you're here.",
+}
+NUMBERED = re.compile(r"^(\d{1,2}\.\s[^.\n]{1,80}\.)(.*)$", re.S)
+
+
+def guide_letter(name: str, letter: dict) -> tuple[str, str, str]:
+    """Subject, plain text and email page for an edited guide. The message is
+    plain words: a blank line starts a new paragraph and {name} becomes the
+    member's first name. "1. Title." at the start of a paragraph is bolded."""
+    first = name.split()[0] if name and name.strip() else "there"
+    guide = f"{settings.FRONTEND_URL}/guide"
+    start = f"{settings.FRONTEND_URL}/journeys/new"
+    words = letter["message"].replace("\r\n", "\n").replace("{name}", first)
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", words) if b.strip()]
+    paragraphs = []
+    for block in blocks:
+        found = NUMBERED.match(block)
+        if found:
+            lead, rest = found.groups()
+            safe = f'<strong style="color:#14213D">{html.escape(lead)}</strong>{html.escape(rest)}'
+        else:
+            safe = html.escape(block)
+        paragraphs.append(safe.replace("\n", "<br>"))
+    text = "\n\n".join(blocks) + f"\n\nRead the full guide: {guide}\nStart a journey: {start}"
+    page = _layout(
+        html.escape(letter["heading"]),
+        paragraphs,
+        "Read the full guide",
+        guide,
+        f'Ready now? <a href="{html.escape(start)}" style="color:#E8553A;font-weight:600">Start a journey</a>.',
+    )
+    return letter["subject"].replace("{name}", first), text, page
+
+
+async def send_earlier_guide_email(to: str, name: str, letter: dict) -> bool:
+    subject, text, page = guide_letter(name, letter)
+    return await send_email(to, subject, text, page)
 
 
 async def send_new_sign_in_email(to: str, name: str, device: str, when: str) -> bool:

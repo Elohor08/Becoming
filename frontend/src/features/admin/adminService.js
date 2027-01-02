@@ -139,3 +139,6 @@ export const getAnalytics = (params) => adminRequest(`/api/admin/analytics${quer
 export const getInsights = () => adminRequest("/api/admin/insights");
 export const refreshInsights = () => post("/api/admin/insights/refresh");
 export const dismissInsight = (id) => post(`/api/admin/insights/${id}/dismiss`);
+export const saveGuideLetter = (letter) => put("/api/admin/engagement/guide-email/letter", letter);
+export const resetGuideLetter = () => adminRequest("/api/admin/engagement/guide-email/letter", { method: "DELETE" });
+export const previewGuideLetter = (letter) => post("/api/admin/engagement/guide-email/preview", letter);

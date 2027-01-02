@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.services import admin_access as access
 from app.services import audiences
@@ -211,20 +211,86 @@ async def guide_email_waiting(request: Request, user: access.Engagement):
     (Step 54) and never got it."""
     from app.services.email import mask
 
-    waiting = await _guide_waiting(request.app.state.db)
-    return {"waiting": len(waiting), "batch": GUIDE_BATCH, "sample": [mask(u["email"]) for u in waiting[:5]]}
+    db = request.app.state.db
+    waiting = await _guide_waiting(db)
+    return {
+        "waiting": len(waiting),
+        "batch": GUIDE_BATCH,
+        "sample": [mask(u["email"]) for u in waiting[:5]],
+        "letter": await _guide_letter(db),
+        "original": _original_letter(),
+    }
+
+
+# Step 67: admins can reword the email before sending it.
+GUIDE_LETTER_ID = "guide_earlier"
+
+
+def _original_letter() -> dict:
+    from app.services.email import EARLIER_GUIDE
+
+    return dict(EARLIER_GUIDE)
+
+
+async def _guide_letter(db) -> dict:
+    saved = await db.email_templates.find_one({"_id": GUIDE_LETTER_ID})
+    if not saved:
+        return _original_letter()
+    return {"subject": saved["subject"], "heading": saved["heading"], "message": saved["message"], "updated_at": saved.get("updated_at")}
+
+
+class GuideLetter(BaseModel):
+    subject: str = Field(min_length=1, max_length=150)
+    heading: str = Field(min_length=1, max_length=120)
+    message: str = Field(min_length=1, max_length=5000)
+
+    @field_validator("subject", "heading", "message")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This can't be empty.")
+        return value
+
+
+@router.put("/guide-email/letter")
+async def save_guide_letter(data: GuideLetter, request: Request, user: access.Engagement):
+    from app.services import audit
+
+    db = request.app.state.db
+    fields = {**data.model_dump(), "updated_at": _now(), "updated_by": user["_id"]}
+    await db.email_templates.update_one({"_id": GUIDE_LETTER_ID}, {"$set": fields}, upsert=True)
+    await audit.record(db, user, user["admin_role"], "Edited the How to use Becoming email", target_type="Email", target_label=data.subject)
+    return await _guide_letter(db)
+
+
+@router.delete("/guide-email/letter")
+async def reset_guide_letter(request: Request, user: access.Engagement):
+    """Back to the original wording."""
+    db = request.app.state.db
+    await db.email_templates.delete_one({"_id": GUIDE_LETTER_ID})
+    return await _guide_letter(db)
+
+
+@router.post("/guide-email/preview")
+async def preview_guide_letter(data: GuideLetter, user: access.Engagement):
+    """What a member sees, using the admin's own first name."""
+    from app.services.email import guide_letter
+
+    subject, text, page = guide_letter(user.get("name") or "", data.model_dump())
+    return {"subject": subject, "html": page, "text": text}
 
 
 class GuideSend(BaseModel):
     confirm: bool
 
 
-async def _send_guides(db, people: list[dict]) -> None:
-    from app import auth  # Tests swap auth.send_guide_email for a fake.
+async def _send_guides(db, people: list[dict], letter: dict) -> None:
+    from app.services import email as mail  # Tests swap this for a fake.
 
     for person in people:
         try:
-            await auth.send_guide_email(person["email"], person.get("name") or "")
+            await mail.send_earlier_guide_email(person["email"], person.get("name") or "", letter)
         except Exception:  # noqa: BLE001  One failed address mustn't stop the rest.
             await db.users.update_one({"_id": person["_id"]}, {"$set": {"guide_emailed": False}})
         await asyncio.sleep(0.2)
@@ -245,7 +311,9 @@ async def send_guide_email_to_earlier(data: GuideSend, request: Request, backgro
         if result.modified_count:
             claimed.append(person)
     if claimed:
-        background.add_task(_send_guides, db, claimed)
+        letter = await _guide_letter(db)
+        letter.pop("updated_at", None)
+        background.add_task(_send_guides, db, claimed, letter)
         await audit.record(db, user, user["admin_role"], "Sent the How to use Becoming email", target_type="Email", target_label=f"{len(claimed)} members")
     left = len(await _guide_waiting(db))
     return {"sending": len(claimed), "left": left}

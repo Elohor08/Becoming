@@ -106,6 +106,13 @@ def outbox(monkeypatch):
 
     monkeypatch.setattr(auth, "send_guide_email", guide)
 
+    from app.services import email as mail
+
+    async def earlier_guide(to, name, letter):
+        box.sent.append({"kind": "guide", "to": to, "subject": letter["subject"], "message": letter["message"]})
+
+    monkeypatch.setattr(mail, "send_earlier_guide_email", earlier_guide)
+
     async def new_sign_in(to, name, device, when):
         box.sent.append({"kind": "new_sign_in", "to": to, "device": device})
 

@@ -19,6 +19,7 @@ from app.deps import CurrentUser
 from app.services.share_links import forget_shares
 from app.services.activity import record
 from app.services.days import Today, iso
+from app.routers.habits import in_order
 from app.routers.uploads import evidence_out, owned_upload, remove_evidence_of, remove_upload_id
 from app.services.owned import get_owned
 from app.services.progress import goal_status, ordered, progress_by_journey, stops_for, summary
@@ -330,7 +331,7 @@ async def journey_details(journey_id: str, user: CurrentUser, today: Today, requ
 
     week_ago = iso(today - timedelta(days=6))
     habits = []
-    async for habit in db.habits.find({"owner_id": user["_id"], "journey_id": journey["_id"], "archived": False}).sort("created_at", 1):
+    for habit in in_order([h async for h in db.habits.find({"owner_id": user["_id"], "journey_id": journey["_id"], "archived": False})]):
         done = await db.habit_logs.count_documents({"habit_id": habit["_id"], "date": {"$gte": week_ago, "$lte": iso(today)}})
         habits.append({"id": str(habit["_id"]), "title": habit["title"], "schedule": schedule_label(habit), "done_last_7_days": done})
 

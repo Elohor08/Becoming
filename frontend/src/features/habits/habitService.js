@@ -9,6 +9,8 @@ export const pauseHabit = (id, paused) => apiRequest(`/api/habits/${id}/pause`, 
 export const archiveHabit = (id) => apiRequest(`/api/habits/${id}`, { method: "DELETE" });
 export const deleteHabit = (id) => apiRequest(`/api/habits/${id}?permanent=true`, { method: "DELETE" });
 
+export const saveHabitOrder = (ids) => apiRequest("/api/habits/order", json("PUT", { ids }));
+
 export const getHabitGrid = (start, end) => apiRequest(`/api/habits/grid?start=${start}&end=${end}`);
 export const getHabitStats = (id, month) => apiRequest(`/api/habits/${id}/stats${month ? `?month=${month}` : ""}`);
 

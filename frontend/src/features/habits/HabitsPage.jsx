@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ArrowUpDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import Landscape from "../../components/brand/Landscape";
 import { useCreate } from "../../components/layout/CreateMenu";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
@@ -13,6 +13,8 @@ import useIsDesktop from "../../lib/useIsDesktop";
 import { markTicked } from "../../lib/install";
 import { isOffline, queueTick, settledTick, SYNCED_EVENT } from "../../lib/offline";
 import { HabitList, MonthGrid, WeekGrid } from "./HabitGrids";
+import { RearrangeDialog, useDragOrder } from "./HabitOrder";
+import { saveHabitOrder } from "./habitService";
 import {
   CARD,
   Consistency,
@@ -220,6 +222,31 @@ export default function HabitsPage() {
     }
   }
 
+  // Step 57: drag the ⋮⋮ grip to rearrange; a tap on it opens the arrows list.
+  const [rearranging, setRearranging] = useState(false);
+  function showOrder(ids) {
+    setGrid((current) => {
+      const byId = Object.fromEntries(current.habits.map((h) => [h.id, h]));
+      return { ...current, habits: ids.map((id) => byId[id]).filter(Boolean) };
+    });
+  }
+  async function keepOrder(ids) {
+    try {
+      await saveHabitOrder(ids);
+    } catch (err) {
+      toast.show(err.message || "The new order didn't save. Please try again.", { tone: "error" });
+      load();
+    }
+  }
+  const order = useDragOrder({
+    group: "habit-table",
+    ids: grid?.habits.map((h) => h.id) ?? [],
+    onMove: showOrder,
+    onDrop: keepOrder,
+    onTap: () => setRearranging(true),
+  });
+  const canRearrange = grid && grid.habits.length > 1;
+
   const newHabit = (
     <Button size="sm" onClick={() => openCreate("habit")} className="!h-9">
       <Plus size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -234,6 +261,16 @@ export default function HabitsPage() {
         fallback="/home"
         action={
           <span className="flex">
+            {canRearrange && (
+              <button
+                type="button"
+                aria-label="Rearrange habits"
+                onClick={() => setRearranging(true)}
+                className="flex h-11 w-11 items-center justify-center rounded-full text-navy hover:bg-hover"
+              >
+                <ArrowUpDown size={19} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               aria-label="Suggest habits with Becoming AI"
@@ -329,6 +366,12 @@ export default function HabitsPage() {
               <CompanionIcon size={14} strokeWidth={2} />
               Suggest habits
             </Button>
+            {canRearrange && (
+              <Button variant="secondary" size="sm" onClick={() => setRearranging(true)} className="!h-9">
+                <ArrowUpDown size={14} strokeWidth={2.2} aria-hidden="true" />
+                Rearrange
+              </Button>
+            )}
             {newHabit}
           </div>
         </div>
@@ -424,6 +467,7 @@ export default function HabitsPage() {
                     weekNumber={chosenWeek.week}
                     busyKey={busyKey}
                     onToggle={toggle}
+                    order={canRearrange ? order : null}
                     className={`${PANEL} pb-1`}
                   />
                 )}
@@ -465,7 +509,7 @@ export default function HabitsPage() {
                   />
                 </div>
                 {view === "Month" && (
-                  <MonthGrid grid={grid} busyKey={busyKey} onToggle={toggle} />
+                  <MonthGrid grid={grid} busyKey={busyKey} onToggle={toggle} order={canRearrange ? order : null} />
                 )}
                 {view === "Week" && chosenWeek && (
                   <div className={`${CARD} flex flex-col gap-2 pb-2`}>
@@ -505,6 +549,7 @@ export default function HabitsPage() {
                       weekNumber={chosenWeek.week}
                       busyKey={busyKey}
                       onToggle={toggle}
+                      order={canRearrange ? order : null}
                     />
                   </div>
                 )}
@@ -533,6 +578,7 @@ export default function HabitsPage() {
           </>
         )}
       </div>
+      <RearrangeDialog open={rearranging} onClose={() => setRearranging(false)} habits={grid?.habits ?? []} onSaved={showOrder} />
       <SuggestPanel open={suggesting} onClose={() => setSuggesting(false)} journeys={journeys ?? []} only="habits" onSaved={load} />
     </>
   );

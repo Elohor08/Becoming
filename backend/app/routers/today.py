@@ -7,13 +7,13 @@ calendar month; no streaks to lose.
 """
 
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Request
 
 from app.categories import CATEGORIES
 from app.deps import CurrentUser
-from app.routers.habits import done_dates, scheduled_on, week_start
+from app.routers.habits import done_dates, in_order, scheduled_on, week_start
 from app.routers.journeys import journey_out
 from app.services.days import Today, iso, last_days, today_in
 from app.services.progress import progress_by_journey
@@ -53,16 +53,33 @@ def missed_note(missed: list[date]) -> str:
     return f"Missed {len(missed)} days. The path doesn't mind."
 
 
-async def habit_steps(db, user: dict, today: date, journeys: dict) -> list[dict]:
-    habits = [h async for h in db.habits.find({"owner_id": user["_id"], "archived": False}).sort("created_at", 1)]
-    habits = [h for h in habits if scheduled_on(h, today)]
-    if not habits:
-        return []
+async def habit_steps(db, user: dict, today: date, journeys: dict) -> tuple[list[dict], list[dict]]:
+    """Today's habits, and the ones due yesterday that weren't ticked (Step 57):
+    they can still be ticked for yesterday from the Today page."""
+    every = in_order([h async for h in db.habits.find({"owner_id": user["_id"], "archived": False})])
+    yesterday = today - timedelta(days=1)
+    habits = [h for h in every if scheduled_on(h, today)]
+    # Weekly habits can be done on any day, so a day without one isn't missed.
+    late = [h for h in every if h.get("frequency") != "weekly" and scheduled_on(h, yesterday)]
+    if not habits and not late:
+        return [], []
     monday = week_start(today)
-    logs = await done_dates(db, [h["_id"] for h in habits], monday, today)
+    logs = await done_dates(db, [h["_id"] for h in every], min(monday, yesterday), today)
+    missed = [
+        {
+            "kind": "habit",
+            "id": str(h["_id"]),
+            "title": h["title"],
+            "subtitle": journeys.get(h.get("journey_id")) or CATEGORIES.get(h.get("category") or "", "Habit"),
+            "category": h.get("category"),
+            "done": False,
+        }
+        for h in late
+        if iso(yesterday) not in logs.get(h["_id"], set())
+    ]
     steps = []
     for habit in habits:
-        done_days = logs.get(habit["_id"], set())
+        done_days = {d for d in logs.get(habit["_id"], set()) if d >= iso(monday)}
         done_today = iso(today) in done_days
         context = journeys.get(habit.get("journey_id")) or CATEGORIES.get(habit.get("category") or "", "Habit")
         if habit.get("frequency") == "weekly":
@@ -81,7 +98,7 @@ async def habit_steps(db, user: dict, today: date, journeys: dict) -> list[dict]
                 "done": done_today,
             }
         )
-    return steps
+    return steps, missed
 
 
 async def task_steps(db, user: dict, today: date, journeys: dict) -> list[dict]:
@@ -171,7 +188,7 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
     )
     profile = profile or {}
     journey_titles = {j["_id"]: j["title"] for j in journey_docs}
-    progress, habits, tasks = await asyncio.gather(
+    progress, (habits, missed), tasks = await asyncio.gather(
         progress_by_journey(db, user["_id"], [j["_id"] for j in journey_docs]),
         habit_steps(db, user, today, journey_titles),
         task_steps(db, user, today, journey_titles),
@@ -185,6 +202,7 @@ async def today_summary(user: CurrentUser, today: Today, request: Request):
         "statement": profile.get("statement") or None,
         "steps": steps,
         "done_count": sum(1 for step in steps if step["done"]),
+        "yesterday": {"date": iso(today - timedelta(days=1)), "habits": missed},
         "week": week,
         "journeys": [{**journey_out(j), **progress[j["_id"]]} for j in journey_docs],
         "nudge": nudge,

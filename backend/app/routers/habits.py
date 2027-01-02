@@ -137,6 +137,18 @@ async def done_dates(db, habit_ids: list, start: date, end: date) -> dict:
     return found
 
 
+def in_order(habits: list[dict]) -> list[dict]:
+    """The member's own order (Step 57). Habits never moved keep the order
+    they were made in, after the ones that have been placed."""
+    far = datetime.max.replace(tzinfo=timezone.utc)
+    def key(habit):
+        made = habit.get("created_at") or far
+        if made.tzinfo is None:
+            made = made.replace(tzinfo=timezone.utc)
+        return (habit.get("position", 10**9), made)
+    return sorted(habits, key=key)
+
+
 def habit_out(doc: dict) -> dict:
     return {
         "id": str(doc["_id"]),
@@ -175,8 +187,33 @@ async def create_habit(data: HabitInput, user: CurrentUser, today: Today, reques
 
 @router.get("")
 async def list_habits(user: CurrentUser, request: Request):
-    cursor = request.app.state.db.habits.find({"owner_id": user["_id"], "archived": False}).sort("created_at", 1)
-    return [habit_out(doc) async for doc in cursor]
+    habits = [doc async for doc in request.app.state.db.habits.find({"owner_id": user["_id"], "archived": False})]
+    return [habit_out(doc) for doc in in_order(habits)]
+
+
+class OrderInput(BaseModel):
+    ids: list[str] = Field(max_length=300)
+
+
+@router.put("/order")
+async def order_habits(data: OrderInput, user: CurrentUser, request: Request):
+    """Saves the order the member dragged their habits into. The list can be
+    part of their habits (Today only shows the ones due today): those move
+    between the places they already hold, and the rest stay put. Ids that
+    aren't theirs are ignored."""
+    db = request.app.state.db
+    full = in_order([h async for h in db.habits.find({"owner_id": user["_id"], "archived": False})])
+    known = {str(h["_id"]) for h in full}
+    moved = [habit_id for habit_id in dict.fromkeys(data.ids) if habit_id in known]
+    chosen = set(moved)
+    queue = iter(moved)
+    ordered = [next(queue) if str(h["_id"]) in chosen else str(h["_id"]) for h in full]
+    ids = {str(h["_id"]): h for h in full}
+    for position, habit_id in enumerate(ordered):
+        habit = ids[habit_id]
+        if habit.get("position") != position:
+            await db.habits.update_one({"_id": habit["_id"], "owner_id": user["_id"]}, {"$set": {"position": position}})
+    return {"saved": len(moved)}
 
 
 @router.put("/{habit_id}")
@@ -314,7 +351,7 @@ async def habit_grid(start: str, end: str, user: CurrentUser, today: Today, requ
         raise HTTPException(status_code=422, detail=f"Ask for 1 to {MAX_GRID_DAYS} days.")
     days = [first + timedelta(days=offset) for offset in range((last - first).days + 1)]
     db = request.app.state.db
-    habits = [h async for h in db.habits.find({"owner_id": user["_id"], "archived": False}).sort("created_at", 1)]
+    habits = in_order([h async for h in db.habits.find({"owner_id": user["_id"], "archived": False})])
     done = await done_dates(db, [h["_id"] for h in habits], first, last)
 
     rows = []

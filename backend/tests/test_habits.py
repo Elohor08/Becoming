@@ -194,8 +194,11 @@ def test_custom_every_few_days_habit(client, db, verified_user):
 def test_custom_habit_off_day_is_not_on_today(client, verified_user):
     resting = add_habit(client, verified_user, frequency="interval", every_days=2, start_date=iso(today() - timedelta(days=1)))
     daily = add_habit(client, verified_user, title="Read 10 pages")
-    ids = {s["id"] for s in str_steps(client.get("/api/today", headers=h(verified_user)).json())}
+    data = client.get("/api/today", headers=h(verified_user)).json()
+    ids = {s["id"] for s in str_steps({k: v for k, v in data.items() if k != "yesterday"})}
     assert daily["id"] in ids and resting["id"] not in ids
+    # It was due yesterday and wasn't ticked, so it can be ticked late.
+    assert [x["id"] for x in data["yesterday"]["habits"]] == [resting["id"]]
 
 
 def str_steps(data):
@@ -214,3 +217,45 @@ def str_steps(data):
 
     walk(data)
     return found
+
+
+def test_habits_can_be_put_in_any_order(client, outbox, verified_user):
+    first = add_habit(client, verified_user, title="Pray")
+    second = add_habit(client, verified_user, title="Read")
+    third = add_habit(client, verified_user, title="Run")
+    stranger = add_habit(client, other_member(client, outbox), title="Not mine")
+
+    response = client.put("/api/habits/order", json={"ids": [third["id"], stranger["id"], first["id"]]}, headers=h(verified_user))
+    assert response.status_code == 200 and response.json()["saved"] == 2
+
+    # Run and Pray swap places; Read, not in the list, stays where it was.
+    titles = [x["title"] for x in client.get("/api/habits", headers=h(verified_user)).json()]
+    assert titles == ["Run", "Read", "Pray"]
+    client.put("/api/habits/order", json={"ids": [first["id"], third["id"], second["id"]]}, headers=h(verified_user))
+    client.put("/api/habits/order", json={"ids": [third["id"], first["id"], second["id"]]}, headers=h(verified_user))
+    titles = [x["title"] for x in client.get("/api/habits", headers=h(verified_user)).json()]
+    assert titles == ["Run", "Pray", "Read"]
+    start = iso(today())
+    grid = client.get(f"/api/habits/grid?start={start}&end={start}", headers=h(verified_user)).json()
+    assert [x["title"] for x in grid["habits"]] == ["Run", "Pray", "Read"]
+    steps = client.get("/api/today", headers=h(verified_user)).json()["steps"]
+    assert [s["title"] for s in steps if s["kind"] == "habit"] == ["Run", "Pray", "Read"]
+    assert second["id"]
+
+
+def test_missed_yesterday_can_still_be_ticked_from_today(client, verified_user):
+    yesterday = iso(today() - timedelta(days=1))
+    daily = add_habit(client, verified_user, title="Pray", start_date=yesterday)
+    add_habit(client, verified_user, title="Gym", frequency="weekly", times_per_week=3, start_date=yesterday)
+    add_habit(client, verified_user, title="New today")
+
+    late = client.get("/api/today", headers=h(verified_user)).json()["yesterday"]
+    assert late["date"] == yesterday
+    assert [x["title"] for x in late["habits"]] == ["Pray"]
+
+    response = client.post(f"/api/habits/{daily['id']}/log", json={"date": yesterday}, headers=h(verified_user))
+    assert response.status_code == 200
+    assert client.get("/api/today", headers=h(verified_user)).json()["yesterday"]["habits"] == []
+    # Tomorrow stays locked.
+    tomorrow = iso(today() + timedelta(days=1))
+    assert client.post(f"/api/habits/{daily['id']}/log", json={"date": tomorrow}, headers=h(verified_user)).status_code == 422

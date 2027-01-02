@@ -4,7 +4,9 @@ import { LoadError, useToast } from "../../components/ui";
 import { useAccount } from "../auth/AccountContext";
 import JourneyCards from "./JourneyCards";
 import TodayHero from "./TodayHero";
-import TodaySteps, { StepsSkeleton } from "./TodaySteps";
+import TodaySteps, { StepsSkeleton, YesterdaySteps } from "./TodaySteps";
+import { RearrangeDialog, useDragOrder } from "../habits/HabitOrder";
+import { saveHabitOrder } from "../habits/habitService";
 import WeekCard from "./WeekCard";
 import NudgeCard from "./NudgeCard";
 import { TeamMessageCard } from "../engagement/TeamMessage";
@@ -135,6 +137,59 @@ export default function TodayPage() {
     }
   }
 
+  // Step 57: tick a habit missed yesterday.
+  async function tickLate(step) {
+    const date = data.yesterday.date;
+    const dropIt = () =>
+      setData((current) => ({ ...current, yesterday: { ...current.yesterday, habits: current.yesterday.habits.filter((h) => h.id !== step.id) } }));
+    const change = { kind: "habit", id: step.id, date, done: true, was: false };
+    setBusyId(`late-${step.id}`);
+    try {
+      if (savedAt || navigator.onLine === false) throw new TypeError("offline");
+      await tickHabit(step.id, date);
+      settledTick(change);
+      dropIt();
+      toast.show(`${step.title} ticked for yesterday.`);
+      load();
+    } catch (err) {
+      if (isOffline(err)) {
+        queueTick(change);
+        dropIt();
+        markTicked();
+      } else {
+        toast.show(err.message || "That didn't save. Please try again.", { tone: "error" });
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // Step 57: drag habits into any order; a tap on the grip opens the arrows list.
+  const [rearranging, setRearranging] = useState(false);
+  const habitSteps = (data?.steps ?? []).filter((s) => s.kind === "habit");
+  function showOrder(ids) {
+    setData((current) => {
+      const habits = Object.fromEntries(current.steps.filter((s) => s.kind === "habit").map((s) => [s.id, s]));
+      const queue = ids.map((id) => habits[id]).filter(Boolean);
+      return { ...current, steps: current.steps.map((s) => (s.kind === "habit" ? queue.shift() ?? s : s)) };
+    });
+  }
+  async function keepOrder(ids) {
+    try {
+      await saveHabitOrder(ids);
+    } catch (err) {
+      toast.show(err.message || "The new order didn't save. Please try again.", { tone: "error" });
+      load();
+    }
+  }
+  const order = useDragOrder({
+    group: "today-habits",
+    ids: habitSteps.map((s) => s.id),
+    onMove: showOrder,
+    onDrop: keepOrder,
+    onTap: () => setRearranging(true),
+  });
+
   const steps = data?.steps ?? [];
   const doneCount = steps.filter((step) => step.done).length;
 
@@ -161,7 +216,12 @@ export default function TodayPage() {
                 {data && !savedAt && <PlanCard />}
                 {data && !savedAt && <GuideCard />}
                 {data?.nudge && <NudgeCard nudge={data.nudge} onDone={() => setData((d) => ({ ...d, nudge: null }))} />}
-                {data ? <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} /> : <StepsSkeleton />}
+                {data && !savedAt && <YesterdaySteps yesterday={data.yesterday} busyId={busyId} onTick={tickLate} />}
+                {data ? (
+                  <TodaySteps steps={steps} busyId={busyId} onToggle={toggle} onAdd={openCreate} order={habitSteps.length > 1 && !savedAt ? order : null} />
+                ) : (
+                  <StepsSkeleton />
+                )}
               </div>
               {data && (
                 <aside className="hidden flex-col gap-5 md:flex md:flex-[2_1_340px]">
@@ -177,6 +237,7 @@ export default function TodayPage() {
           </>
         )}
       </div>
+      <RearrangeDialog open={rearranging} onClose={() => setRearranging(false)} habits={habitSteps} onSaved={showOrder} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { shortDate } from "../../lib/dates";
 import HabitCell from "./HabitCells";
+import { DragHandle } from "./HabitOrder";
 import { WEEKDAY_LETTERS, canTick, categoryColour, percent, weeksOf } from "./habitLook";
 
 const CARD = "rounded-dialog border border-edge bg-white shadow-[0_6px_22px_rgba(20,33,61,.05)]";
@@ -18,8 +19,16 @@ function HabitName({ habit, wrap = false }) {
   );
 }
 
+/** The ⋮⋮ grip before a habit's name, when the table can be rearranged (Step 57). */
+function Grip({ order, habit, className = "" }) {
+  if (!order) return null;
+  return <DragHandle title={habit.title} className={className} {...order.handleProps(habit.id)} />;
+}
+
+const dragging = (order, habit) => (order?.draggingId === habit.id ? "bg-[#FFF3EA]" : "");
+
 /** Desktop month grid (HabitsOverview.html, "Daily habits"). */
-export function MonthGrid({ grid, busyKey, onToggle }) {
+export function MonthGrid({ grid, busyKey, onToggle, order }) {
   const weeks = weeksOf(grid.days);
   const weekOfDay = {};
   weeks.forEach((week) => week.indexes.forEach((index) => (weekOfDay[index] = week)));
@@ -83,13 +92,16 @@ export function MonthGrid({ grid, busyKey, onToggle }) {
               <th colSpan={3} className="border-b border-[#F2E8DD]" aria-hidden="true" />
             </tr>
           </thead>
-          <tbody>
+          <tbody data-order-group="habit-table">
             {grid.habits.map((habit) => {
               const pct = percent(habit.done, habit.done + habit.missed + habit.left);
               return (
-                <tr key={habit.id}>
-                  <th scope="row" className="sticky left-0 z-10 border-b border-[#F2E8DD] bg-white px-4 py-2.5 text-left font-normal">
-                    <HabitName habit={habit} />
+                <tr key={habit.id} data-order-id={habit.id} className={dragging(order, habit)}>
+                  <th scope="row" className={`sticky left-0 z-10 border-b border-[#F2E8DD] py-2.5 pr-4 text-left font-normal ${order ? "pl-1" : "pl-4"} ${dragging(order, habit) || "bg-white"}`}>
+                    <span className="flex min-w-0 items-center gap-0.5">
+                      <Grip order={order} habit={habit} className="h-7 w-6" />
+                      <HabitName habit={habit} />
+                    </span>
                   </th>
                   {habit.cells.map((state, index) => {
                     const day = grid.days[index];
@@ -155,7 +167,7 @@ export function MonthGrid({ grid, busyKey, onToggle }) {
 }
 
 /** One week as circles (HabitsOverviewM.html; also the desktop "Week" view). */
-export function WeekGrid({ grid, indexes, weekNumber, busyKey, onToggle, className = "" }) {
+export function WeekGrid({ grid, indexes, weekNumber, busyKey, onToggle, order, className = "" }) {
   const days = indexes.map((index) => grid.days[index]);
   const range = `${shortDate(days[0].date)}–${shortDate(days[days.length - 1].date)}`;
   return (
@@ -189,12 +201,15 @@ export function WeekGrid({ grid, indexes, weekNumber, busyKey, onToggle, classNa
             })}
           </tr>
         </thead>
-        <tbody>
+        <tbody data-order-group="habit-table">
           {grid.habits.map((habit) => (
-            <tr key={habit.id}>
-              <th scope="row" className="border-t border-[#F2E8DD] py-2.5 pl-3 pr-1 text-left font-normal md:pl-4">
+            <tr key={habit.id} data-order-id={habit.id} className={dragging(order, habit)}>
+              <th scope="row" className={`border-t border-[#F2E8DD] py-2.5 pr-1 text-left font-normal ${order ? "pl-0.5 md:pl-1.5" : "pl-3 md:pl-4"}`}>
                 {/* The name takes the room the days leave, and wraps instead of being cut off. */}
-                <HabitName habit={habit} wrap />
+                <span className="flex min-w-0 items-start">
+                  <Grip order={order} habit={habit} className="-my-1 h-8 w-6" />
+                  <HabitName habit={habit} wrap />
+                </span>
               </th>
               {indexes.map((index) => {
                 const day = grid.days[index];

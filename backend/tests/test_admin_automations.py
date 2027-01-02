@@ -170,6 +170,9 @@ def test_own_automation_starts_paused_then_runs(client, db, verified_user, admin
     run(db, MONDAY)
     assert messages(db) == []
     client.put(f"/api/admin/automations/{own['key']}/on", headers=admin, json={"on": True})
+    # That request counted as activity (it stamps the real time), so put the
+    # member back to four days away before the fixed test Monday.
+    setup_member(db, away_days=4)
     run(db, MONDAY, "10:20")
     assert messages(db) == ["Still with you, Adaeze"]
     assert "Your journey will be here." in mine(db, "becoming")[0]["extra"]["body"]

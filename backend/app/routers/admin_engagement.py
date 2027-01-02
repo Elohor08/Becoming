@@ -9,7 +9,8 @@ import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from pydantic import BaseModel
 
 from app.services import admin_access as access
 from app.services import audiences
@@ -189,3 +190,62 @@ async def engagement(
             for c in scheduled
         ],
     }
+
+
+# ---------- "How to use Becoming" email for earlier members (Step 62) ----------
+
+# Brevo's free plan sends up to 300 emails a day; keep room for sign-ups.
+GUIDE_BATCH = 250
+
+
+async def _guide_waiting(db) -> list[dict]:
+    from app.services.suspension import suspended
+
+    found = db.users.find({"email_verified": True, "guide_emailed": {"$ne": True}}, {"email": 1, "name": 1, "suspended_at": 1, "suspended_until": 1, "deleted": 1})
+    return [u async for u in found if not u.get("deleted") and not suspended(u)]
+
+
+@router.get("/guide-email")
+async def guide_email_waiting(request: Request, user: access.Engagement):
+    """Members who confirmed their email before the guide email existed
+    (Step 54) and never got it."""
+    from app.services.email import mask
+
+    waiting = await _guide_waiting(request.app.state.db)
+    return {"waiting": len(waiting), "batch": GUIDE_BATCH, "sample": [mask(u["email"]) for u in waiting[:5]]}
+
+
+class GuideSend(BaseModel):
+    confirm: bool
+
+
+async def _send_guides(db, people: list[dict]) -> None:
+    from app import auth  # Tests swap auth.send_guide_email for a fake.
+
+    for person in people:
+        try:
+            await auth.send_guide_email(person["email"], person.get("name") or "")
+        except Exception:  # noqa: BLE001  One failed address mustn't stop the rest.
+            await db.users.update_one({"_id": person["_id"]}, {"$set": {"guide_emailed": False}})
+        await asyncio.sleep(0.2)
+
+
+@router.post("/guide-email")
+async def send_guide_email_to_earlier(data: GuideSend, request: Request, background: BackgroundTasks, user: access.Engagement):
+    """Sends the guide once to each member still waiting, up to GUIDE_BATCH
+    at a time. Each person is claimed first, so pressing twice never sends twice."""
+    from app.services import audit
+
+    if not data.confirm:
+        raise HTTPException(status_code=422, detail="Confirm to send.")
+    db = request.app.state.db
+    claimed = []
+    for person in (await _guide_waiting(db))[:GUIDE_BATCH]:
+        result = await db.users.update_one({"_id": person["_id"], "guide_emailed": {"$ne": True}}, {"$set": {"guide_emailed": True}})
+        if result.modified_count:
+            claimed.append(person)
+    if claimed:
+        background.add_task(_send_guides, db, claimed)
+        await audit.record(db, user, user["admin_role"], "Sent the How to use Becoming email", target_type="Email", target_label=f"{len(claimed)} members")
+    left = len(await _guide_waiting(db))
+    return {"sending": len(claimed), "left": left}

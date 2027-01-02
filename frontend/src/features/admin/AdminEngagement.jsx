@@ -6,6 +6,7 @@ import { toneFor } from "./AdminRoles";
 import { useAdmin } from "./AdminLayout";
 import { CARD, H2, PageHeader, shortDate } from "./adminParts";
 import { getEngagement, messageMember } from "./adminService";
+import AdminGuideEmail from "./AdminGuideEmail";
 
 const DOT = {
   coral: "bg-[#C2410C]",
@@ -112,6 +113,7 @@ export default function AdminEngagement() {
           </Button>
         }
       />
+      <AdminGuideEmail />
 
       {error && !data ? (
         <LoadError what="engagement groups" onRetry={load} />

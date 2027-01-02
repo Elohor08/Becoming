@@ -100,6 +100,8 @@ export const unsuspendMember = (id) => post(`/api/admin/members/${id}/unsuspend`
 // Engagement, campaigns and the communication centre (Step 24)
 export const getEngagement = (params) => adminRequest(`/api/admin/engagement${query(params)}`);
 export const getEngagementCount = () => adminRequest("/api/admin/engagement/count");
+export const getGuideEmail = () => adminRequest("/api/admin/engagement/guide-email");
+export const sendGuideEmail = () => post("/api/admin/engagement/guide-email", { confirm: true });
 export const getAudience = (audience) => post("/api/admin/campaigns/audience", audience);
 export const getSegments = () => adminRequest("/api/admin/comms/segments");
 export const getComms = () => adminRequest("/api/admin/comms");

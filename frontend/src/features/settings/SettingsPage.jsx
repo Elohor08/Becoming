@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ban, Bell, ChevronRight, CircleHelp, Download, FileText, Shield, Sheet, Users } from "lucide-react";
+import { Ban, Bell, ChevronRight, CircleHelp, Download, FileText, LogOut, Shield, Sheet, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Avatar, Button, Dialog, Input, Select, Skeleton, Switch, useToast } from "../../components/ui";
 import { downloadFile } from "../../lib/download";
@@ -679,6 +679,14 @@ export default function SettingsPage() {
             <CircleHelp size={16} strokeWidth={1.7} className="text-ink-2" aria-hidden="true" />
             How to use Becoming
           </Link>
+          <button
+            type="button"
+            onClick={() => (signOut(), navigate("/login", { replace: true }))}
+            className="flex h-10 items-center gap-2.5 rounded-row border-t border-divider px-3 text-left text-sm font-semibold text-danger hover:bg-hover"
+          >
+            <LogOut size={16} strokeWidth={1.7} aria-hidden="true" />
+            Log out
+          </button>
         </nav>
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {!settings

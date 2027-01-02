@@ -62,16 +62,15 @@ export default function MePage() {
           <ChevronRight size={17} strokeWidth={1.7} className="text-ink-3" aria-hidden="true" />
         </Link>
       ))}
-      {!desktop && (
-        <button
-          type="button"
-          onClick={() => (signOut(), navigate("/login", { replace: true }))}
-          className="flex w-full items-center gap-3 border-t border-divider px-4 py-3.5 text-left text-sm font-semibold text-danger hover:bg-hover"
-        >
-          <LogOut size={17} strokeWidth={1.8} aria-hidden="true" />
-          Log out
-        </button>
-      )}
+      {/* Computers too: before this, Log out was only on phones. */}
+      <button
+        type="button"
+        onClick={() => (signOut(), navigate("/login", { replace: true }))}
+        className="flex w-full items-center gap-3 border-t border-divider px-4 py-3.5 text-left text-sm font-semibold text-danger hover:bg-hover"
+      >
+        <LogOut size={17} strokeWidth={1.8} aria-hidden="true" />
+        Log out
+      </button>
     </nav>
   );
 

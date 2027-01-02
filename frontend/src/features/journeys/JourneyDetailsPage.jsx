@@ -1,7 +1,7 @@
 import PhoneFloatingBar from "../../components/layout/PhoneFloatingBar";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ChevronRight, Pencil, Plus } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pencil, Plus, Share2 } from "lucide-react";
 import { journeyStops } from "../../components/brand/Landscape";
 import JourneyLandscape from "./JourneyLandscape";
 import { Button, Skeleton, useToast } from "../../components/ui";
@@ -12,6 +12,7 @@ import MilestoneComplete from "../goals/MilestoneComplete";
 import { getJourney, updateJourney } from "./journeyService";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import SuggestPanel from "../ai/SuggestPanel";
+import CreatePostDialog from "../community/CreatePostDialog";
 
 /**
  * Journey details. Desktop: JourneyDetails.html. Phone: JourneyDetailsM.html.
@@ -249,6 +250,7 @@ export default function JourneyDetailsPage() {
   const [reaching, setReaching] = useState(null);
   const [celebrating, setCelebrating] = useState(null);
   const [asking, setAsking] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -323,6 +325,14 @@ export default function JourneyDetailsPage() {
           <span className="flex gap-2">
             <button
               type="button"
+              aria-label="Share an update"
+              onClick={() => setSharing(true)}
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-navy"
+            >
+              <Share2 size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
               aria-label="Ask Becoming AI"
               onClick={() => setAsking(true)}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-ai"
@@ -339,6 +349,14 @@ export default function JourneyDetailsPage() {
           </span>
         </PhoneFloatingBar>
         <div className="absolute right-8 top-8 hidden items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={() => setSharing(true)}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-white/90 px-4 text-[13px] font-bold text-navy hover:bg-white"
+          >
+            <Share2 size={15} strokeWidth={1.9} aria-hidden="true" />
+            Share update
+          </button>
           <button
             type="button"
             onClick={() => setAsking(true)}
@@ -401,6 +419,11 @@ export default function JourneyDetailsPage() {
         </aside>
       </div>
 
+      <CreatePostDialog
+        open={sharing}
+        onClose={() => setSharing(false)}
+        journey={{ id: journey.id, title: journey.title, visibility: journey.visibility }}
+      />
       <CreateGoalDialog
         open={goalOpen}
         journey={journey}

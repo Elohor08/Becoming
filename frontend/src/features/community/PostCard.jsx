@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bookmark, ExternalLink, Flag, Heart, MessageSquare, Pencil, Pin, Route, ShieldAlert, Trash2 } from "lucide-react";
+import { Bookmark, ExternalLink, Flag, Flame, Heart, MessageSquare, Pencil, Pin, Repeat, Route, ShieldAlert, Trash2 } from "lucide-react";
 import { Avatar, Button, Dialog, Input, Textarea, useToast } from "../../components/ui";
 import { identityHeading } from "../../lib/identity";
 import { useFileUrl } from "../../services/files";
@@ -8,7 +8,7 @@ import OptionsMenu from "../safety/OptionsMenu";
 import ReportDialog from "../safety/ReportDialog";
 import { removeContent } from "../safety/safetyService";
 import { deletePost, editPost, setEncouraged, setSaved } from "./communityService";
-import { postTime, postType } from "./postTypes";
+import { postTime, postType, streakWords } from "./postTypes";
 
 function linkLabel(href) {
   try {
@@ -41,6 +41,25 @@ function AttachedJourney({ post }) {
         <span className="text-[13px] font-semibold text-navy">{milestone ? `Milestone completed: ${milestone.title}` : journey.title}</span>
         <span className="text-xs text-ink-3">
           {milestone ? `Journey: ${journey.title}${stops}` : `Connected journey${journey.stops_total ? ` · ${journey.stops_reached} of ${journey.stops_total} milestones` : ""}`}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function AttachedHabit({ habit }) {
+  if (!habit) return null;
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-[14px] border border-edge bg-white px-3 py-2.5 md:px-3.5 md:py-3">
+      <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-progress-tint text-progress">
+        <Repeat size={16} strokeWidth={1.8} aria-hidden="true" />
+      </span>
+      <span className="flex min-w-0 flex-col">
+        <span className="text-[13px] font-semibold text-navy">{habit.title}</span>
+        <span className="inline-flex flex-wrap items-center gap-1 text-xs text-ink-3">
+          {habit.streak > 0 && <Flame size={12} strokeWidth={1.8} aria-hidden="true" />}
+          {habit.streak > 0 ? streakWords(habit.streak, habit.unit) : "Habit"}
+          {habit.schedule ? ` · ${habit.schedule}` : ""}
         </span>
       </span>
     </div>
@@ -231,6 +250,7 @@ export default function PostCard({ post: initial, onRemoved, onReply, showCircle
         )}
         {post.image_id && <PostImage id={post.image_id} />}
         <AttachedJourney post={post} />
+        <AttachedHabit habit={post.habit} />
         {post.top_reply && (
           <Link to={discussion} className="mt-3 block rounded-[14px] bg-cream px-3.5 py-2.5 no-underline hover:bg-hover">
             <span className="block text-xs text-ink-3">

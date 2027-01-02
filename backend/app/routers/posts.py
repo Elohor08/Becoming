@@ -11,14 +11,16 @@ Who sees a post:
 A check-in is a circle post marked with the week it belongs to.
 
 A post can carry one picture, one link, and a connected journey, which must
-be one of the author's public journeys. Sharing a completed milestone makes a
+be one of the author's public journeys. It can also carry one of the
+author's habits (Step 63): the card shows only its name, how often it's done
+and the current streak, worked out each time the post is shown. Sharing a completed milestone makes a
 "Celebrating a win" post with the milestone attached. The journey and
 milestone cards are worked out each time a post is shown, so they vanish if
 the journey is made private or the milestone is un-completed.
 """
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -48,6 +50,8 @@ class PostInput(BaseModel):
     image_upload_id: str | None = None
     journey_id: str | None = None
     milestone_id: str | None = None
+    # Share progress on a habit (Step 63).
+    habit_id: str | None = None
     # Share to a Growth Circle instead of publicly.
     circle_id: str | None = None
     # A weekly check-in (circle posts only).
@@ -130,6 +134,7 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
     journey_ids = list({p["journey_id"] for p in posts if p.get("journey_id")})
     milestone_ids = [p["milestone_id"] for p in posts if p.get("milestone_id")]
     circle_ids = list({p["circle_id"] for p in posts if p.get("circle_id")})
+    habit_ids = list({p["habit_id"] for p in posts if p.get("habit_id")})
     replied = [p["_id"] for p in posts if p.get("reply_count")] if top_replies else []
 
     async def docs(collection, flt, wanted):
@@ -147,6 +152,7 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
         blocked_ids(db, viewer["_id"]),
     )
     reply_docs = [r for r in reply_docs if r["author_id"] not in blocked]
+    habit_cards = await _habit_cards(db, habit_ids) if habit_ids else {}
     circles = {c["_id"]: c for c in circle_docs}
     best: dict = {}
     for reply in reply_docs:
@@ -196,6 +202,8 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
                 "journey": journey_card,
                 # Only shown while its journey is public, like the journey card.
                 "milestone": {"title": milestone["title"]} if milestone and journey_card else None,
+                # Only the author's own habit, so a card can't be borrowed.
+                "habit": _public_card(habit_cards.get(post.get("habit_id")), post["author_id"]),
                 "encourage_count": post.get("encourage_count", 0),
                 "encouraged": post["_id"] in encouraged,
                 "saved": post["_id"] in saved,
@@ -213,6 +221,39 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
             }
         )
     return out
+
+
+def _public_card(card: dict | None, author_id) -> dict | None:
+    if not card or card["owner"] != author_id:
+        return None
+    return {k: v for k, v in card.items() if k != "owner"}
+
+
+async def _habit_cards(db, habit_ids: list) -> dict:
+    """Name, schedule and current streak of shared habits (Step 63)."""
+    from app.routers.habits import _streaks, done_dates
+    from app.routers.journeys import schedule_label
+    from app.services.days import today_in
+
+    habits = [h async for h in db.habits.find({"_id": {"$in": habit_ids}, "archived": False})]
+    if not habits:
+        return {}
+    owners = {u["_id"]: u async for u in db.users.find({"_id": {"$in": list({h["owner_id"] for h in habits})}}, {"timezone": 1})}
+    cards = {}
+    for habit in habits:
+        today = today_in((owners.get(habit["owner_id"]) or {}).get("timezone"))
+        start = date.fromisoformat(habit.get("start_date") or iso(today))
+        ticks = (await done_dates(db, [habit["_id"]], min(start, today - timedelta(days=400)), today)).get(habit["_id"], set())
+        streak = _streaks(habit, ticks, today)
+        cards[habit["_id"]] = {
+            "owner": habit["owner_id"],
+            "title": habit["title"],
+            "schedule": schedule_label(habit),
+            "category": habit.get("category"),
+            "streak": streak["current"],
+            "unit": streak["unit"],
+        }
+    return cards
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -250,6 +291,12 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
         if journey.get("visibility", "private") != "public":
             raise HTTPException(status_code=422, detail=f"“{journey['title']}” is private. Make it public to share it.")
 
+    habit = None
+    if data.habit_id:
+        habit = await db.habits.find_one({"_id": object_id(data.habit_id, "habit"), "owner_id": user["_id"], "archived": False})
+        if not habit:
+            raise HTTPException(status_code=404, detail="We couldn't find that habit.")
+
     image = await owned_upload(db, data.image_upload_id, user, "post")
     if image and image.get("resource") == "raw":
         raise HTTPException(status_code=422, detail="Choose a picture: a JPG, PNG or HEIC.")
@@ -264,7 +311,8 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
         "image_upload_id": image["_id"] if image else None,
         "journey_id": journey["_id"] if journey else None,
         "milestone_id": milestone["_id"] if milestone else None,
-        "category": journey["category"] if journey else (circle["category"] if circle else None),
+        "habit_id": habit["_id"] if habit else None,
+        "category": journey["category"] if journey else (habit.get("category") if habit else (circle["category"] if circle else None)),
         "visibility": "circle" if circle else "public",
         "circle_id": circle["_id"] if circle else None,
         # Weeks start on Monday, in the member's own time zone.

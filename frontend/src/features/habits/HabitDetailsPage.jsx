@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Repeat } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Repeat, Share2 } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, Dialog, Skeleton, useToast } from "../../components/ui";
 import { categoryLabel } from "../../lib/categories";
 import { dayDate, longDate, shortDate } from "../../lib/dates";
+import CreatePostDialog from "../community/CreatePostDialog";
 import CreateHabitDialog from "./CreateHabitDialog";
 import { CARD, PANEL } from "./HabitPanels";
 import { canTick, categoryColour, mondayOf, monthName, ordinal, shiftMonth } from "./habitLook";
@@ -158,7 +159,7 @@ export default function HabitDetailsPage() {
   const [month, setMonth] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState(null); // "edit" | "delete"
+  const [dialog, setDialog] = useState(null); // "edit" | "delete" | "share"
   const [menuOpen, setMenuOpen] = useState(false);
   const [journeys, setJourneys] = useState([]);
 
@@ -241,6 +242,7 @@ export default function HabitDetailsPage() {
     return n === 1 ? unit : `${unit}s`;
   };
   const ended = Boolean(stats.run?.finished);
+  const shareHabit = { id: stats.id ?? id, title: stats.title, streak: streak.current, unit: streak.unit, schedule: frequencyLabel(stats) };
   const todayButton = ended ? null : stats.done_today ? (
     <Button variant="secondary" size="sm" onClick={() => toggleDay(stats.today, "done")} disabled={busy}>
       <Check size={15} strokeWidth={2.2} aria-hidden="true" />
@@ -295,6 +297,9 @@ export default function HabitDetailsPage() {
                 <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("edit"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-navy hover:bg-hover">
                   Edit habit
                 </button>
+                <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("share"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-navy hover:bg-hover">
+                  Share progress
+                </button>
                 <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("delete"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-danger hover:bg-hover">
                   Delete habit
                 </button>
@@ -324,6 +329,10 @@ export default function HabitDetailsPage() {
             {stats.description && <p className="m-0 text-sm text-ink-2">{stats.description}</p>}
           </div>
           <div className="hidden gap-2 md:flex">
+            <Button variant="secondary" size="sm" onClick={() => setDialog("share")}>
+              <Share2 size={15} strokeWidth={2} aria-hidden="true" />
+              Share progress
+            </Button>
             <Button variant="secondary" size="sm" onClick={() => setDialog("edit")}>
               Edit
             </Button>
@@ -366,6 +375,9 @@ export default function HabitDetailsPage() {
           <Button variant="secondary" onClick={() => setDialog("edit")} className="flex-none px-5">
             <Pencil size={15} strokeWidth={2} aria-hidden="true" />
             Edit
+          </Button>
+          <Button variant="secondary" onClick={() => setDialog("share")} aria-label="Share progress" className="flex-none !px-3.5">
+            <Share2 size={16} strokeWidth={2} aria-hidden="true" />
           </Button>
           {ended ? null : stats.done_today ? (
             <Button variant="secondary" onClick={() => toggleDay(stats.today, "done")} disabled={busy} className="w-full">
@@ -413,6 +425,11 @@ export default function HabitDetailsPage() {
         </div>
       </div>
 
+      <CreatePostDialog
+        open={dialog === "share"}
+        onClose={() => setDialog(null)}
+        habit={shareHabit}
+      />
       <CreateHabitDialog
         open={dialog === "edit"}
         habit={stats}

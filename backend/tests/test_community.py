@@ -302,3 +302,26 @@ def test_deleting_an_account_removes_community_traces(client, verified_user, out
     assert [str(p["_id"]) for p in db.posts.docs] == [theirs["id"]]
     assert db.posts.docs[0]["encourage_count"] == 0
     assert db.follows.docs == [] and db.reactions.docs == [] and db.saved_posts.docs == []
+
+
+def test_share_a_habit_update(client, outbox, verified_user):
+    """Step 63: a post can carry one of your habits, with its streak."""
+    from datetime import timedelta
+
+    from app.services.days import iso, today_in
+
+    today = today_in("Africa/Lagos")
+    headers = {**verified_user, "X-Timezone": "Africa/Lagos"}
+    habit = client.post("/api/habits", json={"title": "Read 10 pages", "start_date": iso(today - timedelta(days=2))}, headers=headers).json()
+    for back in (2, 1, 0):
+        client.post(f"/api/habits/{habit['id']}/log", json={"date": iso(today - timedelta(days=back))}, headers=headers)
+    post = client.post("/api/posts", json={"type": "progress", "body": "Three days in a row!", "habit_id": habit["id"]}, headers=headers)
+    assert post.status_code == 201, post.text
+    card = post.json()["habit"]
+    assert card == {"title": "Read 10 pages", "schedule": "Daily", "category": None, "streak": 3, "unit": "days"}
+
+    # Someone else's habit can't be attached.
+    data = register(client, username="tunde", email="tunde@example.com", name="Tunde Bello")
+    client.post("/auth/verification/confirm", json={"token": outbox.last_token("verify")})
+    other = bearer(data["access_token"])
+    assert client.post("/api/posts", json={"type": "progress", "body": "Mine now", "habit_id": habit["id"]}, headers=other).status_code == 404

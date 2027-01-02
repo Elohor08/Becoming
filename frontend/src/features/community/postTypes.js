@@ -31,3 +31,9 @@ export function postTime(timestamp, now = new Date()) {
   if (days < 7) return `${days}d`;
   return then.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
+
+/** "12 days in a row", "1 week in a row". `unit` comes plural from the server. */
+export function streakWords(count, unit = "days") {
+  const word = count === 1 ? unit.replace(/s$/, "") : unit;
+  return `${count} ${word} in a row`;
+}

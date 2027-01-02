@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ChevronRight, Lock, MoreHorizontal, Quote, Route, Trash2, X } from "lucide-react";
+import { ChevronRight, Lock, MoreHorizontal, Quote, Route, Share2, Trash2, X } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import CompanionIcon from "../../components/brand/CompanionIcon";
 import ReflectPanel from "../ai/ReflectPanel";
+import CreatePostDialog from "../community/CreatePostDialog";
 import { Button, Checkbox, Dialog, Select, Skeleton, useToast } from "../../components/ui";
 import { localToday } from "../../lib/dates";
 import useIsDesktop from "../../lib/useIsDesktop";
@@ -138,6 +139,7 @@ export default function JournalEntryPage() {
   const [reflecting, setReflecting] = useState(false);
   const [dialog, setDialog] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [shareBody, setShareBody] = useState("");
   latest.current = form;
 
   useEffect(() => {
@@ -274,6 +276,33 @@ export default function JournalEntryPage() {
 
   const isLine = form.kind === "line";
   const canReflect = !isLine && Boolean(idRef.current);
+  const canShare = Boolean(idRef.current);
+
+  // Journal entries are private; sharing copies the words into a new public
+  // post that the member can trim first. The entry itself stays private.
+  function startShare() {
+    const raw = isLine ? form.line : editorRef.current ? toMarkdown(editorRef.current) : entry?.body || "";
+    const plain = raw
+      .replace(/^#{1,6}\s+/gm, "")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/(^|\W)[*_](.+?)[*_](?=\W|$)/g, "$1$2")
+      .replace(/^\s*[-*]\s+\[[ x]\]\s+/gim, "- ")
+      .trim();
+    const heading = !isLine && form.title.trim() ? `${form.title.trim()}\n\n` : "";
+    setShareBody((heading + plain).slice(0, 2000));
+    setDialog("share");
+  }
+
+  const shareDialog = (
+    <CreatePostDialog
+      open={dialog === "share"}
+      onClose={() => setDialog(null)}
+      initialType="lesson"
+      initialBody={shareBody}
+      title="Share to community"
+      note="This copies your words into a public post. Change anything you'd rather keep to yourself before posting. Your journal entry stays private."
+    />
+  );
   const reflectPanel = reflecting && canReflect && <ReflectPanel entryId={idRef.current} beforeAsk={save} onStop={() => setReflecting(false)} />;
   const statusText =
     status.state === "saving"
@@ -458,6 +487,11 @@ export default function JournalEntryPage() {
                       Reflect with Becoming AI
                     </button>
                   )}
+                  {canShare && (
+                    <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), startShare())} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-navy hover:bg-hover">
+                      Share to community
+                    </button>
+                  )}
                   <button type="button" role="menuitem" onClick={() => (setMenuOpen(false), setDialog("delete"))} className="flex w-full rounded-[10px] px-3 py-2.5 text-left text-sm text-danger hover:bg-hover">
                     Delete entry
                   </button>
@@ -512,6 +546,7 @@ export default function JournalEntryPage() {
           {reflectPanel}
         </Dialog>
         {deleteDialog}
+        {shareDialog}
       </>
     );
   }
@@ -579,7 +614,13 @@ export default function JournalEntryPage() {
               <Lock size={14} strokeWidth={1.8} aria-hidden="true" />
               Private
             </span>
-            <p className="m-0 text-meta leading-relaxed text-ink-2">Only you can read this entry. It never appears on your profile or in the community.</p>
+            <p className="m-0 text-meta leading-relaxed text-ink-2">Only you can read this entry. It never appears on your profile or in the community unless you share a copy.</p>
+            {canShare && (
+              <Button variant="secondary" size="sm" onClick={startShare} className="self-start">
+                <Share2 size={14} strokeWidth={2} aria-hidden="true" />
+                Share to community
+              </Button>
+            )}
           </section>
           {!isLine && <section className={`flex flex-col gap-4 p-4 ${CARD}`}>{linkFields}</section>}
           {(idRef.current || routeId !== "new") && (
@@ -591,6 +632,7 @@ export default function JournalEntryPage() {
         </aside>
       </div>
       {deleteDialog}
+      {shareDialog}
     </div>
   );
 }

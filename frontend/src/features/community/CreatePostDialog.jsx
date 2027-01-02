@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { Flag, Globe, Image as ImageIcon, Link2, Route, Users, X } from "lucide-react";
+import { Flag, Flame, Globe, Image as ImageIcon, Link2, Lock, Repeat, Route, Users, X } from "lucide-react";
 import { Avatar, Button, Checkbox, Chip, Dialog, Input, Select, Textarea, UploadButton, useToast } from "../../components/ui";
 import { deleteFile, useFileUrl } from "../../services/files";
 import { useAccount } from "../auth/AccountContext";
 import { listJourneys } from "../profile/profileService";
 import { createPost, getCircles } from "./communityService";
-import { POST_TYPES } from "./postTypes";
+import { POST_TYPES, streakWords } from "./postTypes";
 
 const PROMPTS = {
   progress: "What did you get done? Small steps count.",
@@ -39,9 +39,13 @@ function Preview({ id, onRemove }) {
  * your Growth Circles (only its members see it). Pass `circle` ({ id, name,
  * weekly_checkins }) to post into a circle, and `checkin` to start as the
  * weekly check-in. Pass `milestone` ({ id, title, journey_title }) to share
- * a completed milestone as a win.
+ * a completed milestone as a win. Pass `journey` ({ id, title, visibility })
+ * to share an update from that journey, or `habit` ({ id, title, streak,
+ * schedule }) to share how a habit is going. `title` and `note` (a line
+ * shown above the form) let other pages, like a journal entry, explain
+ * what is being shared.
  */
-export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null, circle = null, checkin = false, initialBody = "" }) {
+export default function CreatePostDialog({ open, onClose, onPosted, initialType = "progress", milestone = null, circle = null, checkin = false, initialBody = "", journey = null, habit = null, title = "", note = "" }) {
   const { user } = useAccount();
   const toast = useToast();
   const [type, setType] = useState(initialType);
@@ -65,7 +69,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     setLink("");
     setShowLink(false);
     setImage(null);
-    setJourneyId("");
+    setJourneyId(journey?.visibility === "public" ? journey.id : "");
     setShowJourney(false);
     setError("");
     setCircleId(circle?.id ?? "");
@@ -79,7 +83,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     listJourneys()
       .then((list) => setJourneys(list.filter((j) => j.visibility === "public")))
       .catch(() => setJourneys([]));
-  }, [open, initialType, milestone, circle, checkin, initialBody]);
+  }, [open, initialType, milestone, circle, checkin, initialBody, journey?.id, journey?.visibility]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function close() {
     if (image) deleteFile(image.id).catch(() => {}); // Not posted: the picture goes.
@@ -102,6 +106,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
         image_upload_id: image?.id ?? null,
         journey_id: milestone ? null : journeyId || null,
         milestone_id: milestone?.id ?? null,
+        habit_id: habit?.id ?? null,
         circle_id: circleId || null,
         checkin: Boolean(circleId && isCheckin && chosenCircle?.weekly_checkins),
       });
@@ -116,7 +121,8 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     }
   }
 
-  const chosenJourney = journeys?.find((j) => j.id === journeyId);
+  const chosenJourney = journeys?.find((j) => j.id === journeyId) ?? (journey && journey.id === journeyId ? journey : null);
+  const privateJourney = journey && journey.visibility !== "public" ? journey : null;
   const chosenCircle = circles.find((c) => c.id === circleId);
   const audience = chosenCircle ? `Only members of ${chosenCircle.name} can see this` : "Anyone on Becoming can see this";
   const tool = "inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-[13px] font-medium text-navy hover:bg-hover disabled:opacity-50";
@@ -125,7 +131,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     <Dialog
       open={open}
       onClose={close}
-      title={milestone ? "Share your milestone" : isCheckin && chosenCircle ? "Weekly check-in" : "Create post"}
+      title={title || (milestone ? "Share your milestone" : habit ? "Share your progress" : journey ? "Share an update" : isCheckin && chosenCircle ? "Weekly check-in" : "Create post")}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 text-xs text-ink-3">
@@ -139,6 +145,12 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
       }
     >
       <form id="create-post" onSubmit={submit} className="flex flex-col gap-3.5" noValidate>
+        {note && (
+          <p className="m-0 flex items-start gap-2 rounded-[14px] bg-[#FBEFE3] px-3.5 py-3 text-[13px] text-ink-2">
+            <Globe size={14} strokeWidth={1.8} className="mt-0.5 flex-none" aria-hidden="true" />
+            <span>{note}</span>
+          </p>
+        )}
         <div className="flex items-center gap-3">
           <Avatar name={user?.name} photoId={user?.photo_id} tone="forest" />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -216,6 +228,29 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
               {milestone.journey_title && <span className="text-xs text-ink-3">Journey: {milestone.journey_title}</span>}
             </span>
           </div>
+        )}
+
+        {habit && (
+          <div className="flex items-center gap-3 rounded-[14px] border border-edge px-3.5 py-3">
+            <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full bg-progress-tint text-progress">
+              <Repeat size={16} strokeWidth={1.8} aria-hidden="true" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="text-[13px] font-semibold text-navy">{habit.title}</span>
+              <span className="inline-flex items-center gap-1 text-xs text-ink-3">
+                {habit.streak > 0 && <Flame size={12} strokeWidth={1.8} aria-hidden="true" />}
+                {habit.streak > 0 ? streakWords(habit.streak, habit.unit) : "Habit"}
+                {habit.schedule ? ` · ${habit.schedule}` : ""}
+              </span>
+            </span>
+          </div>
+        )}
+
+        {privateJourney && !milestone && (
+          <p className="m-0 flex items-start gap-2 rounded-[14px] bg-sand px-3.5 py-3 text-[13px] text-ink-2">
+            <Lock size={14} strokeWidth={1.8} className="mt-0.5 flex-none" aria-hidden="true" />
+            <span>"{privateJourney.title}" is private, so it won't be linked to this post. Only what you write here is shared.</span>
+          </p>
         )}
 
         {!milestone && chosenJourney && (

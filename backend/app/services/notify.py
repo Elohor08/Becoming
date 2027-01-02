@@ -26,6 +26,8 @@ KINDS = {
     "post_encouraged": ("encouragements", "people"),
     "comment_encouraged": ("encouragements", "people"),
     "post_reply": ("comments", "people"),
+    # Someone reposted your post to their followers (Step 64).
+    "post_reposted": ("encouragements", "people"),
     "comment_reply": ("comments", "people"),
     "new_follower": ("followers", "people"),
     # Someone joined from your invite link (Step 44).
@@ -74,6 +76,7 @@ EMAILS = {
     "comment_reply": ("{name} replied to you", "{name} replied to your comment{quote}"),
     "new_follower": ("{name} followed you", "{name} started following you on Becoming."),
     "post_encouraged": ("{name} encouraged your post", "{name} encouraged your post."),
+    "post_reposted": ("{name} reposted your post", "{name} shared your post with the community."),
     "comment_encouraged": ("{name} encouraged your reply", "{name} encouraged your reply."),
     "partner_invite": ("{name} invited you to be partners", "{name} invited you to be accountability partners."),
     "partner_accepted": ("{name} is now your partner", "{name} accepted your accountability partner invitation."),
@@ -87,6 +90,7 @@ EMAIL_LINKS = {"new_follower": "/notifications", "partner_invite": "/community/c
 # and anything in `extra` ({title}, {month}...). Unknown fill-ins are blank.
 PUSH = {
     "post_encouraged": ("{name} encouraged your post", "{snippet}"),
+    "post_reposted": ("{name} reposted your post", "{snippet}"),
     "comment_encouraged": ("{name} encouraged your reply", "{snippet}"),
     "post_reply": ("{name} replied to your post", "{snippet}"),
     "comment_reply": ("{name} replied to you", "{snippet}"),
@@ -136,7 +140,7 @@ async def _push(db, user_id, kind: str, actor_id, data: dict, group) -> None:
     await push.push(db, user_id, KINDS[kind][0], title.format_map(fill).strip(), line.format_map(fill).strip() or None, link, tag=tag)
 
 
-GROUPED = {"post_encouraged", "comment_encouraged", "milestone_cheer", "join_request", "partner_checkin"}
+GROUPED = {"post_encouraged", "post_reposted", "comment_encouraged", "milestone_cheer", "join_request", "partner_checkin"}
 MAX_ACTORS = 5
 SNIPPET = 90
 

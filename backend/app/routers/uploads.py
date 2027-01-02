@@ -168,9 +168,9 @@ async def _can_see(db, doc: dict, user: dict) -> bool:
             return False
         return bool(await db.journeys.find_one({"_id": milestone["journey_id"], "visibility": "public"}))
     if purpose == "post":
-        from app.routers.posts import can_see_post  # posts imports this module.
+        from app.routers.posts import can_see_post, post_with_image  # posts imports this module.
 
-        post = await db.posts.find_one({"image_upload_id": doc["_id"]})
+        post = await post_with_image(db, doc["_id"])
         return bool(post) and await can_see_post(db, post, user)
     if purpose == "message":
         message = await db.messages.find_one({"upload_id": doc["_id"]})
@@ -212,6 +212,9 @@ async def delete_file(upload_id: str, request: Request, user: CurrentUser):
     await db.users.update_one({"_id": user["_id"], "photo_id": doc["_id"]}, {"$set": {"photo_id": None}})
     await db.profiles.update_one({"user_id": user["_id"], "cover_upload_id": doc["_id"]}, {"$set": {"cover_upload_id": None}})
     await db.journeys.update_many({"owner_id": user["_id"], "cover_upload_id": doc["_id"]}, {"$set": {"cover_upload_id": None}})
+    async for post in db.posts.find({"author_id": user["_id"], "image_upload_ids": doc["_id"]}):
+        left = [i for i in post["image_upload_ids"] if i != doc["_id"]]
+        await db.posts.update_one({"_id": post["_id"]}, {"$set": {"image_upload_ids": left, "image_upload_id": left[0] if left else None}})
     await db.posts.update_many({"author_id": user["_id"], "image_upload_id": doc["_id"]}, {"$set": {"image_upload_id": None}})
     async for milestone in db.milestones.find({"owner_id": user["_id"], "evidence_ids": doc["_id"]}):
         await db.milestones.update_one({"_id": milestone["_id"]}, {"$set": without_evidence(milestone, {doc["_id"]})})

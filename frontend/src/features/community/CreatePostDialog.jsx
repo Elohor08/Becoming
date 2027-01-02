@@ -17,11 +17,13 @@ const PROMPTS = {
   new_journey: "What are you starting, and why now?",
 };
 
-function Preview({ id, onRemove }) {
+const MAX_PICTURES = 4;
+
+function Preview({ id, onRemove, small = false }) {
   const url = useFileUrl(id);
   return (
-    <div className="relative mt-3 overflow-hidden rounded-[14px] bg-sand">
-      {url ? <img src={url} alt="Picture for your post" className="block max-h-[240px] w-full object-cover" /> : <div className="h-[160px]" />}
+    <div className={`relative overflow-hidden rounded-[14px] bg-sand ${small ? "aspect-square" : ""}`}>
+      {url ? <img src={url} alt="Picture for your post" className={`block w-full object-cover ${small ? "h-full" : "max-h-[240px]"}`} /> : <div className={small ? "h-full" : "h-[160px]"} />}
       <button
         type="button"
         onClick={onRemove}
@@ -52,7 +54,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
   const [body, setBody] = useState("");
   const [link, setLink] = useState("");
   const [showLink, setShowLink] = useState(false);
-  const [image, setImage] = useState(null);
+  const [images, setImages] = useState([]);
   const [journeys, setJourneys] = useState(null);
   const [journeyId, setJourneyId] = useState("");
   const [showJourney, setShowJourney] = useState(false);
@@ -68,7 +70,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
     setBody(initialBody);
     setLink("");
     setShowLink(false);
-    setImage(null);
+    setImages([]);
     setJourneyId(journey?.visibility === "public" ? journey.id : "");
     setShowJourney(false);
     setError("");
@@ -86,7 +88,7 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
   }, [open, initialType, milestone, circle, checkin, initialBody, journey?.id, journey?.visibility]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function close() {
-    if (image) deleteFile(image.id).catch(() => {}); // Not posted: the picture goes.
+    images.forEach((picture) => deleteFile(picture.id).catch(() => {})); // Not posted: the pictures go.
     onClose();
   }
 
@@ -103,14 +105,14 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
         type,
         body,
         link: link.trim() || null,
-        image_upload_id: image?.id ?? null,
+        image_upload_ids: images.map((picture) => picture.id),
         journey_id: milestone ? null : journeyId || null,
         milestone_id: milestone?.id ?? null,
         habit_id: habit?.id ?? null,
         circle_id: circleId || null,
         checkin: Boolean(circleId && isCheckin && chosenCircle?.weekly_checkins),
       });
-      setImage(null);
+      setImages([]);
       onPosted?.(post);
       toast.show(circleId ? `Posted to ${chosenCircle?.name ?? "your circle"}. Only its members can see it.` : "Posted. Anyone on Becoming can see it.");
       onClose();
@@ -216,7 +218,18 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
           />
         )}
 
-        {image && <Preview id={image.id} onRemove={() => (deleteFile(image.id).catch(() => {}), setImage(null))} />}
+        {images.length > 0 && (
+          <div className={images.length === 1 ? "" : "grid grid-cols-2 gap-2 sm:grid-cols-4"}>
+            {images.map((picture) => (
+              <Preview
+                key={picture.id}
+                id={picture.id}
+                small={images.length > 1}
+                onRemove={() => (deleteFile(picture.id).catch(() => {}), setImages((list) => list.filter((p) => p.id !== picture.id)))}
+              />
+            ))}
+          </div>
+        )}
 
         {milestone && (
           <div className="flex items-center gap-3 rounded-[14px] border border-edge px-3.5 py-3">
@@ -291,10 +304,12 @@ export default function CreatePostDialog({ open, onClose, onPosted, initialType 
         )}
 
         <div className="-mx-1 flex flex-wrap gap-1">
-          <UploadButton purpose="post" onUploaded={(upload) => (image && deleteFile(image.id).catch(() => {}), setImage(upload))} className={tool} label={image ? "Picture added" : undefined}>
-            <ImageIcon size={16} strokeWidth={1.8} aria-hidden="true" />
-            {image ? "Change picture" : "Image"}
-          </UploadButton>
+          {images.length < MAX_PICTURES && (
+            <UploadButton purpose="post" onUploaded={(upload) => setImages((list) => [...list, upload].slice(0, MAX_PICTURES))} className={tool} label={images.length ? "Add another picture" : undefined}>
+              <ImageIcon size={16} strokeWidth={1.8} aria-hidden="true" />
+              {images.length ? `Add picture (${images.length}/${MAX_PICTURES})` : "Image"}
+            </UploadButton>
+          )}
           <button type="button" className={tool} onClick={() => setShowLink(true)} disabled={showLink}>
             <Link2 size={16} strokeWidth={1.8} aria-hidden="true" />
             Link

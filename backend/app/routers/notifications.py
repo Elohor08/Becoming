@@ -23,7 +23,7 @@ def _link(n: dict, actor: dict | None) -> str | None:
     if n.get("link"):
         return n["link"]
     circle = str(n["circle_id"]) if n.get("circle_id") else None
-    if n.get("post_id") and kind in ("post_encouraged", "comment_encouraged", "post_reply", "comment_reply"):
+    if n.get("post_id") and kind in ("post_encouraged", "post_reposted", "comment_encouraged", "post_reply", "comment_reply"):
         return f"/community/posts/{n['post_id']}"
     if kind == "partner_invite":
         return "/community/connections"

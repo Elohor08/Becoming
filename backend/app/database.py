@@ -60,6 +60,8 @@ async def create_indexes(db) -> None:
     await db.posts.create_index([("created_at", DESCENDING)])
     await db.posts.create_index([("author_id", ASCENDING), ("created_at", DESCENDING)])
     await db.posts.create_index("image_upload_id", sparse=True)
+    await db.posts.create_index("image_upload_ids", sparse=True)
+    await db.posts.create_index([("repost_of", 1), ("author_id", 1)], sparse=True)
     await db.reactions.create_index([("post_id", ASCENDING), ("user_id", ASCENDING)], unique=True)
     await db.reactions.create_index("user_id")
     await db.saved_posts.create_index([("user_id", ASCENDING), ("post_id", ASCENDING)], unique=True)

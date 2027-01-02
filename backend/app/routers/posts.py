@@ -10,13 +10,20 @@ Who sees a post:
 
 A check-in is a circle post marked with the week it belongs to.
 
-A post can carry one picture, one link, and a connected journey, which must
+A post can carry up to four pictures (Step 64; older posts have one), one
+link, and a connected journey, which must
 be one of the author's public journeys. It can also carry one of the
 author's habits (Step 63): the card shows only its name, how often it's done
 and the current streak, worked out each time the post is shown. Sharing a completed milestone makes a
 "Celebrating a win" post with the milestone attached. The journey and
 milestone cards are worked out each time a post is shown, so they vanish if
 the journey is made private or the milestone is un-completed.
+
+Reposting (Step 64): a public post can be reposted, with or without a few
+words of your own. The repost is a new post that points at the original
+(repost_of); it shows the original as a small card for as long as the
+viewer may see it. Reposting a repost reposts the original. Each person
+reposts a post once; deleting the repost takes it back.
 """
 
 import asyncio
@@ -41,13 +48,18 @@ router = APIRouter(prefix="/api/posts", tags=["Posts"])
 
 PostType = Literal["progress", "advice", "lesson", "win", "resource", "question", "new_journey"]
 MAX_POSTS_PER_HOUR = 20
+MAX_PICTURES = 4
 
 
 class PostInput(BaseModel):
     type: PostType
-    body: str = Field(min_length=1, max_length=2000)
+    body: str = Field(default="", max_length=2000)
     link: str | None = Field(default=None, max_length=300)
     image_upload_id: str | None = None
+    # Up to four pictures (Step 64). image_upload_id still works alone.
+    image_upload_ids: list[str] = Field(default_factory=list, max_length=MAX_PICTURES)
+    # Repost a public post (Step 64). The words are optional then.
+    repost_of: str | None = None
     journey_id: str | None = None
     milestone_id: str | None = None
     # Share progress on a habit (Step 63).
@@ -60,10 +72,7 @@ class PostInput(BaseModel):
     @field_validator("body")
     @classmethod
     def tidy_body(cls, value: str) -> str:
-        value = value.strip()
-        if not value:
-            raise ValueError("Write something to post.")
-        return value
+        return value.strip()
 
     @field_validator("link")
     @classmethod
@@ -125,12 +134,22 @@ def _utc(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
-async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = False) -> list[dict]:
+async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = False, _inner: bool = False) -> list[dict]:
     """Posts as pages show them, with a handful of queries however many.
     With top_replies, each post carries its most encouraged reply."""
     if not posts:
         return []
     ids = [p["_id"] for p in posts]
+    # Reposts carry the original as a card, while the viewer may see it.
+    originals: dict = {}
+    original_ids = list({p["repost_of"] for p in posts if p.get("repost_of")}) if not _inner else []
+    if original_ids:
+        found = [d async for d in db.posts.find({"_id": {"$in": original_ids}})]
+        shown = await visible_posts(db, found, viewer)
+        originals = {o["id"]: o for o in await posts_out(db, shown, viewer, _inner=True)}
+    mine_reposted = {
+        d["repost_of"] async for d in db.posts.find({"author_id": viewer["_id"], "repost_of": {"$in": ids}})
+    }
     journey_ids = list({p["journey_id"] for p in posts if p.get("journey_id")})
     milestone_ids = [p["milestone_id"] for p in posts if p.get("milestone_id")]
     circle_ids = list({p["circle_id"] for p in posts if p.get("circle_id")})
@@ -195,7 +214,13 @@ async def posts_out(db, posts: list[dict], viewer: dict, top_replies: bool = Fal
                 "type": post["type"],
                 "body": post["body"],
                 "link": post.get("link"),
-                "image_id": str(post["image_upload_id"]) if post.get("image_upload_id") else None,
+                "image_id": str(picture_ids(post)[0]) if picture_ids(post) else None,
+                "image_ids": [str(i) for i in picture_ids(post)],
+                # Step 64. None when not a repost; {"missing": True} when the
+                # original was deleted or the viewer can't see it any more.
+                "repost": (originals.get(str(post["repost_of"])) or {"missing": True}) if post.get("repost_of") and not _inner else None,
+                "repost_count": post.get("repost_count", 0),
+                "reposted": post["_id"] in mine_reposted,
                 "visibility": post.get("visibility", "public"),
                 "category": post.get("category"),
                 "author": author,
@@ -273,6 +298,12 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
     if recent >= MAX_POSTS_PER_HOUR:
         raise HTTPException(status_code=429, detail="You've posted a lot this hour. Take a breather and try again later.")
 
+    original = await _repost_target(db, data.repost_of, user) if data.repost_of else None
+    if original and circle:
+        raise HTTPException(status_code=422, detail="Reposts go to everyone, not to a circle.")
+    if not data.body and not original:
+        raise HTTPException(status_code=422, detail="Write something to post.")
+
     milestone = None
     journey_id = data.journey_id
     if data.milestone_id:
@@ -297,18 +328,26 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
         if not habit:
             raise HTTPException(status_code=404, detail="We couldn't find that habit.")
 
-    image = await owned_upload(db, data.image_upload_id, user, "post")
-    if image and image.get("resource") == "raw":
-        raise HTTPException(status_code=422, detail="Choose a picture: a JPG, PNG or HEIC.")
-    if image and await db.posts.find_one({"image_upload_id": image["_id"]}):
-        raise HTTPException(status_code=422, detail="That picture is already on another post. Upload it again.")
+    raw_ids = list(dict.fromkeys(data.image_upload_ids or ([data.image_upload_id] if data.image_upload_id else [])))
+    if len(raw_ids) > MAX_PICTURES:
+        raise HTTPException(status_code=422, detail=f"A post can have up to {MAX_PICTURES} pictures.")
+    images = []
+    for raw_id in raw_ids:
+        image = await owned_upload(db, raw_id, user, "post")
+        if image.get("resource") == "raw":
+            raise HTTPException(status_code=422, detail="Choose a picture: a JPG, PNG or HEIC.")
+        if await post_with_image(db, image["_id"]):
+            raise HTTPException(status_code=422, detail="That picture is already on another post. Upload it again.")
+        images.append(image["_id"])
 
     doc = {
         "author_id": user["_id"],
         "type": data.type,
         "body": data.body,
         "link": data.link,
-        "image_upload_id": image["_id"] if image else None,
+        "image_upload_id": images[0] if images else None,
+        "image_upload_ids": images,
+        "repost_of": original["_id"] if original else None,
         "journey_id": journey["_id"] if journey else None,
         "milestone_id": milestone["_id"] if milestone else None,
         "habit_id": habit["_id"] if habit else None,
@@ -322,8 +361,43 @@ async def create_post(data: PostInput, user: CurrentUser, today: Today, request:
         "created_at": now,
         "last_activity_at": now,
     }
+    if original:
+        doc["type"] = original["type"]
+        doc["category"] = doc["category"] or original.get("category")
     doc["_id"] = (await db.posts.insert_one(doc)).inserted_id
+    if original:
+        await db.posts.update_one({"_id": original["_id"]}, {"$inc": {"repost_count": 1}})
+        await notify(
+            db, original["author_id"], "post_reposted", user["_id"], group=original["_id"],
+            post_id=original["_id"], snippet=snippet(original["body"]),
+        )
     return (await posts_out(db, [doc], user))[0]
+
+
+async def _repost_target(db, raw_id: str, user: dict) -> dict:
+    """The public post being reposted: reposting a repost reposts the original."""
+    original = await get_visible_post(db, raw_id, user)
+    if original.get("repost_of"):
+        original = await get_visible_post(db, str(original["repost_of"]), user)
+    if original.get("circle_id") or original.get("visibility") != "public":
+        raise HTTPException(status_code=422, detail="Only public posts can be reposted.")
+    if original["author_id"] == user["_id"]:
+        raise HTTPException(status_code=422, detail="This is your own post. Share it again with a new post instead.")
+    if await db.posts.find_one({"author_id": user["_id"], "repost_of": original["_id"]}):
+        raise HTTPException(status_code=409, detail="You've already reposted this.")
+    return original
+
+
+def picture_ids(post: dict) -> list:
+    """A post's pictures: older posts keep one in image_upload_id."""
+    ids = post.get("image_upload_ids") or []
+    if not ids and post.get("image_upload_id"):
+        ids = [post["image_upload_id"]]
+    return ids
+
+
+async def post_with_image(db, upload_id) -> dict | None:
+    return await db.posts.find_one({"image_upload_id": upload_id}) or await db.posts.find_one({"image_upload_ids": upload_id})
 
 
 class PostEdit(BaseModel):
@@ -346,6 +420,8 @@ async def edit_post(post_id: str, data: PostEdit, user: CurrentUser, request: Re
         circle, member = await load_circle(db, str(post["circle_id"]), user)
         require_can_post(member)
         require_open(circle)
+    if not data.body and not post.get("repost_of"):
+        raise HTTPException(status_code=422, detail="Write something to post.")
     changes = {"body": data.body, "link": data.link}
     if any(post.get(k) != v for k, v in changes.items()):
         changes["edited_at"] = datetime.now(timezone.utc)
@@ -381,7 +457,12 @@ async def remove_post(db, post: dict) -> None:
     await db.saved_posts.delete_many({"post_id": post["_id"]})
     await db.post_views.delete_many({"post_id": post["_id"]})
     await db.posts.delete_many({"_id": post["_id"]})
-    await remove_upload_id(db, post.get("image_upload_id"), post["author_id"])
+    for upload_id in picture_ids(post):
+        await remove_upload_id(db, upload_id, post["author_id"])
+    if post.get("repost_of"):
+        left = await db.posts.count_documents({"repost_of": post["repost_of"]})
+        await db.posts.update_one({"_id": post["repost_of"]}, {"$set": {"repost_count": left}})
+    # Reposts of this post stay, showing that the original is gone.
 
 
 @router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)

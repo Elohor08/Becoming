@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Bell, CalendarClock, CalendarX, Check, Compass, Flag, Handshake, Heart, Megaphone, MessageSquare, NotebookPen, Repeat, Shield, Target, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
+import { Bell, CalendarClock, CalendarX, Check, Compass, Flag, Handshake, Heart, Megaphone, MessageSquare, NotebookPen, Repeat, Repeat2, Shield, Target, Trophy, UserCheck, UserPlus, Users } from "lucide-react";
 import PhoneBackBar from "../../components/layout/PhoneBackBar";
 import { Button, EmptyState, LoadError, Skeleton, useToast } from "../../components/ui";
 import { acceptPartner, declinePartner } from "../community/connections/partnerService";
@@ -20,6 +20,7 @@ const LOOK = {
   post_encouraged: { icon: Heart, tone: "bg-[#FBEDE6] text-[#C2410C]" },
   comment_encouraged: { icon: Heart, tone: "bg-[#FBEDE6] text-[#C2410C]" },
   post_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
+  post_reposted: { icon: Repeat2, tone: "bg-progress-tint text-progress" },
   comment_reply: { icon: MessageSquare, tone: "bg-[#E3EAF8] text-[#24396F]" },
   new_follower: { icon: Users, tone: "bg-[#FBEFE3] text-navy" },
   invite_joined: { icon: UserPlus, tone: "bg-coral-tint text-coral" },
@@ -112,6 +113,8 @@ function Message({ n }) {
       return <>{who} encouraged your post{quote}</>;
     case "comment_encouraged":
       return <>{who} encouraged your reply{quote}</>;
+    case "post_reposted":
+      return <>{who} reposted your post{quote}</>;
     case "post_reply":
       return n.circle ? <>{who} replied in {n.circle.name}{quote}</> : <>{who} replied to your post{quote}</>;
     case "comment_reply":
